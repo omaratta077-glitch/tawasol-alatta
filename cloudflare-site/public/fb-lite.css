@@ -831,3 +831,7 @@ body #appView .profile-main-actions{flex-direction:column!important;gap:8px!impo
 body #appView .profile-main-actions>button{width:100%!important;flex:none!important;padding:12px 6px!important;font-size:15px!important;border-radius:8px!important}
 body #appView #profileStoryBtn{order:-1!important}
 body #appView .profile-friend-stat{justify-content:center!important;width:100%!important;box-sizing:border-box!important}
+
+/* شريط التبويبات يتسع لكل التبويبات */
+body #appView .fb-lite-tabs{display:flex!important;flex-wrap:nowrap!important;width:100%!important;box-sizing:border-box!important}
+body #appView .fb-lite-tab{flex:1 1 0!important;min-width:0!important;width:auto!important;padding:0!important}
