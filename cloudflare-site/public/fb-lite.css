@@ -800,3 +800,8 @@ body #appView #messagesPage #usersPanel h4{color:#65676B!important;font-size:13p
 
 /* التعليقات تفتح في لوحة مثل فيسبوك، لا تظهر تحت كل منشور */
 body #appView .post-card .comments-box{display:none!important}
+
+/* فقاعات الرسائل بحجم النص فقط */
+body #appView #messagesPage .bubble{white-space:normal!important;height:auto!important;min-height:0!important}
+body #appView #messagesPage .bubble>div{margin:0!important}
+body #appView #messagesPage .message-copy{display:none!important}
