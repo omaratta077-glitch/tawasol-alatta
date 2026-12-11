@@ -659,3 +659,14 @@ body #appView select,body #appView textarea{font-size:16px!important}
   body #appView .fb-lite-post-counts{padding-inline:12px!important}
   body #appView .profile-cover{height:200px!important}
 }
+
+/* إصلاح التفاف كلمات أزرار إنشاء المنشور + زر نشر بعرض كامل */
+@media(max-width:999px){
+  body #appView .reference-composer-bottom{flex-wrap:wrap!important}
+  body #appView .reference-composer-tools{display:flex!important;flex:1 1 100%!important;overflow-x:auto!important;scrollbar-width:none!important}
+  body #appView .reference-composer-tools::-webkit-scrollbar{display:none!important}
+  body #appView .reference-tool-btn{flex:1 0 auto!important;white-space:nowrap!important}
+  body #appView .reference-tool-btn span{white-space:nowrap!important;word-break:keep-all!important}
+  body #appView .reference-publish-btn{flex:1 1 100%!important;width:100%!important}
+  body #appView .reference-publish-btn::before,body #appView .reference-publish-btn::after{display:none!important}
+}
