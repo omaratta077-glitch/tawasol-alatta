@@ -1,0 +1,661 @@
+/* تواصل العطا — تخطيط Facebook Lite (تقليد تخطيط فقط، بأيقونات وأصول تواصل) */
+:root{
+  --lite-blue:#1877F2;--lite-blue-dark:#166FE5;--lite-bg:#F0F2F5;
+  --lite-text:#050505;--lite-muted:#65676B;--lite-line:#E4E6EB;
+  --lite-gray-btn:#E4E6EB;--lite-unread:#E7F3FF;--lite-red:#E41E3F;
+}
+body #appView .fb-lite-tabs{display:none}
+body #appView .fb-lite-wordmark{display:none}
+body #appView .fb-lite-tab-badge{
+  position:absolute;top:4px;inset-inline-end:calc(50% - 24px);z-index:2;
+  min-width:18px;height:18px;padding:0 5px;border-radius:999px;
+  background:var(--lite-red)!important;color:#fff!important;
+  font-size:11px;font-weight:700;line-height:18px;text-align:center;
+}
+body #appView .fb-lite-tab-badge.hidden{display:none!important}
+
+/* قصص مستطيلة */
+body #appView .fb-lite-stories{
+  background:#fff!important;margin:0 0 8px!important;padding:10px 12px!important;
+  border:0!important;border-radius:0!important;box-shadow:none!important;
+}
+body #appView .fb-lite-stories-row,body #appView .inbox-stories-row{
+  display:flex!important;gap:8px!important;overflow-x:auto!important;overflow-y:hidden!important;
+  padding:0!important;scrollbar-width:none!important;
+}
+body #appView .fb-lite-stories-row::-webkit-scrollbar,
+body #appView .inbox-stories-row::-webkit-scrollbar{display:none!important}
+body #appView .fb-lite-story-card{
+  position:relative!important;flex:0 0 104px!important;width:104px!important;height:184px!important;
+  padding:0!important;overflow:hidden!important;border:0!important;border-radius:12px!important;
+  background:#E4E6EB!important;color:#fff!important;box-shadow:none!important;text-align:start!important;
+}
+body #appView .fb-lite-story-cover{
+  position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
+  object-fit:cover!important;border-radius:0!important;
+}
+body #appView .fb-lite-story-card::after{
+  content:"";position:absolute;inset:auto 0 0;height:72px;
+  background:linear-gradient(transparent,rgba(0,0,0,.62));pointer-events:none;
+}
+body #appView .fb-lite-story-avatar{
+  position:absolute!important;top:8px!important;inset-inline-start:8px!important;z-index:2!important;
+  width:38px!important;height:38px!important;border-radius:50%!important;object-fit:cover!important;
+  border:3px solid var(--lite-blue)!important;background:#fff!important;
+}
+body #appView .fb-lite-story-card small{
+  position:absolute!important;inset-inline:9px!important;bottom:9px!important;z-index:2!important;
+  color:#fff!important;font-size:13px!important;font-weight:600!important;line-height:1.3!important;
+  display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden!important;
+}
+body #appView .fb-lite-create-story{background:#fff!important;color:var(--lite-text)!important;box-shadow:0 1px 2px rgba(0,0,0,.16)!important}
+body #appView .fb-lite-create-story::after{display:none!important}
+body #appView .fb-lite-create-story .fb-lite-story-cover{height:calc(100% - 46px)!important;bottom:auto!important}
+body #appView .fb-lite-create-story small{color:var(--lite-text)!important;text-align:center!important;bottom:10px!important}
+body #appView .fb-lite-create-story .story-add-circle{
+  position:absolute!important;z-index:3!important;bottom:31px!important;left:50%!important;transform:translateX(-50%)!important;
+  width:38px!important;height:38px!important;border-radius:50%!important;display:grid!important;place-items:center!important;
+  background:var(--lite-blue)!important;color:#fff!important;border:4px solid #fff!important;
+  font-size:25px!important;font-weight:400!important;line-height:1!important;
+}
+
+/* منشورات: عدّادات ثم شريط إجراءات */
+body #appView .fb-lite-post-footer{display:block!important;padding:0!important}
+body #appView .fb-lite-post-counts{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;gap:10px!important;
+  min-height:38px!important;padding:5px 12px!important;color:var(--lite-muted)!important;font-size:13px!important;
+}
+body #appView .fb-lite-post-counts button{
+  display:inline-flex!important;align-items:center!important;gap:5px!important;min-height:30px!important;
+  padding:2px 3px!important;background:transparent!important;border:0!important;border-radius:4px!important;
+  color:var(--lite-muted)!important;box-shadow:none!important;font-size:13px!important;
+}
+body #appView .fb-lite-counts-end{display:inline-flex!important;align-items:center!important;gap:9px!important}
+body #appView .fb-lite-reaction-count-icon{display:inline-grid!important;place-items:center!important;width:18px!important;height:18px!important;border-radius:50%!important;background:var(--lite-blue)!important;color:#fff!important}
+body #appView .fb-lite-reaction-count-icon .atta-icon,body #appView .fb-lite-reaction-count-icon svg{width:12px!important;height:12px!important;color:#fff!important}
+body #appView .fb-lite-post-actions{
+  display:grid!important;grid-template-columns:repeat(3,1fr)!important;gap:2px!important;
+  margin:0 8px!important;padding:3px 0!important;border-top:1px solid var(--lite-line)!important;
+}
+body #appView .fb-lite-action-btn{
+  display:flex!important;align-items:center!important;justify-content:center!important;gap:7px!important;
+  min-height:40px!important;padding:5px 4px!important;background:transparent!important;border:0!important;
+  border-radius:6px!important;color:var(--lite-muted)!important;box-shadow:none!important;
+  font-size:14px!important;font-weight:600!important;
+}
+body #appView .fb-lite-action-btn:hover{background:#F2F2F2!important}
+body #appView .fb-lite-action-btn.active{color:var(--lite-blue)!important}
+body #appView .fb-lite-action-btn .atta-icon,body #appView .fb-lite-action-btn svg{width:20px!important;height:20px!important}
+
+/* أصدقاء واقتراحات وبحث: بطاقات أشخاص */
+body #appView .fb-lite-people-grid,body #appView #friendsPageRequestsList,
+body #appView #friendsPageList,body #appView #searchResults{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;
+}
+body #appView .person-card,body #appView .friend-card,
+body #appView .reference-suggestion-row,body #appView .user-search-card{
+  display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:0!important;
+  min-width:0!important;padding:0!important;overflow:hidden!important;background:#fff!important;
+  border:1px solid var(--lite-line)!important;border-radius:8px!important;box-shadow:none!important;color:var(--lite-text)!important;
+}
+body #appView .person-main,body #appView .reference-suggestion-user{
+  display:block!important;width:100%!important;padding:0!important;background:transparent!important;border:0!important;
+  color:var(--lite-text)!important;text-align:start!important;box-shadow:none!important;
+}
+body #appView .person-card img,body #appView .friend-card img,
+body #appView .reference-suggestion-row img,body #appView .user-search-card img{
+  display:block!important;width:100%!important;height:auto!important;aspect-ratio:1/1!important;
+  object-fit:cover!important;border-radius:0!important;background:var(--lite-unread)!important;
+}
+body #appView .person-main>span,body #appView .friend-card>span,
+body #appView .reference-suggestion-user>span,body #appView .user-search-card>div:not(.user-search-actions){
+  display:grid!important;gap:2px!important;padding:10px 10px 4px!important;min-width:0!important;
+}
+body #appView .person-card strong,body #appView .friend-card strong,
+body #appView .reference-suggestion-row strong,body #appView .user-search-card strong{
+  color:var(--lite-text)!important;font-size:15px!important;line-height:1.35!important;overflow-wrap:anywhere!important;
+}
+body #appView .person-card small,body #appView .friend-card small,
+body #appView .reference-suggestion-row small,body #appView .user-search-card small{
+  color:var(--lite-muted)!important;font-size:13px!important;overflow-wrap:anywhere!important;
+}
+body #appView .person-actions,body #appView .user-search-actions{
+  display:grid!important;gap:6px!important;padding:8px 10px 10px!important;margin-top:auto!important;
+}
+body #appView .person-actions button,body #appView .user-search-actions button,
+body #appView .reference-suggestion-row .reference-friend-btn{
+  min-height:36px!important;border:0!important;border-radius:6px!important;font-size:14px!important;font-weight:600!important;box-shadow:none!important;
+}
+body #appView .person-actions .gold-mini,body #appView .user-search-actions .gold-mini,
+body #appView .reference-suggestion-row .reference-friend-btn{
+  background:var(--lite-blue)!important;color:#fff!important;margin:0 10px 10px!important;
+}
+body #appView .person-actions .gold-mini,body #appView .user-search-actions .gold-mini{margin:0!important}
+body #appView .person-actions .dark-mini,body #appView .user-search-actions .dark-mini{
+  background:var(--lite-gray-btn)!important;color:var(--lite-text)!important;
+}
+body #appView .reference-suggestion-row .reference-friend-btn{margin-top:auto!important}
+body #appView .reference-suggestion-row .reference-friend-btn:disabled{background:var(--lite-gray-btn)!important;color:var(--lite-muted)!important}
+
+/* إشعارات */
+body #appView #notificationsList{display:grid!important;gap:0!important;background:#fff!important}
+body #appView .notification-card{
+  display:flex!important;align-items:center!important;gap:11px!important;width:100%!important;
+  padding:11px 14px!important;background:#fff!important;border:0!important;border-bottom:1px solid var(--lite-line)!important;
+  border-radius:0!important;box-shadow:none!important;color:var(--lite-text)!important;text-align:start!important;
+}
+body #appView .notification-card.unread{background:var(--lite-unread)!important}
+body #appView .notification-avatar-wrap{position:relative!important;flex:0 0 56px!important;width:56px!important;height:56px!important}
+body #appView .notification-avatar-wrap img{width:56px!important;height:56px!important;border-radius:50%!important;object-fit:cover!important;background:var(--lite-unread)!important}
+body #appView .notification-type-badge{
+  position:absolute!important;bottom:-1px!important;inset-inline-end:-1px!important;width:25px!important;height:25px!important;
+  display:grid!important;place-items:center!important;border-radius:50%!important;background:var(--lite-blue)!important;
+  color:#fff!important;border:2px solid #fff!important;
+}
+body #appView .notification-type-badge .atta-icon,body #appView .notification-type-badge svg{width:14px!important;height:14px!important;color:#fff!important}
+body #appView .notification-copy{display:grid!important;gap:2px!important;flex:1!important;min-width:0!important}
+body #appView .notification-main-text{font-size:15px!important;line-height:1.45!important;color:var(--lite-text)!important;overflow-wrap:anywhere!important}
+body #appView .notification-action-hint{font-size:13px!important;color:var(--lite-muted)!important}
+body #appView .notification-copy small{font-size:13px!important;color:var(--lite-blue)!important}
+body #appView .notification-card.read .notification-copy small{color:var(--lite-muted)!important}
+body #appView .notification-unread-dot{flex:0 0 12px!important;width:12px!important;height:12px!important;border-radius:50%!important;background:var(--lite-blue)!important}
+
+/* القائمة */
+body #appView .fb-lite-menu-page{max-width:760px!important;margin-inline:auto!important}
+body #appView .fb-lite-menu-head{display:flex!important;align-items:center!important;justify-content:space-between!important;padding:14px 16px 8px!important}
+body #appView .fb-lite-menu-head h2{margin:0!important;font-size:25px!important;color:var(--lite-text)!important}
+body #appView .fb-lite-menu-search{
+  width:40px!important;height:40px!important;display:grid!important;place-items:center!important;border:0!important;
+  border-radius:50%!important;background:var(--lite-gray-btn)!important;color:var(--lite-text)!important;box-shadow:none!important;
+}
+body #appView .fb-lite-menu-profile{
+  display:flex!important;align-items:center!important;gap:12px!important;width:calc(100% - 24px)!important;
+  margin:4px 12px 14px!important;padding:12px!important;background:#fff!important;border:0!important;border-radius:8px!important;
+  box-shadow:0 1px 2px rgba(0,0,0,.16)!important;color:var(--lite-text)!important;text-align:start!important;
+}
+body #appView .fb-lite-menu-profile img{width:56px!important;height:56px!important;border-radius:50%!important;object-fit:cover!important;background:var(--lite-unread)!important}
+body #appView .fb-lite-menu-profile>span:nth-child(2){display:grid!important;gap:2px!important;flex:1!important;min-width:0!important}
+body #appView .fb-lite-menu-profile strong{font-size:17px!important;overflow-wrap:anywhere!important}
+body #appView .fb-lite-menu-profile small{color:var(--lite-muted)!important;font-size:13px!important;overflow-wrap:anywhere!important}
+body #appView .fb-lite-menu-profile .atta-icon{color:var(--lite-muted)!important}
+body #appView .fb-lite-shortcuts{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;padding:0 12px 12px!important}
+body #appView .fb-lite-shortcuts button{
+  min-height:94px!important;display:flex!important;flex-direction:column!important;align-items:flex-start!important;
+  justify-content:center!important;gap:11px!important;padding:14px!important;background:#fff!important;border:0!important;
+  border-radius:8px!important;box-shadow:0 1px 2px rgba(0,0,0,.16)!important;color:var(--lite-text)!important;text-align:start!important;
+}
+body #appView .fb-lite-shortcuts .atta-icon,body #appView .fb-lite-shortcuts svg{width:29px!important;height:29px!important;color:var(--lite-blue)!important}
+body #appView .fb-lite-shortcuts strong{font-size:15px!important}
+body #appView .fb-lite-language{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;
+  margin:0 12px 12px!important;padding:12px 14px!important;background:#fff!important;border-radius:8px!important;
+  box-shadow:0 1px 2px rgba(0,0,0,.12)!important;color:var(--lite-text)!important;font-size:14px!important;
+}
+body #appView .fb-lite-language select{
+  min-height:38px!important;padding:7px 12px!important;border:0!important;border-radius:999px!important;
+  background:var(--lite-bg)!important;color:var(--lite-text)!important;font:inherit!important;
+}
+body #appView .fb-lite-menu-list{
+  display:grid!important;gap:0!important;margin:0 12px 18px!important;overflow:hidden!important;
+  background:#fff!important;border-radius:8px!important;box-shadow:0 1px 2px rgba(0,0,0,.12)!important;
+}
+body #appView .fb-lite-menu-list .native-button{
+  display:flex!important;align-items:center!important;gap:12px!important;width:100%!important;min-height:55px!important;
+  padding:8px 14px!important;background:#fff!important;border:0!important;border-bottom:1px solid var(--lite-line)!important;
+  border-radius:0!important;box-shadow:none!important;color:var(--lite-text)!important;text-align:start!important;
+  font-size:15px!important;font-weight:500!important;text-decoration:none!important;
+}
+body #appView .fb-lite-menu-list .native-button:last-child{border-bottom:0!important}
+body #appView .fb-lite-menu-list .native-button>span:nth-child(2){flex:1!important}
+body #appView .fb-lite-menu-list .atta-icon,body #appView .fb-lite-menu-list svg{width:24px!important;height:24px!important;color:var(--lite-muted)!important}
+body #appView .fb-lite-menu-list .native-button[hidden]{display:none!important}
+
+/* هيكل Lite على الهاتف والتابلت */
+@media(max-width:999px){
+  body #appView{padding-bottom:0!important;background:var(--lite-bg)!important}
+  body #appView .bottom-nav,body #appView .premium-nav{display:none!important}
+  body #appView .desktop-rail,body #appView .reference-leftbar,body #appView .reference-rightbar{display:none!important}
+  body #appView .social-main{
+    width:100%!important;max-width:760px!important;margin:0 auto!important;
+    padding:0 0 18px!important;background:var(--lite-bg)!important;
+  }
+  body #appView .page{width:100%!important;max-width:100%!important;margin:0!important;padding:0!important}
+  html body #appView[data-page]:not([data-page="__fb_lite_none__"]) .premium-header,html body #appView[data-page]:not([data-page="__fb_lite_none__"]) .mobile-header{
+    position:sticky!important;top:0!important;z-index:120!important;display:flex!important;flex-direction:column!important;
+    width:100%!important;height:auto!important;min-height:calc(104px + env(safe-area-inset-top,0px))!important;
+    padding:env(safe-area-inset-top,0px) 0 0!important;background:#fff!important;
+    box-shadow:0 1px 4px rgba(0,0,0,.14)!important;
+  }
+  body #appView .reference-header-inner{
+    display:flex!important;align-items:center!important;gap:8px!important;width:100%!important;max-width:none!important;
+    height:56px!important;min-height:56px!important;margin:0!important;padding:0 12px!important;
+  }
+  body #appView #brandProfileBtn{
+    display:flex!important;align-items:center!important;gap:8px!important;min-width:0!important;max-width:none!important;
+    padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;
+  }
+  body #appView #brandProfileBtn .header-profile-avatar{
+    width:36px!important;height:36px!important;flex:0 0 36px!important;border-radius:22%!important;object-fit:cover!important;
+  }
+  body #appView .fb-lite-wordmark{
+    display:block!important;color:var(--lite-blue)!important;font-size:25px!important;font-weight:800!important;
+    letter-spacing:-1.2px!important;line-height:1!important;white-space:nowrap!important;
+  }
+  body #appView .header-profile-copy,body #appView .reference-header-title,
+  body #appView #headerSearchBtn,body #appView #nativeSearchBar{display:none!important}
+  body #appView .reference-header-actions{
+    display:flex!important;align-items:center!important;gap:8px!important;margin-inline-start:auto!important;
+  }
+  body #appView #headerFriendsBtn,
+  body #appView .reference-header-actions [data-top-page="notificationsPage"]{display:none!important}
+  body #appView .header-icon-btn{
+    width:40px!important;height:40px!important;min-width:40px!important;display:grid!important;place-items:center!important;
+    border-radius:50%!important;background:var(--lite-gray-btn)!important;color:var(--lite-text)!important;
+  }
+  body #appView .header-icon-btn .atta-icon,body #appView .header-icon-btn svg{width:22px!important;height:22px!important}
+  body #appView .fb-lite-tabs{
+    display:grid!important;grid-template-columns:repeat(6,1fr)!important;width:100%!important;height:48px!important;
+    background:#fff!important;border-top:1px solid #F0F2F5!important;
+  }
+  body #appView .fb-lite-tab{
+    position:relative!important;display:grid!important;place-items:center!important;min-width:0!important;height:48px!important;
+    padding:0!important;background:#fff!important;border:0!important;border-radius:0!important;
+    color:var(--lite-muted)!important;box-shadow:none!important;
+  }
+  body #appView .fb-lite-tab .atta-icon,body #appView .fb-lite-tab svg{width:25px!important;height:25px!important;color:inherit!important}
+  body #appView .fb-lite-tab.active{color:var(--lite-blue)!important}
+  body #appView .fb-lite-tab.active::after{
+    content:"";position:absolute;inset-inline:3px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--lite-blue);
+  }
+  body #appView .mobile-friends-suggestions{display:none!important}
+
+  /* الرئيسية */
+  body #appView #homePage{padding:0!important}
+  body #appView .reference-composer{
+    margin:0 0 8px!important;padding:12px!important;border-radius:0!important;box-shadow:none!important;background:#fff!important;
+  }
+  body #appView .reference-composer-top{display:flex!important;align-items:center!important;gap:10px!important}
+  body #appView .reference-composer-avatar{width:40px!important;height:40px!important;flex:0 0 40px!important;border-radius:50%!important;object-fit:cover!important}
+  body #appView .reference-composer-main{flex:1!important;min-width:0!important}
+  body #appView .reference-composer-name{display:none!important}
+  body #appView #postText{
+    width:100%!important;height:40px!important;min-height:40px!important;max-height:40px!important;
+    padding:9px 14px!important;border-radius:999px!important;background:var(--lite-bg)!important;
+    border:0!important;resize:none!important;font-size:15px!important;line-height:22px!important;
+  }
+  body #appView .reference-composer-bottom{
+    display:flex!important;align-items:center!important;gap:8px!important;margin-top:10px!important;
+    padding-top:9px!important;border-top:1px solid var(--lite-line)!important;
+  }
+  body #appView .reference-composer-tools{display:grid!important;grid-template-columns:repeat(4,1fr)!important;flex:1!important;gap:2px!important}
+  body #appView .reference-tool-btn{
+    display:flex!important;align-items:center!important;justify-content:center!important;gap:5px!important;
+    min-height:38px!important;padding:5px 2px!important;border-radius:6px!important;color:var(--lite-muted)!important;font-size:13px!important;
+  }
+  body #appView .reference-tool-btn .atta-icon,body #appView .reference-tool-btn svg{width:20px!important;height:20px!important}
+  body #appView .reference-tool-btn:nth-child(1) .atta-icon{color:#45BD62!important}
+  body #appView .reference-tool-btn:nth-child(2) .atta-icon{color:#F02849!important}
+  body #appView .reference-tool-btn:nth-child(3) .atta-icon{color:#F7B928!important}
+  body #appView .reference-tool-btn:nth-child(4) .atta-icon{color:#F7B928!important}
+  body #appView .reference-publish-btn{
+    flex:0 0 auto!important;min-width:72px!important;min-height:38px!important;padding:7px 13px!important;
+    background:var(--lite-blue)!important;color:#fff!important;border:0!important;border-radius:6px!important;box-shadow:none!important;
+    font-size:14px!important;font-weight:700!important;
+  }
+  body #appView #postsFeed{display:grid!important;gap:8px!important}
+  body #appView .post-card,body #appView .reference-post-card{
+    margin:0!important;padding:0!important;background:#fff!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+  }
+  body #appView .reference-post-header{display:flex!important;align-items:center!important;gap:8px!important;padding:12px 12px 7px!important}
+  body #appView .reference-post-head{display:flex!important;align-items:center!important;gap:10px!important;flex:1!important;min-width:0!important;padding:0!important;background:transparent!important;border:0!important;text-align:start!important;box-shadow:none!important}
+  body #appView .reference-post-head .avatar{width:40px!important;height:40px!important;flex:0 0 40px!important;border-radius:50%!important;object-fit:cover!important}
+  body #appView .reference-post-meta{display:grid!important;gap:1px!important;min-width:0!important}
+  body #appView .reference-post-meta strong{font-size:15px!important;color:var(--lite-text)!important;overflow-wrap:anywhere!important}
+  body #appView .reference-post-meta small{font-size:13px!important;color:var(--lite-muted)!important}
+  body #appView .post-menu-btn{width:38px!important;height:38px!important;display:grid!important;place-items:center!important;border:0!important;border-radius:50%!important;background:transparent!important;color:var(--lite-muted)!important;box-shadow:none!important}
+  body #appView .reference-post-text,body #appView .post-text{padding:2px 12px 11px!important;font-size:15px!important;line-height:1.5!important;color:var(--lite-text)!important;overflow-wrap:anywhere!important}
+  body #appView .post-image,body #appView .reference-post-image,body #appView .post-video-preview{
+    display:block!important;width:100%!important;max-width:100%!important;height:auto!important;border-radius:0!important;
+  }
+  body #appView .shared-post-box{margin:0 12px 12px!important;padding:10px!important;border:1px solid var(--lite-line)!important;border-radius:8px!important}
+  body #appView .comments-box{padding:8px 12px 12px!important;border-top:1px solid var(--lite-line)!important}
+  body #appView .comment-row{margin:0 0 7px!important;padding:8px 12px!important;background:var(--lite-bg)!important;border-radius:18px!important;color:var(--lite-text)!important;font-size:14px!important;line-height:1.45!important}
+  body #appView .comment-reply{margin:6px 10px 0!important;padding:7px 10px!important;background:#fff!important;border-radius:15px!important}
+  body #appView .reply-open-btn{background:transparent!important;border:0!important;color:var(--lite-muted)!important;font-size:12px!important;font-weight:700!important;box-shadow:none!important}
+  body #appView .comment-compose,body #appView .reply-compose{display:flex!important;gap:8px!important;margin-top:8px!important}
+  body #appView .comment-compose input,body #appView .reply-compose input{
+    flex:1!important;min-width:0!important;height:38px!important;padding:8px 13px!important;border:0!important;
+    border-radius:999px!important;background:var(--lite-bg)!important;color:var(--lite-text)!important;
+  }
+  body #appView .comment-compose button,body #appView .reply-compose button{
+    min-height:38px!important;padding:7px 15px!important;border:0!important;border-radius:999px!important;
+    background:var(--lite-blue)!important;color:#fff!important;font-weight:700!important;box-shadow:none!important;
+  }
+
+  /* عناوين الصفحات وبطاقات الأقسام */
+  body #appView .page-title,body #appView .friends-page-title{
+    display:flex!important;align-items:center!important;justify-content:space-between!important;gap:10px!important;
+    margin:0!important;padding:13px 16px!important;background:#fff!important;border-bottom:1px solid var(--lite-line)!important;
+  }
+  body #appView .page-title h2,body #appView .friends-page-title h2{margin:0!important;font-size:22px!important;color:var(--lite-text)!important}
+  body #appView .page-title button,body #appView .friends-find-btn{
+    min-height:36px!important;padding:7px 12px!important;border:0!important;border-radius:6px!important;
+    background:var(--lite-gray-btn)!important;color:var(--lite-text)!important;box-shadow:none!important;font-weight:600!important;
+  }
+  body #appView .friends-page-shell{padding:0!important}
+  body #appView .friends-page-card{margin:0 0 8px!important;padding:12px!important;border-radius:0!important;box-shadow:none!important;background:#fff!important}
+  body #appView .section-bar{display:flex!important;align-items:center!important;justify-content:space-between!important;margin:0 0 11px!important}
+  body #appView .section-bar h3{margin:0!important;font-size:17px!important;color:var(--lite-text)!important}
+  body #appView .gold-badge{min-width:24px!important;padding:2px 7px!important;border-radius:999px!important;background:var(--lite-unread)!important;color:var(--lite-blue)!important;font-weight:700!important;text-align:center!important}
+
+  /* بحث واستكشاف */
+  body #appView #searchPage{padding:0 0 16px!important;background:#fff!important}
+  body #appView .search-box{display:flex!important;gap:8px!important;margin:0!important;padding:11px 12px!important;background:#fff!important}
+  body #appView .search-box input{
+    flex:1!important;min-width:0!important;height:40px!important;padding:9px 14px!important;border:0!important;
+    border-radius:999px!important;background:var(--lite-bg)!important;color:var(--lite-text)!important;
+  }
+  body #appView .search-box button{min-height:40px!important;padding:8px 15px!important;border:0!important;border-radius:999px!important;background:var(--lite-blue)!important;color:#fff!important;font-weight:700!important;box-shadow:none!important}
+  body #appView .section-heading{margin:8px 16px!important;font-size:17px!important;color:var(--lite-text)!important}
+  body #appView #searchResults{padding:0 12px 12px!important}
+  body #appView .explore-grid{padding:0 12px!important}
+
+  /* رسائل */
+  body #appView #messagesPage{padding:0!important}
+  body #appView .messages-layout{display:block!important;margin:0!important;border:0!important;border-radius:0!important;background:#fff!important}
+  body #appView .chat-sidebar{width:100%!important;max-height:none!important;padding:0!important;background:#fff!important}
+  body #appView .chat-sidebar .profile{display:flex!important;align-items:center!important;gap:11px!important;padding:12px 16px!important;border-bottom:1px solid var(--lite-line)!important}
+  body #appView .chat-sidebar .profile .avatar{width:48px!important;height:48px!important;border-radius:50%!important;object-fit:cover!important}
+  body #appView .message-stories{padding:10px 12px!important;border-bottom:8px solid var(--lite-bg)!important}
+  body #appView .stories-head{display:flex!important;align-items:center!important;justify-content:space-between!important;margin-bottom:9px!important}
+  body #appView .stories-head button{border:0!important;background:transparent!important;color:var(--lite-blue)!important;font-weight:700!important;box-shadow:none!important}
+  body #appView #storiesStrip .fb-lite-story-card{flex-basis:92px!important;width:92px!important;height:156px!important}
+  body #appView .side-tabs{display:grid!important;grid-template-columns:repeat(3,1fr)!important;border-bottom:1px solid var(--lite-line)!important;background:#fff!important}
+  body #appView .side-tab{min-height:44px!important;border:0!important;border-radius:0!important;background:#fff!important;color:var(--lite-muted)!important;font-weight:600!important;box-shadow:none!important}
+  body #appView .side-tab.active{color:var(--lite-blue)!important;box-shadow:inset 0 -3px var(--lite-blue)!important}
+  body #appView #usersPanel h4{margin:13px 16px 5px!important;font-size:16px!important;color:var(--lite-text)!important}
+  body #appView .chat-contact-item,body #appView .group-item,body #appView .call-item{
+    display:flex!important;align-items:center!important;gap:11px!important;width:100%!important;min-height:68px!important;
+    padding:9px 16px!important;background:#fff!important;border:0!important;border-radius:0!important;
+    color:var(--lite-text)!important;text-align:start!important;box-shadow:none!important;
+  }
+  body #appView .chat-contact-item:hover,body #appView .group-item:hover{background:#F2F2F2!important}
+  body #appView .chat-contact-avatar{width:50px!important;height:50px!important;flex:0 0 50px!important;border-radius:50%!important;object-fit:cover!important}
+  body #appView .chat-contact-copy{display:grid!important;gap:2px!important;flex:1!important;min-width:0!important}
+  body #appView .chat-contact-copy strong{font-size:15px!important;overflow-wrap:anywhere!important}
+  body #appView .chat-contact-copy small{font-size:13px!important;color:var(--lite-muted)!important}
+  body #appView .presence-dot{width:11px!important;height:11px!important;border-radius:50%!important;background:#BCC0C4!important}
+  body #appView .presence-dot.online{background:#31A24C!important}
+  body #appView .chat-main{background:#fff!important}
+  body #appView .chat-topbar{background:#fff!important;border-bottom:1px solid var(--lite-line)!important;box-shadow:none!important}
+  body #appView .advanced-composer{border-top:1px solid var(--lite-line)!important;background:#fff!important}
+  body #appView #messageInput{border-radius:999px!important;background:var(--lite-bg)!important;border:0!important;color:var(--lite-text)!important}
+  body #appView #sendBtn{background:var(--lite-blue)!important;color:#fff!important;border:0!important;border-radius:999px!important;box-shadow:none!important}
+
+  /* ملف شخصي */
+  body #appView #profilePage{padding:0 0 16px!important}
+  body #appView .profile-page-label{display:none!important}
+  body #appView .profile-card-large{margin:0!important;padding:0 0 14px!important;background:#fff!important;border-radius:0!important;box-shadow:none!important;overflow:hidden!important}
+  body #appView .profile-cover{height:190px!important;background:linear-gradient(135deg,#DCEBFF,#F0F2F5)!important;border-radius:0!important}
+  body #appView .profile-cover-image{width:100%!important;height:100%!important;object-fit:cover!important}
+  body #appView .profile-top-row{display:block!important;padding:0 16px!important}
+  body #appView .profile-avatar-editor{position:relative!important;width:136px!important;height:86px!important;margin-top:-68px!important}
+  body #appView .profile-large-avatar{width:136px!important;height:136px!important;border-radius:50%!important;border:4px solid #fff!important;object-fit:cover!important;background:var(--lite-unread)!important}
+  body #appView .profile-avatar-edit{position:absolute!important;bottom:-42px!important;inset-inline-end:2px!important;width:38px!important;height:38px!important;border-radius:50%!important;background:var(--lite-gray-btn)!important;color:var(--lite-text)!important;border:2px solid #fff!important}
+  body #appView .profile-title-block{padding:48px 0 0!important;text-align:start!important}
+  body #appView #profileName{margin:0!important;font-size:27px!important;line-height:1.25!important;color:var(--lite-text)!important;overflow-wrap:anywhere!important}
+  body #appView .profile-bio{margin:5px 0 0!important;font-size:15px!important;line-height:1.5!important;color:var(--lite-text)!important;overflow-wrap:anywhere!important}
+  body #appView .profile-main-actions{display:flex!important;gap:8px!important;padding:13px 16px 4px!important}
+  body #appView .profile-main-actions button{
+    flex:1!important;min-height:38px!important;padding:8px 10px!important;border:0!important;border-radius:6px!important;
+    background:var(--lite-gray-btn)!important;color:var(--lite-text)!important;box-shadow:none!important;font-weight:700!important;
+  }
+  body #appView .profile-main-actions .gold-action,body #appView #saveProfileBtn{background:var(--lite-blue)!important;color:#fff!important}
+  body #appView .profile-friend-stat{display:block!important;padding:7px 16px!important;background:transparent!important;border:0!important;color:var(--lite-muted)!important;text-align:start!important;box-shadow:none!important}
+  body #appView .profile-friend-stat strong{color:var(--lite-text)!important}
+  body #appView .profile-timeline-tabs{
+    display:flex!important;gap:2px!important;overflow-x:auto!important;margin-top:8px!important;padding:0 10px!important;
+    border-top:1px solid var(--lite-line)!important;border-bottom:1px solid var(--lite-line)!important;background:#fff!important;scrollbar-width:none!important;
+  }
+  body #appView .profile-timeline-tabs button{
+    flex:1 0 auto!important;min-height:44px!important;padding:8px 12px!important;border:0!important;border-radius:0!important;
+    background:#fff!important;color:var(--lite-muted)!important;font-weight:700!important;box-shadow:none!important;
+  }
+  body #appView .profile-timeline-tabs button:first-child{color:var(--lite-blue)!important;box-shadow:inset 0 -3px var(--lite-blue)!important}
+  body #appView .native-profile-info-title{margin:14px 16px 6px!important;font-size:18px!important;color:var(--lite-text)!important}
+  body #appView .profile-meta{display:grid!important;gap:8px!important;padding:0 16px!important}
+  body #appView .profile-meta>div{display:flex!important;gap:8px!important;color:var(--lite-muted)!important;font-size:14px!important}
+  body #appView .profile-meta strong{color:var(--lite-text)!important;overflow-wrap:anywhere!important}
+  body #appView .profile-edit-grid,body #appView .friend-section,body #appView .profile-posts-section,
+  body #appView .private-info-card,body #appView .own-account-actions{margin:12px!important}
+  body #appView .profile-post-card{margin:0 0 8px!important;padding:0!important;background:#fff!important;border:1px solid var(--lite-line)!important;border-radius:8px!important;overflow:hidden!important;box-shadow:none!important}
+  body #appView .profile-post-head{display:flex!important;align-items:center!important;gap:10px!important;width:100%!important;padding:12px!important;background:#fff!important;border:0!important;text-align:start!important;box-shadow:none!important}
+  body #appView .profile-post-text{padding:0 12px 10px!important;font-size:15px!important;line-height:1.5!important}
+  body #appView .profile-post-image{width:100%!important;height:auto!important;border-radius:0!important}
+  body #appView .profile-post-footer{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 12px!important;border-top:1px solid var(--lite-line)!important}
+  body #appView .profile-post-stats{display:flex!important;gap:12px!important}
+  body #appView .profile-post-stats button,body #appView .profile-post-open{background:transparent!important;border:0!important;color:var(--lite-muted)!important;box-shadow:none!important;font-weight:600!important}
+  body #appView .profile-post-open{color:var(--lite-blue)!important}
+
+  /* أقسام تواصل */
+  body #appView #quranPage,body #appView #hadithPage,body #appView #azkarPage,
+  body #appView #sportsPage,body #appView #youtubePage,body #appView #savedPage,
+  body #appView #notificationsPage,body #appView #adminPage{padding:0 0 16px!important}
+  body #appView #quranPage>h2,body #appView #hadithPage>h2,body #appView #azkarPage>h2,
+  body #appView #sportsPage>h2,body #appView #youtubePage>h2{
+    margin:0!important;padding:14px 16px!important;background:#fff!important;border-bottom:1px solid var(--lite-line)!important;
+    font-size:22px!important;color:var(--lite-text)!important;
+  }
+  body #appView .native-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;padding:12px!important}
+  body #appView .native-grid .native-button{
+    min-height:92px!important;display:flex!important;flex-direction:column!important;align-items:flex-start!important;
+    justify-content:center!important;gap:9px!important;padding:14px!important;background:#fff!important;border:0!important;
+    border-radius:8px!important;box-shadow:0 1px 2px rgba(0,0,0,.14)!important;color:var(--lite-text)!important;text-align:start!important;
+  }
+  body #appView .native-grid .atta-icon,body #appView .native-grid svg{width:28px!important;height:28px!important;color:var(--lite-blue)!important}
+  body #appView .native-toolbar{display:flex!important;flex-wrap:wrap!important;gap:8px!important;padding:10px 12px!important;background:#fff!important}
+  body #appView .native-toolbar input,body #appView .native-toolbar select{
+    min-height:40px!important;padding:8px 13px!important;border:0!important;border-radius:999px!important;
+    background:var(--lite-bg)!important;color:var(--lite-text)!important;
+  }
+  body #appView .native-card{margin:8px 12px!important;padding:14px!important;background:#fff!important;border:0!important;border-radius:8px!important;box-shadow:0 1px 2px rgba(0,0,0,.14)!important;color:var(--lite-text)!important}
+  body #appView .native-button{border-radius:6px!important;box-shadow:none!important}
+  body #appView .saved-section{margin-top:8px!important;background:#fff!important}
+  body #appView .saved-page-grid{display:grid!important;gap:8px!important;padding:12px!important}
+  body #appView .saved-page-card{background:#fff!important;border-radius:8px!important;box-shadow:0 1px 2px rgba(0,0,0,.14)!important;padding:12px!important}
+}
+
+@media(max-width:560px){
+  body #appView .fb-lite-wordmark{font-size:23px!important}
+  body #appView .reference-tool-btn span:last-child{font-size:12px!important}
+  body #appView .reference-publish-btn{min-width:64px!important;padding-inline:9px!important}
+  body #appView .fb-lite-story-card{flex-basis:96px!important;width:96px!important;height:172px!important}
+  body #appView .fb-lite-post-counts{padding-inline:9px!important}
+  body #appView .fb-lite-counts-end{gap:6px!important}
+  body #appView .text-action-btn span{display:none!important}
+  body #appView .profile-cover{height:170px!important}
+}
+@media(min-width:1000px){
+  body #appView .fb-lite-stories{border-radius:8px!important;box-shadow:0 1px 2px rgba(0,0,0,.16)!important}
+  body #appView .fb-lite-menu-page{padding-top:14px!important}
+}
+
+/* خصوصية أعلى من كتلة الهاتف المضمّنة للأصدقاء/الاستكشاف */
+@media(max-width:999px){
+  body #appView #brandProfileBtn .header-profile-copy{display:none!important}
+  html.mobile-device body #appView #friendsPage,
+  html.mobile-device body #appView #searchPage{
+    padding:0 0 16px!important;font-size:15px!important;line-height:1.45!important;
+  }
+  html.mobile-device body #appView #friendsPage .friends-page-card{
+    margin:0 0 8px!important;padding:12px!important;border-radius:0!important;box-shadow:none!important;
+  }
+  html.mobile-device body #appView #friendsPage .person-card,
+  html.mobile-device body #appView #friendsPage .friend-card,
+  html.mobile-device body #appView #friendsPage .reference-suggestion-row,
+  html.mobile-device body #appView #searchPage .user-search-card{
+    border:1px solid var(--lite-line)!important;border-radius:8px!important;box-shadow:none!important;
+  }
+  html.mobile-device body #appView #searchPage .search-box{padding:11px 12px!important}
+  html.mobile-device body #appView #searchPage .search-box input{
+    height:40px!important;border-radius:999px!important;background:var(--lite-bg)!important;
+  }
+}
+
+@media(max-width:999px){
+  html.mobile-device body #appView #friendsPage .person-actions button,
+  html.mobile-device body #appView #friendsPage .reference-suggestion-row .reference-friend-btn,
+  html.mobile-device body #appView #searchPage .user-search-actions button{
+    min-height:36px!important;padding:7px 10px!important;font-size:14px!important;
+  }
+}
+
+/* قائمة المنشور */
+body #appView .fb-lite-post-menu-wrap{position:relative!important;display:inline-flex!important}
+body #appView .fb-lite-post-menu{
+  position:absolute!important;top:42px!important;inset-inline-end:0!important;z-index:30!important;
+  min-width:190px!important;padding:6px!important;background:#fff!important;border:1px solid var(--lite-line)!important;
+  border-radius:8px!important;box-shadow:0 8px 24px rgba(0,0,0,.18)!important;
+}
+body #appView .fb-lite-post-menu.hidden{display:none!important}
+body #appView .fb-lite-post-menu button{
+  display:flex!important;width:100%!important;min-height:40px!important;align-items:center!important;
+  padding:8px 10px!important;background:#fff!important;border:0!important;border-radius:6px!important;
+  color:var(--lite-text)!important;text-align:start!important;box-shadow:none!important;font-size:14px!important;
+}
+body #appView .fb-lite-post-menu button:hover{background:#F2F2F2!important}
+
+/* ===== مقاسات Facebook Lite الدقيقة (dp = px) ===== */
+:root{--lite-line:#CED0D4}
+body #appView .fb-lite-tab-badge{
+  min-width:18px!important;width:auto!important;height:18px!important;
+  padding:0 5px!important;font-size:11px!important;line-height:18px!important;
+}
+body #appView .fb-lite-story-card{flex-basis:112px!important;width:112px!important;height:200px!important;border-radius:12px!important}
+body #appView .fb-lite-story-avatar{width:40px!important;height:40px!important;border-width:4px!important}
+body #appView .fb-lite-story-card small{font-size:13px!important}
+body #appView .fb-lite-create-story .story-add-circle{width:40px!important;height:40px!important;border-width:4px!important}
+body #appView .fb-lite-post-counts{font-size:13px!important}
+body #appView .fb-lite-post-counts button{font-size:13px!important}
+body #appView .fb-lite-action-btn{min-height:44px!important;height:44px!important;font-size:14px!important;font-weight:600!important}
+body #appView .fb-lite-action-btn .atta-icon,body #appView .fb-lite-action-btn svg{width:20px!important;height:20px!important}
+
+/* بطاقات الأصدقاء: صورة 60 واسم 16 وأزرار 36 */
+body #appView .person-card,body #appView .friend-card,
+body #appView .reference-suggestion-row,body #appView .user-search-card{padding:12px!important}
+body #appView .person-main,body #appView .reference-suggestion-user{display:block!important}
+body #appView .person-card img,body #appView .friend-card img,
+body #appView .reference-suggestion-row img,body #appView .user-search-card img{
+  width:60px!important;height:60px!important;aspect-ratio:auto!important;border-radius:50%!important;
+}
+body #appView .person-main>span,body #appView .friend-card>span,
+body #appView .reference-suggestion-user>span,body #appView .user-search-card>div:not(.user-search-actions){padding:10px 0 2px!important}
+body #appView .person-card strong,body #appView .friend-card strong,
+body #appView .reference-suggestion-row strong,body #appView .user-search-card strong{font-size:16px!important;font-weight:700!important}
+body #appView .person-actions,body #appView .user-search-actions{padding:8px 0 0!important}
+body #appView .person-actions button,body #appView .user-search-actions button,
+body #appView .reference-suggestion-row .reference-friend-btn{
+  height:36px!important;min-height:36px!important;border-radius:6px!important;
+  font-size:15px!important;font-weight:600!important;
+}
+body #appView .reference-suggestion-row .reference-friend-btn{margin:8px 0 0!important;width:100%!important}
+
+/* إشعارات وقائمة */
+body #appView .notification-card{padding:12px!important}
+body #appView .notification-avatar-wrap{flex-basis:56px!important;width:56px!important;height:56px!important}
+body #appView .notification-avatar-wrap img{width:56px!important;height:56px!important}
+body #appView .notification-main-text{font-size:15px!important}
+body #appView .notification-copy small{font-size:13px!important}
+body #appView .fb-lite-shortcuts{gap:8px!important;padding:0 12px 12px!important}
+body #appView .fb-lite-shortcuts button{height:88px!important;min-height:88px!important}
+body #appView .fb-lite-shortcuts .atta-icon,body #appView .fb-lite-shortcuts svg{width:28px!important;height:28px!important}
+body #appView .fb-lite-shortcuts strong{font-size:14px!important;font-weight:600!important}
+body #appView .fb-lite-menu-profile{width:calc(100% - 24px)!important;margin-inline:12px!important}
+body #appView .fb-lite-language,body #appView .fb-lite-menu-list{margin-inline:12px!important}
+
+/* أزرار وحقول عامة */
+body #appView .native-button,body #appView .page-title button,body #appView .friends-find-btn{
+  min-height:38px!important;border-radius:6px!important;font-size:15px!important;font-weight:600!important;
+}
+body #appView input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+body #appView select,body #appView textarea{font-size:16px!important}
+
+@media(max-width:999px){
+  body #appView[data-page]:not([data-page="__fb_lite_none__"]) .premium-header,
+  body #appView[data-page]:not([data-page="__fb_lite_none__"]) .mobile-header{
+    min-height:calc(106px + env(safe-area-inset-top,0px))!important;
+  }
+  body #appView .reference-header-inner{height:56px!important;min-height:56px!important}
+  body #appView .fb-lite-wordmark{font-size:27px!important;font-weight:800!important}
+  body #appView .header-icon-btn{width:40px!important;height:40px!important;min-width:40px!important}
+  body #appView .header-icon-btn .atta-icon,body #appView .header-icon-btn svg{width:24px!important;height:24px!important}
+  body #appView .fb-lite-tabs{height:50px!important}
+  body #appView .fb-lite-tab{height:50px!important}
+  body #appView .fb-lite-tab .atta-icon,body #appView .fb-lite-tab svg{width:26px!important;height:26px!important}
+  body #appView .fb-lite-tab.active::after{height:3px!important;inset-inline:0!important;border-radius:0!important}
+
+  body #appView .reference-composer-avatar{width:40px!important;height:40px!important;flex-basis:40px!important}
+  body #appView #postText{height:40px!important;min-height:40px!important;max-height:40px!important;font-size:16px!important}
+  body #appView .reference-composer-bottom{min-height:44px!important}
+  body #appView .reference-tool-btn{min-height:44px!important;height:44px!important;font-size:14px!important;font-weight:600!important}
+  body #appView .reference-tool-btn .atta-icon,body #appView .reference-tool-btn svg{width:24px!important;height:24px!important}
+  body #appView .reference-publish-btn{height:38px!important;min-height:38px!important;border-radius:6px!important;font-size:15px!important;font-weight:600!important}
+
+  body #appView #postsFeed{gap:8px!important}
+  body #appView .reference-post-header{padding:12px 12px 7px!important}
+  body #appView .reference-post-head .avatar{width:40px!important;height:40px!important;flex-basis:40px!important}
+  body #appView .reference-post-meta strong{font-size:15px!important;font-weight:700!important}
+  body #appView .reference-post-meta small{font-size:13px!important}
+  body #appView .reference-post-text,body #appView .post-text{padding-inline:12px!important;font-size:16px!important}
+  body #appView .fb-lite-post-counts{padding-inline:12px!important}
+  body #appView .fb-lite-post-actions{height:44px!important}
+
+  body #appView .comment-row{
+    display:flex!important;align-items:flex-start!important;gap:8px!important;
+    margin:0 0 8px!important;padding:0!important;background:transparent!important;border-radius:0!important;
+    font-size:15px!important;
+  }
+  body #appView .comment-avatar{
+    width:32px!important;height:32px!important;flex:0 0 32px!important;border-radius:50%!important;
+    object-fit:cover!important;background:var(--lite-unread)!important;
+  }
+  body #appView .comment-main{flex:1!important;min-width:0!important}
+  body #appView .comment-bubble{
+    display:inline-block!important;max-width:100%!important;padding:8px 12px!important;
+    background:var(--lite-bg)!important;border-radius:18px!important;color:var(--lite-text)!important;
+    font-size:15px!important;line-height:1.45!important;overflow-wrap:anywhere!important;
+  }
+  body #appView .comment-reply{
+    display:flex!important;align-items:flex-start!important;gap:8px!important;
+    margin:7px 0 0!important;padding:0!important;background:transparent!important;border-radius:0!important;
+  }
+  body #appView .comment-compose input,body #appView .reply-compose input,
+  body #appView .search-box input,body #appView .native-toolbar input,
+  body #appView .native-toolbar select,body #appView #messageInput{
+    height:44px!important;min-height:44px!important;font-size:16px!important;
+  }
+  body #appView .comment-compose button,body #appView .reply-compose button{
+    height:40px!important;min-height:40px!important;border-radius:6px!important;
+    font-size:15px!important;font-weight:600!important;
+  }
+  body #appView .search-box button{height:40px!important;min-height:40px!important;border-radius:6px!important;font-size:15px!important;font-weight:600!important}
+  body #appView #storiesStrip .fb-lite-story-card{flex-basis:112px!important;width:112px!important;height:200px!important}
+
+  body #appView .profile-cover{height:200px!important}
+  body #appView .profile-avatar-editor{width:140px!important;height:90px!important;margin-top:-70px!important}
+  body #appView .profile-large-avatar{width:140px!important;height:140px!important;border-width:4px!important}
+  body #appView .profile-avatar-edit{bottom:-44px!important}
+  body #appView .profile-title-block{padding-top:54px!important}
+  body #appView #profileName{font-size:24px!important;font-weight:700!important}
+  body #appView .profile-main-actions button{height:36px!important;min-height:36px!important;border-radius:6px!important;font-size:15px!important;font-weight:600!important}
+  body #appView .profile-edit-grid input,body #appView .profile-edit-grid textarea{
+    min-height:44px!important;font-size:16px!important;
+  }
+}
+@media(max-width:560px){
+  body #appView .fb-lite-wordmark{font-size:27px!important}
+  body #appView .reference-tool-btn span:last-child{font-size:14px!important}
+  body #appView .fb-lite-story-card{flex-basis:112px!important;width:112px!important;height:200px!important}
+  body #appView .fb-lite-post-counts{padding-inline:12px!important}
+  body #appView .profile-cover{height:200px!important}
+}
