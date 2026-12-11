@@ -158,7 +158,7 @@ async function ensureTurnIceServers(force=false){
 
 async function api(path,opts={}){
   const read=(opts.method||"GET").toUpperCase()==="GET";
-  const deadline=Date.now()+20000;
+  const deadline=Date.now()+(opts.timeoutMs||20000);
   for(let attempt=0;;attempt++){
     const controller=new AbortController();
     const remaining=deadline-Date.now();
@@ -493,21 +493,25 @@ async function sendCallSignal(signal){
   }
 
   let stored=null;
-
-  try{
-    stored=await api("/api/message-send",{
-      method:"POST",
-      body:JSON.stringify({
-        token,
-        to:normalized.to,
-        text:"",
-        media:JSON.stringify(normalized),
-        mediaType:"call-signal"
-      })
-    });
-  }catch(err){
-    if(!wsSent)throw err;
-    console.warn("stored call signal failed",err);
+  for(let attempt=0;attempt<2&&!stored;attempt++){
+    try{
+      stored=await api("/api/message-send",{
+        method:"POST",
+        timeoutMs:35000,
+        body:JSON.stringify({
+          token,
+          to:normalized.to,
+          text:"",
+          media:JSON.stringify(normalized),
+          mediaType:"call-signal"
+        })
+      });
+    }catch(err){
+      if(attempt===1){
+        if(!wsSent)throw err;
+        console.warn("stored call signal failed",err);
+      }
+    }
   }
 
   return {
