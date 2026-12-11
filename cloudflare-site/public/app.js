@@ -1610,6 +1610,7 @@ async function requestCall(type){
 
   setCallState("preparing",peer,callId);
   remoteRinging=false;
+  showCallOverlay(peer,"جارٍ تجهيز المكالمة...");
 
   try{
     // يمكن تشغيل إذن الميكروفون والكاميرا وإعداد TURN بالتوازي.
@@ -1670,6 +1671,8 @@ async function requestCall(type){
 
     if(err?.message){
       console.warn("Call start failed",err);
+      const denied=err.name==="NotAllowedError"||err.name==="SecurityError";
+      showInAppToast("تعذر بدء المكالمة",denied?"اسمح للمتصفح باستخدام الميكروفون والكاميرا ثم حاول مجددًا.":err.message);
     }
   }
 }
