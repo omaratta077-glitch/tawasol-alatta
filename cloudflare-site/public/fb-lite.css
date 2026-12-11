@@ -707,3 +707,9 @@ body #appView .profile-posts-section{background:transparent!important;border:0!i
 body #appView .friend-section{background:#ffffff!important;border:1px solid #E4E6EB!important;border-radius:8px!important;padding:12px!important}
 body #appView .empty-line{color:#65676B!important;font-size:14px!important}
 body #appView .profile-friend-stat{background:transparent!important;border:0!important}
+
+/* إصلاح: أزرار الملف المخفية تفضل مخفية + أصدقاء الملف ٣ أعمدة + كروت القائمة أقصر */
+body #appView .profile-main-actions button.hidden{display:none!important}
+body #appView #friendsList{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+body #appView .fb-lite-shortcuts button{height:88px!important;min-height:88px!important;justify-content:flex-start!important}
+body #appView .profile-post-head img{border-color:#E4E6EB!important}
