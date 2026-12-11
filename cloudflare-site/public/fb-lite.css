@@ -682,3 +682,21 @@ body #appView .notification-copy{text-align:start!important;justify-items:start!
 /* إصلاح: صناديق الرد مخفية حتى الضغط على رد + كلمات أزرار المنشور ظاهرة */
 body #appView .reply-compose.hidden{display:none!important}
 body #appView .fb-lite-action-btn span{color:inherit!important;font-size:14px!important;font-weight:600!important}
+
+/* لوحة التعليقات المنزلقة بيضاء مثل فيسبوك (تُضاف خارج التطبيق) */
+body .post-interactions-overlay{background:rgba(0,0,0,.5)!important;color:#050505!important}
+body .post-interactions-sheet{background:#ffffff!important;color:#050505!important}
+body .post-interactions-title{color:#050505!important}
+body .post-interactions-title button{color:#050505!important}
+body .post-interaction-person{border-bottom-color:#E4E6EB!important}
+body .post-interaction-profile{color:#050505!important}
+body .post-interaction-person p{color:#050505!important}
+body .post-interaction-person .post-interaction-reply{color:#65676B!important}
+body .post-interactions-error{color:#E41E3F!important}
+body .post-interactions-more{color:#1877F2!important;font-weight:600!important}
+body .post-interactions-compose input{background:#F0F2F5!important;border-color:transparent!important;color:#050505!important;border-radius:20px!important;padding:8px 14px!important}
+body .post-interactions-compose button{color:#1877F2!important;font-weight:700!important}
+/* زر صورة في إضافة حالة + إطار الصورة الشخصية */
+body #storyModal .upload-label{background:#E4E6EB!important;color:#050505!important;border:0!important}
+body #storyModal .upload-label .atta-icon{color:#45BD62!important}
+body #appView .avatar{border-color:#E4E6EB!important}
