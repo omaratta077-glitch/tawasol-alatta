@@ -756,3 +756,11 @@ body .atta-youtube-post-media{border-color:#E4E6EB!important}
 
 /* تصغير كلمة AL-ATTA جنب اللوجو */
 body #appView .fb-lite-wordmark{font-size:20px!important}
+
+/* معاينة الفيديو في المنشورات مثل فيسبوك: صورة من الفيديو وزر تشغيل أزرق */
+body #appView .post-video-preview{position:relative!important;overflow:hidden!important;background:#000!important;border-radius:8px!important;padding:0!important}
+body #appView .post-video-preview video{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:cover!important;pointer-events:none!important}
+body #appView .post-video-preview .post-video-play{position:absolute!important;top:50%!important;left:50%!important;transform:translate(-50%,-50%)!important;width:56px!important;height:56px!important;display:grid!important;place-items:center!important;border-radius:50%!important;background:#1877F2!important;color:#fff!important;box-shadow:0 2px 10px rgba(0,0,0,.35)!important}
+body #appView .post-video-preview .post-video-play svg{width:26px!important;height:26px!important;padding:0!important;background:transparent!important}
+body #appView .atta-youtube-post-media{border-radius:8px!important;margin:4px 0!important}
+body #appView .atta-youtube-post-play span{background:#1877F2!important;color:#fff!important;border:0!important;box-shadow:0 2px 10px rgba(0,0,0,.35)!important}
