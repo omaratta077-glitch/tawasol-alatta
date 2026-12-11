@@ -713,3 +713,17 @@ body #appView .profile-main-actions button.hidden{display:none!important}
 body #appView #friendsList{grid-template-columns:repeat(3,minmax(0,1fr))!important}
 body #appView .fb-lite-shortcuts button{height:88px!important;min-height:88px!important;justify-content:flex-start!important}
 body #appView .profile-post-head img{border-color:#E4E6EB!important}
+
+/* الملف الشخصي مثل فيسبوك: خلفية بيضاء وكلام أزرق */
+body #appView #profileStoryBtn{background:#1877F2!important;color:#fff!important;border:0!important}
+body #appView #toggleProfileEditBtn,body #appView #messageProfileBtn,body #appView #myProfileBtn{background:#E4E6EB!important;color:#050505!important;border:0!important}
+body #appView .profile-edit-grid{background:#ffffff!important;border:1px solid #E4E6EB!important;border-radius:8px!important;padding:14px!important;margin:12px!important}
+body #appView .profile-edit-grid.hidden{display:none!important}
+body #appView .profile-edit-grid textarea,body #appView .profile-edit-grid input[type="text"],body #appView .profile-edit-grid input:not([type="checkbox"]):not([type="file"]){background:#F0F2F5!important;border:1px solid #E4E6EB!important;color:#050505!important;border-radius:8px!important;padding:11px 12px!important}
+body #appView .profile-photo-actions button{background:#E4E6EB!important;color:#050505!important;border:0!important;border-radius:6px!important}
+body #appView .profile-photo-actions button .atta-icon{color:#1877F2!important}
+body #appView .privacy-row{color:#050505!important}
+body #appView #saveProfileBtn{background:#1877F2!important;color:#fff!important;border:0!important;border-radius:6px!important}
+body #appView .section-bar h3{color:#1877F2!important}
+body #appView .muted-gold{color:#65676B!important}
+body #appView .gold-badge{background:#1877F2!important;color:#fff!important}
