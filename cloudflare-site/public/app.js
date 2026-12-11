@@ -53,9 +53,9 @@ function youtubePostInfo(text){
   return {id:match?match[2]:'',short:!!(match&&match[1]),text:raw.replace(youtubePostMarker,'').replace(/\n{3,}/g,'\n\n').trim()};
 }
 function youtubePostFrame(post){
-  const id=youtubePostInfo(post.text).id;
+  const info=youtubePostInfo(post.text),id=info.id;
   if(!id)return '';
-  return `<div class="atta-youtube-post-media" data-youtube-post="${esc(post.id)}">
+  return `<div class="atta-youtube-post-media${info.short?' atta-youtube-reel-media':''}" data-youtube-post="${esc(post.id)}">
     <button class="atta-youtube-post-play" data-youtube-post-play="${esc(post.id)}" data-youtube-id="${id}" type="button" aria-label="تشغيل الفيديو داخل المنشور">
       <img loading="lazy" decoding="async" alt="معاينة الفيديو" data-watch-thumbnail="${id}" data-thumb-quality="max" src="https://i.ytimg.com/vi/${id}/maxresdefault.jpg">
       <span aria-hidden="true">▶</span>
