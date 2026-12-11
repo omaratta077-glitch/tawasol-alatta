@@ -2955,7 +2955,7 @@ async function loadPosts(){
               <small>@${esc(a.username)} <i>•</i> ${timeAgoAr(post.createdAt)} <span class="globe-inline">${iconGlobe()}</span></small>
             </span>
           </button>
-          <span class="fb-lite-post-menu-wrap"><button class="post-menu-btn" type="button" data-post-menu="${post.id}" aria-label="المزيد" aria-haspopup="menu">${iconDots()}</button><span class="fb-lite-post-menu hidden" role="menu"><button type="button" data-report-post="${post.id}">إبلاغ عن المنشور</button></span></span>
+          <span class="fb-lite-post-menu-wrap"><button class="post-menu-btn" type="button" data-post-menu="${post.id}" aria-label="المزيد" aria-haspopup="menu">${iconDots()}</button><span class="fb-lite-post-menu hidden" role="menu">${post.author===me?.username?`<button type="button" data-delete-post="${post.id}">حذف المنشور</button>`:'' }<button type="button" data-report-post="${post.id}">إبلاغ عن المنشور</button></span></span>
         </div>
         ${renderPostText(post)}
         ${youtubePostFrame(post)}
@@ -3122,6 +3122,17 @@ async function loadPosts(){
             token,targetType:"post",targetId:btn.dataset.reportPost,reason
           })});
           showInAppToast("تم إرسال البلاغ","شكرًا، سنراجع المنشور.");
+        }catch(e){alert(e.message)}
+      };
+    });
+
+    document.querySelectorAll("[data-delete-post]").forEach(btn=>{
+      btn.onclick=async()=>{
+        if(await fbDialog({title:"حذف المنشور",message:"هل تريد حذف هذا المنشور نهائيًا؟",confirmText:"حذف"})===null)return;
+        try{
+          await api("/api/post-delete",{method:"POST",body:JSON.stringify({token,postId:btn.dataset.deletePost})});
+          showInAppToast("تم حذف المنشور","");
+          await loadPosts();
         }catch(e){alert(e.message)}
       };
     });
