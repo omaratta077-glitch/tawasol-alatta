@@ -3034,11 +3034,7 @@ async function loadPosts(){
     });
 
     document.querySelectorAll("[data-focus-comment]").forEach(btn=>{
-      btn.onclick=()=>{
-        const input=document.querySelector(`[data-comment-input="${btn.dataset.focusComment}"]`);
-        input?.scrollIntoView({behavior:"smooth",block:"center"});
-        setTimeout(()=>input?.focus(),250);
-      };
+      btn.onclick=()=>openPostPanel(btn.dataset.focusComment,"comments");
     });
 
     document.querySelectorAll("[data-react-main]").forEach(btn=>{
