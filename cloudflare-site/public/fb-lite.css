@@ -742,3 +742,14 @@ body .fb-dialog-actions{display:flex!important;gap:8px!important;margin-top:4px!
 body .fb-dialog-actions button{flex:1!important;height:42px!important;border:0!important;border-radius:6px!important;font:inherit!important;font-size:15px!important;font-weight:700!important;cursor:pointer!important}
 body .fb-dialog-ok{background:#1877F2!important;color:#fff!important}
 body .fb-dialog-cancel{background:#E4E6EB!important;color:#050505!important}
+
+/* خلفية الصفحة ومشاهدة الفيديو بيضاء مثل فيسبوك */
+html,body{background:#F0F2F5!important}
+body .post-media-viewer{background:#ffffff!important;color:#050505!important}
+body .post-media-viewer button{color:#050505!important}
+body .post-media-play{background:#1877F2!important;color:#fff!important}
+body .post-media-tools{background:linear-gradient(transparent,rgba(255,255,255,.95))!important}
+body .post-media-actions button.active{color:#1877F2!important}
+body .post-media-error{color:#E41E3F!important}
+body .post-media-progress{accent-color:#1877F2!important}
+body .atta-youtube-post-media{border-color:#E4E6EB!important}
