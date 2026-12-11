@@ -2120,6 +2120,7 @@ function showPage(pageId){
   document.querySelectorAll(".page").forEach(p=>p.classList.remove("active-page"));
   $(pageId).classList.add("active-page");
   $("appView").dataset.page=pageId;
+  window.scrollTo(0,0);
   document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.page===pageId));
   document.querySelectorAll(".rail-btn").forEach(b=>b.classList.toggle("active",b.dataset.page===pageId));
   document.querySelectorAll(".fb-lite-tab").forEach(b=>{
