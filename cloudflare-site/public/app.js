@@ -2693,9 +2693,6 @@ function openPostMedia(id,kind,posts){
   postMediaUI.playlist=posts.filter(p=>p[kind]);postMediaUI.index=postMediaUI.playlist.findIndex(p=>p.id===id);postMediaUI.kind=kind;
   if(postMediaUI.index<0)return;
   postMediaUI.viewerOpen=true;root.hidden=false;refreshMediaBody();pushMediaHistory();renderPostMedia();root.focus();
-  const session=postMediaUI.session;
-  const enterFullscreen=()=>{if(postMediaUI.viewerOpen&&postMediaUI.session===session&&root.requestFullscreen&&!document.fullscreenElement)root.requestFullscreen().catch(()=>{});};
-  if(postMediaUI.exitPromise)postMediaUI.exitPromise.then(enterFullscreen);else enterFullscreen();
 }
 async function openPostPanel(id,kind){
   closePostPanel();
