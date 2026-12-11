@@ -727,3 +727,18 @@ body #appView #saveProfileBtn{background:#1877F2!important;color:#fff!important;
 body #appView .section-bar h3{color:#1877F2!important}
 body #appView .muted-gold{color:#65676B!important}
 body #appView .gold-badge{background:#1877F2!important;color:#fff!important}
+
+/* نوافذ داخلية مثل فيسبوك بدل نوافذ المتصفح */
+body .fb-dialog-overlay{position:fixed!important;inset:0!important;z-index:100002!important;background:rgba(0,0,0,.5)!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:18px!important;direction:rtl}
+body .fb-dialog-card{background:#ffffff!important;width:min(400px,100%)!important;border-radius:12px!important;padding:20px!important;box-shadow:0 12px 32px rgba(0,0,0,.25)!important;display:grid!important;gap:10px!important}
+body .fb-dialog-card h3{margin:0!important;font-size:19px!important;color:#050505!important;text-align:center!important}
+body .fb-dialog-message{margin:0!important;color:#050505!important;font-size:15px!important;text-align:center!important;line-height:1.6!important}
+body .fb-dialog-label{font-size:13px!important;font-weight:600!important;color:#65676B!important}
+body .fb-dialog-input{background:#F0F2F5!important;border:1px solid #E4E6EB!important;border-radius:8px!important;padding:11px 12px!important;font:inherit!important;font-size:15px!important;color:#050505!important;width:100%!important;box-sizing:border-box!important}
+body .fb-dialog-chips{display:flex!important;flex-wrap:wrap!important;gap:8px!important;justify-content:center!important}
+body .fb-dialog-chip{background:#F0F2F5!important;border:0!important;border-radius:999px!important;padding:10px 16px!important;font:inherit!important;font-size:15px!important;font-weight:600!important;color:#050505!important;cursor:pointer!important}
+body .fb-dialog-chip:active{background:#E7F3FF!important;color:#1877F2!important}
+body .fb-dialog-actions{display:flex!important;gap:8px!important;margin-top:4px!important}
+body .fb-dialog-actions button{flex:1!important;height:42px!important;border:0!important;border-radius:6px!important;font:inherit!important;font-size:15px!important;font-weight:700!important;cursor:pointer!important}
+body .fb-dialog-ok{background:#1877F2!important;color:#fff!important}
+body .fb-dialog-cancel{background:#E4E6EB!important;color:#050505!important}
