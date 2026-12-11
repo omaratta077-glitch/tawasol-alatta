@@ -670,3 +670,7 @@ body #appView select,body #appView textarea{font-size:16px!important}
   body #appView .reference-publish-btn{flex:1 1 100%!important;width:100%!important}
   body #appView .reference-publish-btn::before,body #appView .reference-publish-btn::after{display:none!important}
 }
+
+/* زر بحث يوتيوب وحقله بألوان فيسبوك */
+body .atta-youtube-form button{background:#1877F2!important;color:#fff!important;box-shadow:none!important}
+body .atta-youtube-form input{background:#F0F2F5!important;color:#050505!important;border:1px solid #E4E6EB!important}
