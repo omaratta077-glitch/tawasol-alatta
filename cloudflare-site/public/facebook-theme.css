@@ -1,0 +1,1261 @@
+/* ============================================================
+   تواصل العطا | AL-ATTA Media — طبقة ثيم فيسبوك (Facebook style)
+   تُحمَّل بعد native-parity.css وتتغلب على الثيم الداكن/الذهبي
+   دون تعديل style.css. ستايل فقط — لا تغيير في التخطيط أو الوظائف.
+   ملحوظة: style.css يستخدم !important بكثافة (1590 مرة)، لذلك
+   تستخدم هذه الطبقة !important ومحددات أعلى خصوصية عند الحاجة.
+   ============================================================ */
+
+:root{
+  color-scheme:light;
+  /* رموز فيسبوك */
+  --fb-bg:#F0F2F5;
+  --fb-card:#FFFFFF;
+  --fb-blue:#1877F2;
+  --fb-blue-hover:#166FE5;
+  --fb-blue-dark:#0E5EC9;
+  --fb-blue-tint:#E7F3FF;
+  --fb-text:#050505;
+  --fb-muted:#65676B;
+  --fb-divider:#E4E6EB;
+  --fb-hover:#F2F2F2;
+  --fb-secondary:#E4E6EB;
+  --fb-secondary-hover:#D8DADF;
+  --fb-input:#F0F2F5;
+  --fb-input-border:#CCD0D5;
+  --fb-red:#E41E3F;
+  --fb-green:#31A24C;
+  --fb-shadow:0 1px 2px rgba(0,0,0,.2);
+  --fb-font:"Segoe UI",Helvetica,Arial,sans-serif;
+
+  /* إعادة تعيين متغيرات الثيم القديم كلها إلى لوحة فيسبوك */
+  --blue:#1877F2;
+  --bg:#F0F2F5;
+  --gold:#1877F2;
+  --gold2:#1877F2;
+  --bg0:#F0F2F5;
+  --bg1:#FFFFFF;
+  --panel:#FFFFFF;
+  --line:#E4E6EB;
+  --txt:#050505;
+  --muted:#65676B;
+  --gold-main:#1877F2;
+  --gold-light:#E7F3FF;
+  --gold-deep:#0E5EC9;
+  --ink:#050505;
+  --cream:#FFFFFF;
+  --atta-gold:#1877F2;
+  --atta-gold-2:#1877F2;
+  --atta-gold-dark:#0E5EC9;
+  --atta-bg:#F0F2F5;
+  --atta-panel:#FFFFFF;
+  --atta-panel-2:#F0F2F5;
+  --atta-line:#E4E6EB;
+  --atta-line-soft:#E4E6EB;
+  --atta-muted:#65676B;
+  --atta-text:#050505;
+  --r-gold:#1877F2;
+  --r-gold2:#1877F2;
+  --r-bg:#F0F2F5;
+  --r-panel:#FFFFFF;
+  --r-panel2:#F0F2F5;
+  --r-line:#E4E6EB;
+  --r-text:#050505;
+  --r-muted:#65676B;
+  --exact-gold:#1877F2;
+  --exact-gold2:#1877F2;
+  --exact-black:#F0F2F5;
+  --exact-card:#FFFFFF;
+  --exact-line:#E4E6EB;
+  --exact-muted:#65676B;
+  --g13-black:#F0F2F5;
+  --g13-panel:#FFFFFF;
+  --g13-panel2:#F0F2F5;
+  --g13-gold-dark:#0E5EC9;
+  --g13-gold:#1877F2;
+  --g13-gold-mid:#1877F2;
+  --g13-gold-light:#1877F2;
+  --g13-gold-pale:#E7F3FF;
+  --g13-line:#E4E6EB;
+  --g13-glow:rgba(24,119,242,.15);
+  --native-gold:#1877F2;
+  --native-light:#1877F2;
+  --native-bg:#F0F2F5;
+  --native-panel:#FFFFFF;
+  --native-border:#E4E6EB;
+  --native-muted:#65676B;
+}
+
+/* ---------- الأساس ---------- */
+html,body{
+  background:#F0F2F5!important;
+  background-image:none!important;
+  color:#050505!important;
+  font-family:"Segoe UI",Helvetica,Arial,sans-serif!important;
+}
+body #appView{
+  background:#F0F2F5!important;
+  background-image:none!important;
+  color:#050505!important;
+  font-family:"Segoe UI",Helvetica,Arial,sans-serif!important;
+}
+body .app-shell,body .social-main,body .social-layout,body .page,body .main,body .app{
+  background:transparent!important;
+  background-image:none!important;
+  color:#050505!important;
+}
+body button,body input,body textarea,body select{
+  font-family:"Segoe UI",Helvetica,Arial,sans-serif!important;
+}
+body a{color:#1877F2}
+body ::selection{background:rgba(24,119,242,.25)}
+body :focus-visible{outline:2px solid #1877F2!important;outline-offset:2px}
+body input::placeholder,body textarea::placeholder{color:#65676B!important;opacity:1!important}
+body input[type="checkbox"],body input[type="radio"]{accent-color:#1877F2!important}
+body *{scrollbar-color:#BCC0C4 transparent}
+body ::-webkit-scrollbar-thumb{background:#BCC0C4!important;border-radius:8px}
+body ::-webkit-scrollbar-track{background:transparent!important}
+
+/* عناوين ونصوص عامة */
+body #appView .page h2,body #appView .page h3,body #appView .page-title h2,
+body #appView .section-heading,body #appView .friends-page-title h2,
+body #appView .native-tab-title,body #appView .section-bar h3{
+  color:#050505!important;
+}
+body #appView .native-muted,body #appView .native-card small,
+body #appView .empty-line,body #appView .native-load-state,
+body #appView .premium-empty-inbox,body #appView .chat-empty-contacts,
+body #appView .reference-side-empty,body #appView .admin-empty,
+body #appView .profile-post-empty,body #appView .story-empty,
+body #appView .typing-indicator,body #appView .muted-gold{
+  color:#65676B!important;
+}
+body .premium-empty-inbox>.atta-icon{color:#BCC0C4!important}
+
+/* ---------- الشريط العلوي ---------- */
+body #appView .premium-header,body #appView .mobile-header{
+  background:#FFFFFF!important;
+  background-image:none!important;
+  border-bottom:0!important;
+  box-shadow:0 1px 4px rgba(0,0,0,.1)!important;
+  color:#050505!important;
+  backdrop-filter:none!important;
+}
+body #appView .reference-header-brand,body #appView .brand-profile-btn{
+  background:transparent!important;border:0!important;color:#050505!important;
+}
+body #appView .reference-header-brand strong,body #appView .brand-copy strong,
+body #appView #headerProfileName,body #appView .header-user-name{
+  background:none!important;
+  -webkit-background-clip:initial!important;
+  background-clip:initial!important;
+  color:#050505!important;
+}
+body #appView .reference-header-title strong{color:#050505!important}
+body #appView .reference-header-title small{color:#65676B!important}
+body #appView .reference-mini-logo,body #appView .brand-logo,
+body #appView .header-profile-avatar,body #appView .header-avatar{
+  border:0!important;box-shadow:none!important;
+}
+body #appView .header-icon-btn,body #appView .mobile-header-search-btn{
+  background:#E4E6EB!important;
+  border:0!important;
+  border-radius:50%!important;
+  color:#050505!important;
+  box-shadow:none!important;
+}
+body #appView .header-icon-btn:hover,body #appView .mobile-header-search-btn:hover{
+  background:#D8DADF!important;
+}
+body #appView .reference-header-actions .header-icon-btn[aria-current="page"]{
+  background:#E7F3FF!important;color:#1877F2!important;
+}
+body #appView .reference-search,body #appView .header-search-shell,
+body #appView .native-search-bar{
+  background:#F0F2F5!important;
+  border:0!important;
+  border-radius:999px!important;
+  color:#65676B!important;
+  box-shadow:none!important;
+}
+body #appView .reference-search .atta-icon,
+body #appView .native-search-bar .atta-icon{color:#65676B!important}
+body #appView .header-mini-badge,body #appView .rail-badge{
+  background:#E41E3F!important;color:#FFFFFF!important;box-shadow:none!important;
+}
+
+/* ---------- الشريط الجانبي الأيسر (التنقل) والأيمن ---------- */
+body #appView .reference-leftbar,body #appView .desktop-rail{
+  background:transparent!important;
+  background-image:none!important;
+  border:0!important;
+  box-shadow:none!important;
+}
+body #appView .reference-left-brand strong{
+  background:none!important;
+  -webkit-background-clip:initial!important;
+  background-clip:initial!important;
+  color:#050505!important;
+}
+body #appView .reference-left-brand small{color:#65676B!important}
+body #appView .reference-left-brand img{
+  border:0!important;box-shadow:none!important;
+}
+body #appView .rail-btn{
+  background:transparent!important;
+  border:1px solid transparent!important;
+  border-radius:8px!important;
+  color:#050505!important;
+  box-shadow:none!important;
+}
+body #appView .rail-btn:hover{background:#E4E6EB!important}
+body #appView .rail-btn.active{
+  background:#E7F3FF!important;
+  border-color:transparent!important;
+  color:#1877F2!important;
+  box-shadow:none!important;
+}
+body #appView .rail-primary-btn,body #appView .reference-add-story{
+  background:#1877F2!important;
+  border:0!important;
+  border-radius:6px!important;
+  color:#FFFFFF!important;
+  box-shadow:none!important;
+  animation:none!important;
+}
+body #appView .rail-primary-btn:hover,body #appView .reference-add-story:hover{
+  background:#166FE5!important;
+}
+body #appView .reference-rightbar{background:transparent!important}
+body #appView .reference-side-card{
+  background:#FFFFFF!important;
+  background-image:none!important;
+  border:0!important;
+  border-radius:8px!important;
+  box-shadow:0 1px 2px rgba(0,0,0,.2)!important;
+  color:#050505!important;
+}
+body #appView .reference-card-title,body #appView .side-title-with-icon{
+  color:#050505!important;
+}
+body #appView .reference-trends>div{border-color:#E4E6EB!important}
+body #appView .reference-trends b{color:#65676B!important}
+body #appView .reference-trends strong{color:#050505!important}
+body #appView .reference-trends small{color:#65676B!important}
+body #appView .reference-trends i{color:#65676B!important}
+body #appView .reference-suggestion-row{
+  background:transparent!important;border:0!important;border-radius:8px!important;
+}
+body #appView .reference-suggestion-row:hover{background:#F2F2F2!important}
+body #appView .reference-suggestion-user{color:#050505!important}
+body #appView .reference-suggestion-user strong{color:#050505!important}
+body #appView .reference-suggestion-user small{color:#65676B!important}
+
+/* ---------- البطاقات والأسطح ---------- */
+body #appView .composer-card,body #appView .reference-composer,
+body #appView .post-card,body #appView .reference-post-card,
+body #appView .stories-section,body #appView .notification-card,
+body #appView .smart-notification-card,body #appView .user-search-card,
+body #appView .profile-card-large,body #appView .saved-post-card,
+body #appView .saved-page-card,body #appView .empty-card,
+body #appView .friends-page-card,body #appView .native-card,
+body #appView .private-info-card,body #appView .feed-story-card,
+body #appView .mobile-friends-suggestions{
+  background:#FFFFFF!important;
+  background-image:none!important;
+  border:0!important;
+  border-radius:8px!important;
+  box-shadow:0 1px 2px rgba(0,0,0,.2)!important;
+  color:#050505!important;
+}
+@media(max-width:999px){
+  /* منشورات الهاتف بعرض كامل مثل فيسبوك */
+  body #appView .post-card,body #appView .reference-post-card{
+    border-radius:0!important;box-shadow:none!important;
+  }
+}
+
+/* ---------- منشئ المنشورات ---------- */
+body #appView .reference-composer-name{color:#050505!important}
+body #appView .reference-composer textarea,body #appView #postText{
+  background:#F0F2F5!important;
+  border:0!important;
+  border-radius:20px!important;
+  color:#050505!important;
+  box-shadow:none!important;
+}
+body #appView .reference-composer-avatar{
+  border:0!important;box-shadow:none!important;
+}
+body #appView .reference-composer-bottom{border-top:1px solid #E4E6EB!important}
+body #appView .reference-tool-btn{
+  background:transparent!important;
+  border:0!important;
+  border-radius:6px!important;
+  color:#65676B!important;
+  box-shadow:none!important;
+}
+body #appView .reference-tool-btn:hover{background:#F2F2F2!important}
+body #appView .reference-tool-btn .atta-icon{color:#65676B!important}
+body #appView .reference-publish-btn{
+  background:#1877F2!important;
+  border:0!important;
+  border-radius:6px!important;
+  color:#FFFFFF!important;
+  box-shadow:none!important;
+}
+body #appView .reference-publish-btn:hover{background:#166FE5!important}
+body #appView .preview-wrap{background:#F0F2F5!important;border-radius:8px!important}
+
+/* ---------- المنشورات ---------- */
+body #appView .reference-post-meta strong,body #appView .post-head strong{
+  color:#050505!important;
+}
+body #appView .reference-post-meta small,body #appView .post-head small{
+  color:#65676B!important;
+}
+body #appView .reference-post-head .avatar,body #appView .post-head .avatar,
+body #appView .post-head img,body #appView .reference-post-avatar{
+  border:0!important;box-shadow:none!important;
+}
+body #appView .reference-post-text,body #appView .post-text,
+body #appView .post-text-preview,body #appView .post-reader-text{
+  color:#050505!important;
+}
+body #appView .post-text-preview>strong{color:#65676B!important}
+body #appView .post-menu-btn{
+  background:transparent!important;border:0!important;color:#65676B!important;
+}
+body #appView .post-menu-btn:hover{background:#F2F2F2!important}
+body #appView .reference-post-footer,body #appView .post-actions{
+  border-top:1px solid #E4E6EB!important;
+  border-bottom:0!important;
+}
+body #appView .stat-btn,body #appView .text-action-btn{
+  background:transparent!important;
+  border:0!important;
+  border-radius:4px!important;
+  color:#65676B!important;
+  box-shadow:none!important;
+}
+body #appView .stat-btn:hover,body #appView .text-action-btn:hover{
+  background:#F2F2F2!important;
+}
+body #appView .stat-btn.active,body #appView .stat-btn.liked,
+body #appView .text-action-btn.active,body #appView .reaction-main-btn.active{
+  color:#1877F2!important;
+}
+body #appView .post-actions button,body #appView .reaction-main-btn{
+  background:transparent!important;
+  border:0!important;
+  border-radius:4px!important;
+  color:#65676B!important;
+  box-shadow:none!important;
+}
+body #appView .post-actions button:hover,body #appView .reaction-main-btn:hover{
+  background:#F2F2F2!important;
+}
+body #appView .reaction-summary,body #appView .reference-post-stats{
+  color:#65676B!important;
+}
+body #appView .shared-post-box{
+  background:#FFFFFF!important;
+  border:1px solid #E4E6EB!important;
+  border-radius:8px!important;
+  color:#050505!important;
+}
+body #appView .shared-post-head strong{color:#050505!important}
+body #appView .shared-post-head small{color:#65676B!important}
+body #appView .reaction-picker,body #appView .reference-reaction-picker{
+  background:#FFFFFF!important;
+  border:0!important;
+  border-radius:999px!important;
+  box-shadow:0 4px 16px rgba(0,0,0,.2)!important;
+}
+body #appView .post-interactions-overlay{background:rgba(244,244,244,.65)!important;color:#050505!important}
+body #appView .post-interactions-sheet{
+  background:#FFFFFF!important;color:#050505!important;
+  box-shadow:0 -4px 24px rgba(0,0,0,.15)!important;
+}
+body #appView .post-interactions-title{color:#050505!important;border-color:#E4E6EB!important}
+body #appView .post-interaction-person,body #appView .post-interaction-profile{
+  color:#050505!important;
+}
+body #appView .post-interactions-compose input{
+  background:#F0F2F5!important;border:0!important;color:#050505!important;
+  border-radius:20px!important;
+}
+body #appView .post-media-error{color:#65676B!important}
+
+/* التعليقات */
+body #appView .comment-row,body #appView .comment-reply{
+  background:#F0F2F5!important;
+  border:0!important;
+  border-radius:18px!important;
+  color:#050505!important;
+}
+body #appView .comment-row p,body #appView .comment-body{color:#050505!important}
+body #appView .comment-row strong,body #appView .comment-reply strong{color:#050505!important}
+body #appView .comment-row small,body #appView .comment-reply small{color:#65676B!important}
+body #appView .comment-compose,body #appView .reply-compose{
+  border-top:0!important;background:transparent!important;
+}
+body #appView .comment-compose input,body #appView .reply-compose input{
+  background:#F0F2F5!important;
+  border:0!important;
+  border-radius:20px!important;
+  color:#050505!important;
+  box-shadow:none!important;
+}
+body #appView .reply-open-btn{
+  background:transparent!important;border:0!important;color:#65676B!important;
+}
+body #appView .reply-open-btn:hover{color:#1877F2!important}
+
+/* ---------- القصص ---------- */
+body #appView .stories-head{color:#050505!important}
+body #appView .stories-head button{color:#1877F2!important;background:transparent!important}
+body #appView .story-item,body #appView .side-add-story,body #appView .inbox-story{
+  background:transparent!important;color:#050505!important;
+}
+body #appView .story-name,body #appView .inbox-story small{color:#050505!important}
+body #appView .story-ring,body #appView .reference-stories-row .story-ring{
+  background:linear-gradient(135deg,#1877F2,#0E5EC9)!important;
+  box-shadow:none!important;
+}
+body #appView .side-add-story>span{
+  background:#E4E6EB!important;color:#1877F2!important;
+}
+body #appView .story-avatar{border:0!important}
+body #appView .feed-story-add{background:#FFFFFF!important;color:#050505!important}
+body #appView .story-plus-icon{
+  background:#1877F2!important;color:#FFFFFF!important;border-color:#FFFFFF!important;
+}
+body #messagesPage .message-stories{border-bottom:1px solid #E4E6EB!important}
+body #messagesPage .message-stories .stories-head{color:#050505!important}
+body #messagesPage .message-stories .stories-head button{color:#1877F2!important}
+body #messagesPage .inbox-story{color:#050505!important}
+body #messagesPage .inbox-story img{border:3px solid #1877F2!important}
+body #messagesPage .inbox-story .story-add-circle{
+  border:0!important;background:#E4E6EB!important;color:#1877F2!important;
+}
+
+/* ---------- الأزرار ---------- */
+body #appView .primary,body #appView .action-btn,body #appView .gold-action,
+body #appView .gold-mini,body #appView .friends-find-btn,
+body #appView .search-box button,body #appView .page-title button,
+body #appView #sendBtn,body #appView .reference-friend-btn,
+body #appView .native-count{
+  background:#1877F2!important;
+  background-image:none!important;
+  border:0!important;
+  border-radius:6px!important;
+  color:#FFFFFF!important;
+  box-shadow:none!important;
+}
+body #appView .primary:hover,body #appView .action-btn:hover,
+body #appView .gold-action:hover,body #appView .gold-mini:hover,
+body #appView .friends-find-btn:hover,body #appView .search-box button:hover,
+body #appView .page-title button:hover,body #appView #sendBtn:hover,
+body #appView .reference-friend-btn:hover{
+  background:#166FE5!important;
+}
+body #appView .dark-outline,body #appView .dark-mini,body #appView .small-btn,
+body #appView .native-button,body #appView .upload-label,
+body #appView .admin-tabs button,body #appView .sports-tab,
+body #appView .atta-yt-topics button,body #appView .atta-yt-more,
+body #appView .profile-link-button,body #appView .native-more-list button{
+  background:#E4E6EB!important;
+  background-image:none!important;
+  border:0!important;
+  border-radius:6px!important;
+  color:#050505!important;
+  box-shadow:none!important;
+}
+body #appView .dark-outline:hover,body #appView .dark-mini:hover,
+body #appView .small-btn:hover,body #appView .native-button:hover,
+body #appView .upload-label:hover,body #appView .admin-tabs button:hover,
+body #appView .sports-tab:hover,body #appView .atta-yt-topics button:hover,
+body #appView .native-more-list button:hover{
+  background:#D8DADF!important;
+}
+body #appView .sports-tabs .selected,body #appView .sports-tab.selected,
+body #appView .admin-tabs button.active,body #appView .atta-yt-topics button[aria-pressed="true"]{
+  background:#1877F2!important;color:#FFFFFF!important;
+}
+body #appView .danger,body .danger{
+  background:#E41E3F!important;
+  border:0!important;
+  border-radius:6px!important;
+  color:#FFFFFF!important;
+  box-shadow:none!important;
+}
+body #appView .admin-actions .danger{
+  background:#FEE7E9!important;color:#E41E3F!important;border:0!important;
+}
+body #appView .gold-badge{
+  background:#E4E6EB!important;color:#050505!important;box-shadow:none!important;
+}
+body #appView .admin-role-badge{
+  background:#E7F3FF!important;color:#1877F2!important;border:0!important;
+}
+
+/* ---------- حقول الإدخال ---------- */
+body input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+body textarea,body select{
+  background:#F0F2F5!important;
+  background-image:none!important;
+  border:1px solid transparent!important;
+  border-radius:6px!important;
+  color:#050505!important;
+  box-shadow:none!important;
+  color-scheme:light!important;
+}
+body input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+body textarea:focus,body select:focus{
+  border-color:#1877F2!important;
+  outline:none!important;
+  box-shadow:0 0 0 2px #E7F3FF!important;
+}
+body #appView .search-box input,body #appView .native-toolbar input,
+body #appView .native-toolbar select{
+  background:#F0F2F5!important;
+  border:0!important;
+  border-radius:999px!important;
+  color:#050505!important;
+}
+body #appView .native-toolbar input[type="number"],
+body #appView .native-toolbar input[type="date"]{
+  border-radius:6px!important;
+}
+body #appView .profile-edit-grid input,body #appView .profile-edit-grid textarea,
+body #appView .profile-edit-grid select{
+  background:#F0F2F5!important;border:0!important;color:#050505!important;
+}
+body #appView .admin-protection input,body #appView .admin-protection select,
+body .admin-secret-dialog input{
+  background:#F0F2F5!important;border:0!important;color:#050505!important;
+}
+body .atta-birth-date select{
+  background:#F0F2F5!important;border:0!important;color:#050505!important;
+  color-scheme:light!important;
+}
+body .atta-birth-date select:focus{outline:2px solid #1877F2!important}
+
+/* ---------- الأصدقاء والأشخاص ---------- */
+body #appView .friend-card,body #appView .person-card,
+body #appView .reference-suggestion-row{
+  background:#FFFFFF!important;
+  background-image:none!important;
+  border:0!important;
+  border-radius:8px!important;
+  box-shadow:0 1px 2px rgba(0,0,0,.2)!important;
+  color:#050505!important;
+}
+body #appView .friend-card strong,body #appView .person-main strong,
+body #appView .person-card strong,body #appView .user-search-card strong{
+  color:#050505!important;
+}
+body #appView .friend-card small,body #appView .person-main small,
+body #appView .person-card small,body #appView .user-search-card small{
+  color:#65676B!important;
+}
+body #appView .friend-card img,body #appView .person-main img,
+body #appView .user-search-card img{border:0!important}
+body #appView .section-bar{border-color:#E4E6EB!important}
+body #appView .section-bar h3{color:#050505!important}
+body #appView .presence-dot,body #appView .online-dot{
+  background:#31A24C!important;box-shadow:0 0 0 2px #FFFFFF!important;
+}
+
+/* ---------- الرسائل والمحادثة ---------- */
+body #appView .messages-layout{
+  background:#FFFFFF!important;
+  border:0!important;
+  border-radius:8px!important;
+  box-shadow:0 1px 2px rgba(0,0,0,.2)!important;
+  color:#050505!important;
+}
+body #appView .chat-sidebar{
+  background:#FFFFFF!important;
+  background-image:none!important;
+  border-inline-end:1px solid #E4E6EB!important;
+  color:#050505!important;
+}
+body #appView .chat-sidebar .profile strong{color:#050505!important}
+body #appView .chat-sidebar .profile small{color:#65676B!important}
+body #appView .chat-sidebar h4{color:#65676B!important}
+body #appView .photo-btn{
+  background:#E4E6EB!important;color:#050505!important;border:0!important;
+}
+body #appView .side-tabs{border-bottom:1px solid #E4E6EB!important}
+body #appView .side-tab{
+  background:transparent!important;border:0!important;
+  border-radius:6px!important;color:#65676B!important;
+}
+body #appView .side-tab:hover{background:#F2F2F2!important}
+body #appView .side-tab.active{
+  background:#E7F3FF!important;color:#1877F2!important;
+}
+body #appView .chat-contact-item,body #appView .user-item,
+body #appView .group-item,body #appView .call-item{
+  background:transparent!important;
+  border:0!important;
+  border-radius:8px!important;
+  color:#050505!important;
+  box-shadow:none!important;
+}
+body #appView .chat-contact-item:hover,body #appView .user-item:hover,
+body #appView .group-item:hover,body #appView .call-item:hover{
+  background:#F2F2F2!important;
+}
+body #appView .chat-contact-item.active,body #appView .user-item.active,
+body #appView .group-item.active{
+  background:#E7F3FF!important;
+}
+body #appView .chat-contact-copy strong{color:#050505!important}
+body #appView .chat-contact-copy small{color:#65676B!important}
+body #appView .chat-contact-avatar{border:0!important}
+body #appView .chat-main{
+  background:#FFFFFF!important;
+  background-image:none!important;
+  color:#050505!important;
+}
+body #appView .chat-topbar,body #appView .topbar{
+  background:#FFFFFF!important;
+  background-image:none!important;
+  border-bottom:1px solid #E4E6EB!important;
+  color:#050505!important;
+  box-shadow:0 1px 4px rgba(0,0,0,.06)!important;
+}
+body #appView .chat-peer-heading strong{color:#050505!important}
+body #appView .chat-peer-heading small{color:#65676B!important}
+body #appView .mobile-chat-back{
+  background:transparent!important;border:0!important;color:#1877F2!important;
+}
+body #appView .chat-call-btn,body #appView .composer-call-btn{
+  background:transparent!important;
+  background-image:none!important;
+  border:0!important;
+  border-radius:50%!important;
+  color:#1877F2!important;
+  box-shadow:none!important;
+}
+body #appView .chat-call-btn:hover,body #appView .composer-call-btn:hover{
+  background:#F2F2F2!important;
+}
+body #appView .call-status-bar{
+  background:#E7F3FF!important;
+  border:0!important;
+  border-radius:8px!important;
+  color:#050505!important;
+}
+body #appView .call-status-bar button{
+  background:#1877F2!important;border:0!important;border-radius:6px!important;
+  color:#FFFFFF!important;
+}
+body #appView .messages{
+  background:#FFFFFF!important;background-image:none!important;color:#050505!important;
+}
+body #appView .bubble{
+  background:#E4E6EB!important;
+  background-image:none!important;
+  border:0!important;
+  border-radius:18px!important;
+  color:#050505!important;
+  box-shadow:none!important;
+}
+body #appView .bubble.mine{
+  background:#1877F2!important;
+  background-image:none!important;
+  border:0!important;
+  color:#FFFFFF!important;
+}
+body #appView .bubble a{color:#1877F2!important}
+body #appView .bubble.mine a{color:#FFFFFF!important;text-decoration:underline!important}
+body #appView .chat-file-link{color:#1877F2!important}
+body #appView .bubble.mine .chat-file-link{color:#FFFFFF!important}
+body #appView .message-read-state{color:#65676B!important}
+body #appView .bubble.mine .message-read-state{color:rgba(255,255,255,.85)!important}
+body #appView .message-copy{border-color:#BCC0C4!important;color:inherit!important}
+body #appView .chat-media-preview{
+  background:#F0F2F5!important;border:0!important;border-radius:8px!important;
+  color:#050505!important;
+}
+body #appView .chat-preview-content small{color:#65676B!important}
+body #appView .composer{
+  background:#FFFFFF!important;
+  background-image:none!important;
+  border-top:1px solid #E4E6EB!important;
+}
+body #appView .composer input,body #appView .composer textarea{
+  background:#F0F2F5!important;
+  border:0!important;
+  border-radius:20px!important;
+  color:#050505!important;
+}
+body #appView .chat-attach-btn,body #appView .chat-image-btn{
+  background:transparent!important;
+  background-image:none!important;
+  border:0!important;
+  border-radius:50%!important;
+  color:#1877F2!important;
+  box-shadow:none!important;
+}
+body #appView .chat-attach-btn:hover,body #appView .chat-image-btn:hover{
+  background:#F2F2F2!important;
+}
+
+/* ---------- الإشعارات ---------- */
+body #appView .notification-card strong,body #appView .notification-main-text{
+  color:#050505!important;
+}
+body #appView .notification-card small,body #appView .notification-action-hint{
+  color:#65676B!important;
+}
+body #appView .notification-card:hover{background:#F2F2F2!important}
+body #appView .notification-target-highlight{
+  background:#E7F3FF!important;box-shadow:0 0 0 2px #1877F2!important;
+}
+
+/* ---------- الملف الشخصي ---------- */
+body #appView .profile-card-large,body #appView .premium-profile,
+body #appView .pro-profile-card{
+  background:#FFFFFF!important;
+  background-image:none!important;
+  border:0!important;
+  border-radius:8px!important;
+  box-shadow:0 1px 2px rgba(0,0,0,.2)!important;
+  color:#050505!important;
+}
+body #appView .profile-cover{
+  background:linear-gradient(135deg,#E4E6EB,#F0F2F5)!important;
+  border-bottom:0!important;
+}
+body #appView .profile-large-avatar,body #appView .pro-avatar{
+  border:4px solid #FFFFFF!important;
+  box-shadow:0 1px 2px rgba(0,0,0,.2)!important;
+  background:#FFFFFF!important;
+}
+body #appView .profile-title-block h2{color:#050505!important}
+body #appView .profile-bio{color:#050505!important}
+body #appView .profile-meta>div{
+  background:#F0F2F5!important;border:0!important;border-radius:8px!important;
+  color:#050505!important;
+}
+body #appView .profile-meta strong{color:#050505!important}
+body #appView .profile-meta span{color:#65676B!important}
+body #appView .profile-friend-stat,body #appView .profile-stats{
+  background:#F0F2F5!important;
+  background-image:none!important;
+  border:0!important;
+  border-radius:8px!important;
+  color:#050505!important;
+}
+body #appView .profile-friend-stat strong{color:#050505!important}
+body #appView .profile-friend-stat span{color:#65676B!important}
+body #appView .profile-timeline-tabs{
+  border-block:1px solid #E4E6EB!important;background:#FFFFFF!important;
+}
+body #appView .profile-timeline-tabs button{
+  background:transparent!important;border:0!important;border-radius:6px!important;
+  color:#65676B!important;
+}
+body #appView .profile-timeline-tabs button:hover{background:#F2F2F2!important}
+body #appView .profile-timeline-tabs button.active{
+  color:#1877F2!important;box-shadow:inset 0 -3px 0 #1877F2!important;
+  border-radius:0!important;
+}
+body #appView .profile-avatar-edit,body #appView .profile-cover-edit{
+  background:#E4E6EB!important;color:#050505!important;border:0!important;
+  box-shadow:0 1px 2px rgba(0,0,0,.2)!important;
+}
+body #appView .profile-avatar-edit:hover,body #appView .profile-cover-edit:hover{
+  background:#D8DADF!important;
+}
+body #appView .profile-post-card{
+  background:#FFFFFF!important;border:0!important;border-radius:8px!important;
+  box-shadow:0 1px 2px rgba(0,0,0,.2)!important;color:#050505!important;
+}
+body #appView .profile-post-head strong{color:#050505!important}
+body #appView .profile-post-head small,body #appView .profile-post-stats{
+  color:#65676B!important;
+}
+body #appView .profile-post-text{color:#050505!important}
+body #appView .private-info-title{color:#050505!important}
+body #appView .own-account-actions{border-top:1px solid #E4E6EB!important}
+body #appView .profile-logout-btn{
+  background:#E4E6EB!important;border:0!important;border-radius:6px!important;
+  color:#050505!important;
+}
+
+/* ---------- المحفوظات والاستكشاف ---------- */
+body #appView .saved-page-author{color:#050505!important}
+body #appView .explore-card{
+  background:#FFFFFF!important;border:0!important;border-radius:8px!important;
+  box-shadow:0 1px 2px rgba(0,0,0,.2)!important;
+}
+body #appView .explore-text{background:#F0F2F5!important;color:#050505!important}
+body #appView .explore-overlay{
+  background:linear-gradient(transparent,rgba(0,0,0,.65))!important;color:#FFFFFF!important;
+}
+
+/* ---------- صفحات المحتوى: قرآن/أحاديث/أذكار/رياضة/يوتيوب ---------- */
+body #appView .native-card h3{color:#050505!important}
+body #appView .native-reading{color:#050505!important}
+body #appView .native-error{
+  background:#FEE7E9!important;border:0!important;border-radius:8px!important;
+  color:#E41E3F!important;
+}
+body #appView .native-reader-frame,body #appView .native-share-preview{
+  background:#FFFFFF!important;border-radius:8px!important;
+}
+body #appView .native-hadith-pages{color:#050505!important}
+body #appView .hadith-text,body #appView .quran-content,body #appView .adhkar-text{
+  color:#050505!important;
+}
+body #appView .sports-channel-card{
+  background:#FFFFFF!important;border:0!important;border-radius:8px!important;
+  box-shadow:0 1px 2px rgba(0,0,0,.2)!important;color:#050505!important;
+}
+body #appView .sports-channel-brand{
+  background:linear-gradient(135deg,#E4E6EB,#F0F2F5)!important;color:#050505!important;
+}
+body #appView .sports-channel-brand strong{color:#050505!important}
+body #appView .sports-channel-brand.bein{
+  background:linear-gradient(135deg,#6d3495,#351154)!important;color:#FFFFFF!important;
+}
+body #appView .sports-channel-brand.bein strong{color:#FFFFFF!important}
+body #appView .sports-favorite{color:#65676B!important;background:transparent!important}
+body #appView .sports-favorite[aria-pressed="true"]{color:#1877F2!important}
+body #appView .sports-card-bottom small{color:#65676B!important}
+body #appView .atta-youtube-panel,body .atta-youtube-overlay{
+  background:#FFFFFF!important;border:0!important;border-radius:8px!important;
+  box-shadow:0 4px 24px rgba(0,0,0,.2)!important;color:#050505!important;
+}
+body #appView .atta-youtube-heading,body #appView .atta-yt-suggestions-title{
+  color:#050505!important;
+}
+body #appView .atta-yt-card{
+  background:#FFFFFF!important;border:0!important;border-radius:8px!important;
+  box-shadow:0 1px 2px rgba(0,0,0,.2)!important;color:#050505!important;
+}
+body #appView .atta-yt-card-info strong{color:#050505!important}
+body #appView .atta-yt-card-info small{color:#65676B!important}
+body #appView .atta-yt-result{
+  background:#FFFFFF!important;border:0!important;border-radius:8px!important;
+  box-shadow:0 1px 2px rgba(0,0,0,.2)!important;
+}
+body #appView .atta-youtube-inline{background:#F0F2F5!important;box-shadow:none!important}
+body #appView .atta-youtube-note{color:#65676B!important}
+body #appView .atta-youtube-error{color:#E41E3F!important}
+body #appView .atta-youtube-close{
+  background:#E4E6EB!important;border:0!important;border-radius:50%!important;
+  color:#050505!important;
+}
+body #appView .atta-yt-share{color:#65676B!important;background:transparent!important}
+body #appView .video-card{background:#000000!important;border-radius:8px!important}
+
+/* ---------- الإدارة ---------- */
+body #appView .admin-head h2{color:#050505!important}
+body #appView .admin-item{
+  background:#FFFFFF!important;border:0!important;border-radius:8px!important;
+  box-shadow:0 1px 2px rgba(0,0,0,.2)!important;color:#050505!important;
+}
+body #appView .admin-item-text strong{color:#050505!important}
+body #appView .admin-item-text small{color:#65676B!important}
+body #appView .admin-post-text{color:#050505!important}
+body #appView .admin-stats>div{
+  background:#FFFFFF!important;border:0!important;border-radius:8px!important;
+  box-shadow:0 1px 2px rgba(0,0,0,.2)!important;color:#050505!important;
+}
+body #adminPage .admin-activity,body #adminPage .admin-delete-resume{
+  background:#FFFFFF!important;border:0!important;border-radius:8px!important;
+  box-shadow:0 1px 2px rgba(0,0,0,.2)!important;color:#050505!important;
+}
+body #adminPage .admin-activity p{color:#65676B!important}
+body #adminPage .activity-track{background:#E4E6EB!important}
+body #adminPage .activity-track span{background:#1877F2!important}
+body #adminPage .activity-track.posts span{background:#42B883!important}
+body #appView .admin-protection{
+  background:#FFFFFF!important;border:0!important;border-radius:8px!important;
+  box-shadow:0 1px 2px rgba(0,0,0,.2)!important;color:#050505!important;
+}
+body #appView .admin-protection h3{color:#050505!important}
+body #appView .admin-protection p{color:#65676B!important}
+body #appView .admin-protection pre{color:#050505!important}
+body #appView .admin-protection button,body .admin-secret-dialog button{
+  background:#1877F2!important;border:0!important;border-radius:6px!important;
+  color:#FFFFFF!important;
+}
+body .admin-secret-dialog{
+  background:#FFFFFF!important;border:0!important;border-radius:8px!important;
+  box-shadow:0 12px 28px rgba(0,0,0,.2)!important;color:#050505!important;
+}
+body .admin-secret-dialog h3{color:#050505!important}
+body .admin-secret-dialog::backdrop{background:rgba(244,244,244,.65)!important}
+
+/* ---------- المودالات والقوائم والتنبيهات ---------- */
+body .modal{background:rgba(244,244,244,.65)!important}
+body .modal-card{
+  background:#FFFFFF!important;
+  background-image:none!important;
+  border:0!important;
+  border-radius:8px!important;
+  box-shadow:0 12px 28px rgba(0,0,0,.2)!important;
+  color:#050505!important;
+}
+body .modal-card h3{color:#050505!important}
+body .modal-card p{color:#050505!important}
+body .modal-actions button{
+  background:#E4E6EB!important;border:0!important;border-radius:6px!important;
+  color:#050505!important;box-shadow:none!important;
+}
+body .modal-actions button:hover{background:#D8DADF!important}
+body .modal-actions button.primary{
+  background:#1877F2!important;color:#FFFFFF!important;
+}
+body .modal-actions button.primary:hover{background:#166FE5!important}
+body #appView .more-menu-panel{
+  background:#FFFFFF!important;
+  border:0!important;
+  border-radius:8px!important;
+  box-shadow:0 4px 16px rgba(0,0,0,.2)!important;
+  color:#050505!important;
+}
+body #appView .more-menu-panel button{
+  background:transparent!important;border:0!important;border-radius:6px!important;
+  color:#050505!important;box-shadow:none!important;
+}
+body #appView .more-menu-panel button:hover{background:#F2F2F2!important}
+body .atta-toast{
+  background:#242526!important;border:0!important;border-radius:8px!important;
+  color:#FFFFFF!important;box-shadow:0 4px 16px rgba(0,0,0,.25)!important;
+}
+
+/* ---------- شريط التنقل السفلي ---------- */
+body #appView .premium-nav,body #appView .bottom-nav,body #appView .mobile-bottom-nav{
+  background:#FFFFFF!important;
+  background-image:none!important;
+  border:0!important;
+  border-top:1px solid #E4E6EB!important;
+  box-shadow:0 -1px 4px rgba(0,0,0,.08)!important;
+}
+body #appView .premium-nav .nav-btn,body #appView .bottom-nav .nav-btn{
+  background:transparent!important;
+  border:0!important;
+  border-radius:8px!important;
+  color:#65676B!important;
+  box-shadow:none!important;
+}
+body #appView .premium-nav .nav-btn:hover,body #appView .bottom-nav .nav-btn:hover{
+  background:#F2F2F2!important;
+}
+body #appView .premium-nav .nav-btn.active,body #appView .bottom-nav .nav-btn.active,
+body #appView .nav-btn.active{
+  background:transparent!important;
+  color:#1877F2!important;
+  box-shadow:none!important;
+}
+body #appView .premium-nav .nav-btn.active::after{
+  background:#1877F2!important;
+}
+body #appView .premium-nav .nav-btn.active::before{
+  display:none!important;animation:none!important;
+}
+
+/* ---------- تسجيل الدخول ---------- */
+html body #authView.auth-view{
+  background:#F0F2F5!important;background-image:none!important;color:#050505!important;
+}
+html body #authView .atta-login-card{
+  background:#FFFFFF!important;
+  background-image:none!important;
+  border:0!important;
+  border-radius:8px!important;
+  box-shadow:0 2px 4px rgba(0,0,0,.1),0 8px 16px rgba(0,0,0,.1)!important;
+  color:#050505!important;
+}
+html body #authView .atta-login-brand-name{color:#1877F2!important}
+html body #authView .atta-login-logo{border:0!important;box-shadow:none!important}
+html body #authView .atta-footer-brand{color:#65676B!important}
+html body #authView .atta-footer-brand span{background:#E4E6EB!important}
+html body #authView .atta-login-card input,
+html body #authView .atta-login-card select{
+  background:#FFFFFF!important;
+  background-image:none!important;
+  border:1px solid #DDDFE2!important;
+  border-radius:6px!important;
+  color:#050505!important;
+  box-shadow:none!important;
+}
+html body #authView .atta-login-card input:focus,
+html body #authView .atta-login-card select:focus{
+  border-color:#1877F2!important;
+  box-shadow:0 0 0 2px #E7F3FF!important;
+  outline:none!important;
+}
+html body #authView .atta-login-button{
+  background:#1877F2!important;
+  background-image:none!important;
+  border:0!important;
+  border-radius:6px!important;
+  color:#FFFFFF!important;
+  box-shadow:none!important;
+}
+html body #authView .atta-login-button:hover{background:#166FE5!important}
+html body #authView .atta-create-button{
+  background:#E4E6EB!important;
+  background-image:none!important;
+  border:0!important;
+  border-radius:6px!important;
+  color:#050505!important;
+  box-shadow:none!important;
+}
+html body #authView .atta-create-button:hover{background:#D8DADF!important}
+html body #authView .atta-forgot-button{
+  background:transparent!important;border:0!important;color:#1877F2!important;
+}
+html body #authView .atta-secondary-button{
+  background:#E4E6EB!important;border:0!important;border-radius:6px!important;
+  color:#050505!important;
+}
+html body #authView .atta-link-button{
+  background:transparent!important;border:0!important;color:#1877F2!important;
+}
+html body #authView .google-signin-section{color:#65676B!important}
+html body #authView .google-divider{color:#65676B!important}
+html body #authView .google-divider::before,html body #authView .google-divider::after{
+  background:#E4E6EB!important;
+}
+html body #authView .google-setup-hint{color:#65676B!important}
+html body #authView .atta-signup-legal{
+  background:#F0F2F5!important;border:0!important;border-radius:8px!important;
+  color:#050505!important;
+}
+html body #authView .register-verification-hint{
+  background:#E7F3FF!important;border:0!important;border-radius:8px!important;
+  color:#050505!important;
+}
+html body #authView .verification-fields{color:#050505!important}
+html body #authView .verification-fields p,html body #authView .verification-fields small{
+  color:#65676B!important;
+}
+html body #authView .verification-icon-wrap{
+  background:#E7F3FF!important;color:#1877F2!important;border:0!important;
+}
+html body #authView .verification-code-input{
+  background:#FFFFFF!important;border:1px solid #DDDFE2!important;color:#050505!important;
+}
+html body #authView label{color:#050505!important}
+html body #authView a{color:#1877F2!important}
+html body #authView #hiddenAccountChoice{border-color:#E4E6EB!important;background:#F0F2F5!important}
+html body #authView .error{color:#E41E3F!important}
+body .atta-language-selector{color:#65676B!important}
+body .atta-language-selector select{
+  background:#F0F2F5!important;border:0!important;border-radius:6px!important;
+  color:#050505!important;
+}
+html body #authView .atta-login-card .atta-official-apk-download{
+  background:#1877F2!important;
+  background-image:none!important;
+  border:0!important;
+  border-radius:6px!important;
+  color:#FFFFFF!important;
+  box-shadow:none!important;
+}
+html body #authView .atta-login-card .atta-official-apk-download:hover{
+  background:#166FE5!important;filter:none!important;
+}
+html body #authView .atta-login-card .atta-official-apk-download .atta-apk-icon{
+  border:0!important;background:rgba(255,255,255,.2)!important;color:#FFFFFF!important;
+}
+body .mobile-install-actions{
+  background:#F0F2F5!important;color:#050505!important;
+}
+body .mobile-install-actions #attaOfficialApkDownload,
+body .mobile-install-actions #installAppBtn,body .install-app-btn{
+  background:#FFFFFF!important;
+  border:0!important;
+  border-radius:6px!important;
+  box-shadow:0 1px 2px rgba(0,0,0,.2)!important;
+  color:#1877F2!important;
+}
+body .mobile-install-actions .pwa-install-help,body .pwa-install-help{
+  color:#65676B!important;
+}
+body .atta-download-strip{
+  background:#FFFFFF!important;border-bottom:1px solid #E4E6EB!important;
+  color:#050505!important;
+}
+body .download-mark{border:0!important;background:#E4E6EB!important;color:#050505!important}
+
+/* ---------- نافذة إنشاء حساب Google (أنماط مضمّنة في JS) ---------- */
+body .google-profile-overlay{background:rgba(244,244,244,.65)!important}
+body .google-profile-overlay form{
+  background:#FFFFFF!important;border:0!important;border-radius:8px!important;
+  box-shadow:0 12px 28px rgba(0,0,0,.2)!important;color:#050505!important;
+}
+body .google-profile-overlay h2{color:#050505!important}
+body .google-profile-overlay p{color:#65676B!important}
+body .google-profile-overlay label{color:#050505!important}
+body .google-profile-overlay a{color:#1877F2!important}
+body .google-profile-overlay form input:not([type="checkbox"]):not([type="radio"]),
+body .google-profile-overlay form select{
+  background:#FFFFFF!important;border:1px solid #DDDFE2!important;
+  border-radius:6px!important;color:#050505!important;
+}
+body .google-profile-overlay button[type="submit"]{
+  background:#1877F2!important;border:0!important;border-radius:6px!important;
+  color:#FFFFFF!important;
+}
+body .google-profile-overlay button[data-cancel]{
+  background:#E4E6EB!important;border:0!important;border-radius:6px!important;
+  color:#050505!important;
+}
+body .google-profile-overlay [data-google-profile-error]{color:#E41E3F!important}
+
+/* ---------- المكالمات وعارض القصص والوسائط: داكنة مثل فيسبوك، بلا ذهبي ---------- */
+body #callOverlay{background:#18191A!important}
+body #callOverlay .call-top-btn{color:#FFFFFF!important;background:transparent!important}
+body #callOverlay .remote-empty-avatar-img{
+  border:0!important;background:#242526!important;
+}
+body #callPeerName{color:#FFFFFF!important}
+body #callTypeLabel{color:#B0B3B8!important}
+body #callPeerState{color:#B0B3B8!important}
+body #callOverlay .call-wave i{background:#1877F2!important}
+body #callOverlay .local-pip{
+  border:0!important;background:#242526!important;
+  box-shadow:0 4px 16px rgba(0,0,0,.4)!important;
+}
+body #callOverlay .local-pip>span{background:rgba(0,0,0,.55)!important;color:#FFFFFF!important}
+body #callOverlay #switchCameraBtn{
+  background:rgba(58,59,60,.8)!important;border:0!important;color:#FFFFFF!important;
+}
+body #callOverlay .round-call-btn{color:#FFFFFF!important;background:transparent!important}
+body #callOverlay .round-icon{
+  background:#3A3B3C!important;border:0!important;color:#FFFFFF!important;
+}
+body #callOverlay .round-icon svg{color:#FFFFFF!important}
+body #callOverlay .round-call-btn small{color:#FFFFFF!important}
+body #callOverlay .round-call-btn.is-off .round-icon,
+body #callOverlay .round-call-btn[aria-pressed="true"] .round-icon{
+  background:#E4E6EB!important;color:#050505!important;
+}
+body #callOverlay .round-call-btn.is-off .round-icon svg,
+body #callOverlay .round-call-btn[aria-pressed="true"] .round-icon svg{
+  color:#050505!important;
+}
+body #callOverlay .hangup-round .round-icon{
+  background:#E41E3F!important;border:0!important;box-shadow:none!important;
+}
+body #incomingModal .modal-card{
+  background:#FFFFFF!important;border:0!important;border-radius:8px!important;
+  box-shadow:0 12px 28px rgba(0,0,0,.2)!important;color:#050505!important;
+}
+body .story-viewer{background:#18191A!important;color:#FFFFFF!important}
+body .story-view-author{color:#FFFFFF!important}
+body .story-view-text{color:#FFFFFF!important}
+body .story-close{
+  background:#3A3B3C!important;border:0!important;border-radius:50%!important;
+  color:#FFFFFF!important;
+}
+body #appView .post-media-viewer{background:#000000!important;color:#FFFFFF!important}
+body #appView .post-media-tools button,body #appView .post-media-actions button,
+body #appView .post-media-accessible-close{
+  background:#3A3B3C!important;border:0!important;color:#FFFFFF!important;
+}
+body #appView .post-media-play{
+  background:rgba(24,119,242,.92)!important;border:0!important;color:#FFFFFF!important;
+}
+body #appView .post-media-progress{background:rgba(255,255,255,.3)!important}
+body #appView .post-media-progress span{background:#1877F2!important}
+
+/* غرفة المشاهدة */
+body .watch-ongoing{background:transparent!important;border:0!important}
+body .watch-chat-head{
+  background:#E4E6EB!important;border:0!important;color:#050505!important;
+  box-shadow:0 4px 16px rgba(0,0,0,.25)!important;
+}
+body .watch-call-badge{background:#1877F2!important;color:#FFFFFF!important}
+body .watch-volume{color:#65676B!important}
+body .watch-volume input{accent-color:#1877F2!important}
+body .watch-tile{background:#000000!important}
+
+/* متفرقات */
+body #appView .premium-upload{
+  background:#F0F2F5!important;color:#65676B!important;border:0!important;
+}
+body #appView .round-icon{
+  background:#E4E6EB!important;border:0!important;color:#050505!important;
+}
+body #appView .icon-btn{
+  background:#E4E6EB!important;border:0!important;border-radius:50%!important;
+  color:#050505!important;
+}
+body #appView .icon-btn:hover{background:#D8DADF!important}
+body #appView .controls{background:#FFFFFF!important;border-color:#E4E6EB!important}
+body #appView .sidebar{background:#FFFFFF!important;color:#050505!important}
+body #appView .logo{background:#1877F2!important;color:#FFFFFF!important}
+
+/* ---------- تجاوز كتلة الأنماط المضمّنة للهاتف (أصدقاء/استكشاف) ----------
+   تلك الكتلة تأتي بعد رابط هذا الملف في index.html وتستخدم !important
+   بمحددات عالية الخصوصية، لذا نرفع الخصوصية بإضافة body. */
+@media(max-width:850px){
+  html.mobile-device body #appView #friendsPage .friend-card,
+  html.mobile-device body #appView #friendsPage .person-card,
+  html.mobile-device body #appView #searchPage .user-search-card,
+  html.mobile-device body #appView #searchPage .empty-card{
+    background:#FFFFFF!important;
+    border:0!important;
+    border-radius:8px!important;
+    box-shadow:0 1px 2px rgba(0,0,0,.2)!important;
+    color:#050505!important;
+  }
+  html.mobile-device body #appView #friendsPage .friend-card strong,
+  html.mobile-device body #appView #friendsPage .person-main strong,
+  html.mobile-device body #appView #searchPage .user-search-card strong{
+    color:#050505!important;
+  }
+  html.mobile-device body #appView #friendsPage .friend-card small,
+  html.mobile-device body #appView #friendsPage .person-main small,
+  html.mobile-device body #appView #searchPage .user-search-card small,
+  html.mobile-device body #appView #friendsPage .empty-line,
+  html.mobile-device body #appView #searchPage .empty-card{
+    color:#65676B!important;
+  }
+  html.mobile-device body #appView #searchPage .search-box input{
+    background:#F0F2F5!important;
+    border:0!important;
+    border-radius:999px!important;
+    color:#050505!important;
+  }
+  html.mobile-device body #appView #searchPage .search-box input::placeholder{
+    color:#65676B!important;
+  }
+}
+
+/* ---------- إصلاحات مسح الكلاسات: بقايا ذهبي/داكن ---------- */
+body #appView .chat{
+  background:#FFFFFF!important;background-image:none!important;color:#050505!important;
+}
+body #appView .profile-posts-section{
+  background:transparent!important;background-image:none!important;color:#050505!important;
+}
+body #appView .post-image,body #appView .reference-post-image,
+body #appView .shared-post-image,body #appView .profile-post-image{
+  background:#F0F2F5!important;
+}
+body #appView .atta-youtube-button{color:#050505!important}
+body #appView .contact-open-arrow{color:#65676B!important}
+body #appView .more-logout-btn,body #appView .rail-logout-btn{
+  color:#050505!important;
+}
+body #appView .post-interactions-more{
+  background:transparent!important;color:#65676B!important;
+}
+body #appView .post-interactions-more:hover{background:#F2F2F2!important}
+html body #authView .atta-login-shell{
+  background:#F0F2F5!important;background-image:none!important;
+}
