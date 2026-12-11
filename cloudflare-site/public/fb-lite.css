@@ -835,3 +835,8 @@ body #appView .profile-friend-stat{justify-content:center!important;width:100%!i
 /* شريط التبويبات يتسع لكل التبويبات */
 body #appView .fb-lite-tabs{display:flex!important;flex-wrap:nowrap!important;width:100%!important;box-sizing:border-box!important}
 body #appView .fb-lite-tab{flex:1 1 0!important;min-width:0!important;width:auto!important;padding:0!important}
+
+/* الشريط العلوي: الاسم فقط مثل فيسبوك بدون شعار */
+body #appView #headerAvatar{display:none!important}
+body #appView .header-profile-copy{display:none!important}
+body #appView .fb-lite-wordmark{font-size:30px!important;font-weight:800!important;color:#1877F2!important;letter-spacing:-1px!important;line-height:1!important}
