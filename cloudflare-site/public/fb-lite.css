@@ -674,3 +674,7 @@ body #appView select,body #appView textarea{font-size:16px!important}
 /* زر بحث يوتيوب وحقله بألوان فيسبوك */
 body .atta-youtube-form button{background:#1877F2!important;color:#fff!important;box-shadow:none!important}
 body .atta-youtube-form input{background:#F0F2F5!important;color:#050505!important;border:1px solid #E4E6EB!important}
+
+/* إصلاح اتجاه صف الإشعارات (كان عموديًا من الستايل القديم) */
+body #appView .notification-card{flex-direction:row!important;text-align:start!important}
+body #appView .notification-copy{text-align:start!important;justify-items:start!important}
