@@ -27,7 +27,7 @@ $('webPasswordForm').onsubmit=async e=>{
 };
 
 let quranFrame=null;
-function openQuran(){if(quranFrame)return;quranFrame=document.createElement('iframe');quranFrame.title='المصحف الشريف';quranFrame.className='native-reader-frame';quranFrame.src=base+'quran.html';$('quranMount').append(quranFrame);}
+function openQuran(){if(quranFrame)return;quranFrame=document.createElement('iframe');quranFrame.title='المصحف الشريف';quranFrame.className='native-reader-frame';quranFrame.src=base+'quran.html';quranFrame.onload=()=>{try{let d=quranFrame.contentDocument;let s=d.createElement('style');s.textContent=':root{--atta-black:#ffffff!important;--atta-panel:#F0F2F5!important;--atta-gold:#1877F2!important;--atta-gold-soft:#1877F2!important}.toolbar{border-bottom-color:#E4E6EB!important;box-shadow:0 1px 4px #0001!important}.foot{border-top-color:#E4E6EB!important}.sheet{color:#050505!important;box-shadow:0 16px 42px #0003!important}.sheet-header{border-bottom-color:#E4E6EB!important}.search-box{background:#F0F2F5!important;color:#050505!important}#audioBar{background:#ffffff!important;color:#050505!important;box-shadow:0 8px 25px #0003!important}#audioBar button{background:#1877F2!important;color:#fff!important}';d.head.append(s);}catch(e){}};$('quranMount').append(quranFrame);}
 $('shareQuranBtn').onclick=()=>{
  let page=1;try{page=Number(localStorage.getItem('atta-quran-last-page-v1'))||1;}catch{}
  $('quranFrom').value=page;$('quranTo').value=page;$('quranPart').value='';$('quranShareForm').classList.remove('hidden');$('quranShareForm').scrollIntoView({block:'center',behavior:'smooth'});
