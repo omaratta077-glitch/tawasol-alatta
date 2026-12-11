@@ -322,7 +322,7 @@ html[lang="en"] #authView .atta-login-card select{text-align:left!important}
 html[lang="ar"] body,html[lang="ar"] #appView,html[lang="ar"] .atta-login-card{direction:rtl}
 .post-text,.reference-post-text,.chat-message-text,.comment-body,.hadith-text,.quran-content,.adhkar-text{unicode-bidi:plaintext}
 </style>
-<link rel="stylesheet" href="fb-lite.css?v=14.49">
+<link rel="stylesheet" href="fb-lite.css?v=14.50">
 </head>
 <body>
 
@@ -450,6 +450,7 @@ html[lang="ar"] body,html[lang="ar"] #appView,html[lang="ar"] .atta-login-card{d
         </div>
 
       <div class="reference-header-actions">
+        <button class="header-icon-btn" id="headerCreateBtn" type="button" aria-label="إنشاء منشور"><span data-atta-icon="plus"></span></button>
         <button class="header-icon-btn mobile-header-search-btn" id="mobileHeaderSearchBtn" aria-label="البحث"><span data-atta-icon="search"></span></button>
         <button class="header-icon-btn" data-top-page="messagesPage" aria-label="الرسائل"><span data-atta-icon="message-circle"></span></button>
         <button class="header-icon-btn" id="headerFriendsBtn" aria-label="الأصدقاء وطلبات الصداقة"><span data-atta-icon="users"></span><span id="headerFriendBadge" class="header-mini-badge hidden">0</span></button>
@@ -553,14 +554,6 @@ html[lang="ar"] body,html[lang="ar"] #appView,html[lang="ar"] .atta-login-card{d
 <main class="social-main">
 <button id="nativeSearchBar" class="native-search-bar" data-web-go="searchPage"><span data-atta-icon="search"></span><span>ابحث عن الأشخاص أو المنشورات...</span></button>
     <section id="homePage" class="page active-page">
-      <section id="mobileFriendsSuggestions" class="reference-side-card mobile-friends-suggestions" hidden>
-        <div class="reference-card-title">
-          <strong class="side-title-with-icon"><span data-atta-icon="users"></span>أشخاص قد تعرفهم</strong>
-        </div>
-        <div id="mobileSuggestionsList" class="reference-suggestions">
-          <div class="reference-side-empty">جاري تحميل الاقتراحات...</div>
-        </div>
-      </section>
       <div class="composer-card reference-composer">
         <div class="reference-composer-top">
           <img id="homeAvatar" class="reference-composer-avatar" alt="">
@@ -610,6 +603,14 @@ html[lang="ar"] body,html[lang="ar"] #appView,html[lang="ar"] .atta-login-card{d
       </div>
       <section class="fb-lite-stories" aria-label="القصص">
         <div id="homeStoriesStrip" class="fb-lite-stories-row"></div>
+      </section>
+      <section id="mobileFriendsSuggestions" class="reference-side-card mobile-friends-suggestions" hidden>
+        <div class="reference-card-title">
+          <strong class="side-title-with-icon"><span data-atta-icon="users"></span>أشخاص قد تعرفهم</strong>
+        </div>
+        <div id="mobileSuggestionsList" class="reference-suggestions">
+          <div class="reference-side-empty">جاري تحميل الاقتراحات...</div>
+        </div>
       </section>
       <div id="postsFeed"></div>
     </section>
@@ -1066,7 +1067,7 @@ html[lang="ar"] body,html[lang="ar"] #appView,html[lang="ar"] .atta-login-card{d
 <script src="config.js"></script>
 <script src="icons.js?v=14.15"></script>
 <script src="i18n.js?v=1"></script>
-<script src="app.js?v=14.42"></script>
+<script src="app.js?v=14.43"></script>
 <script src="sports-browser-player.js?v=14.20" defer></script>
 <script src="ytv-web-launch.js?v=14.21" defer></script>
 <script src="web-modules.js?v=14.23" defer></script>

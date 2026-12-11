@@ -2156,6 +2156,12 @@ if($("headerSearchBtn")){
   };
 }
 
+if($("headerCreateBtn")){
+  $("headerCreateBtn").onclick=()=>{
+    showPage("homePage");
+    setTimeout(()=>$("postText")?.focus(),80);
+  };
+}
 if($("mobileHeaderSearchBtn")){
   $("mobileHeaderSearchBtn").onclick=()=>{
     showPage("searchPage");

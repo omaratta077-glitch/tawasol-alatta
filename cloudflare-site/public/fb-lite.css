@@ -840,3 +840,17 @@ body #appView .fb-lite-tab{flex:1 1 0!important;min-width:0!important;width:auto
 body #appView #headerAvatar{display:none!important}
 body #appView .header-profile-copy{display:none!important}
 body #appView .fb-lite-wordmark{font-size:30px!important;font-weight:800!important;color:#1877F2!important;letter-spacing:-1px!important;line-height:1!important}
+
+/* الرئيسية مثل فيسبوك: بم تفكر كبسولة وأيقونات ملونة */
+body #appView .reference-composer-name{display:none!important}
+body #appView .reference-composer-top{display:flex!important;align-items:center!important;gap:10px!important;padding:12px 14px 8px!important}
+body #appView .reference-composer-avatar{width:40px!important;height:40px!important;border-radius:50%!important;object-fit:cover!important;flex:0 0 40px!important}
+body #appView .reference-composer-main{flex:1!important;min-width:0!important}
+body #appView #postText{width:100%!important;box-sizing:border-box!important;background:#F0F2F5!important;border:0!important;border-radius:999px!important;padding:11px 16px!important;font:inherit!important;font-size:16px!important;color:#050505!important;resize:none!important;min-height:44px!important}
+body #appView .reference-composer-bottom{border-top:1px solid #E4E6EB!important;padding:6px 8px 10px!important}
+body #appView .reference-composer-tools{display:flex!important}
+body #appView .reference-tool-btn{flex:1!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:6px!important;background:transparent!important;border:0!important;font:inherit!important;font-size:14px!important;font-weight:600!important;color:#65676B!important;padding:9px 2px!important;cursor:pointer!important}
+body #appView .reference-tool-btn [data-atta-icon="image"]{color:#45BD62!important}
+body #appView .reference-tool-btn [data-atta-icon="video"]{color:#F02849!important}
+body #appView .reference-tool-btn [data-atta-icon="chart"]{color:#F5533D!important}
+body #appView .reference-tool-btn [data-atta-icon="smile"]{color:#F7B928!important}
