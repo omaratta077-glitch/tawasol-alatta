@@ -700,3 +700,10 @@ body .post-interactions-compose button{color:#1877F2!important;font-weight:700!i
 body #storyModal .upload-label{background:#E4E6EB!important;color:#050505!important;border:0!important}
 body #storyModal .upload-label .atta-icon{color:#45BD62!important}
 body #appView .avatar{border-color:#E4E6EB!important}
+
+/* الملف الشخصي: أزرار في سطر واحد + إزالة الخلفيات الداكنة */
+body #appView .profile-main-actions button{flex:1 1 0!important;min-width:0!important;white-space:nowrap!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:6px!important}
+body #appView .profile-posts-section{background:transparent!important;border:0!important;color:#050505!important}
+body #appView .friend-section{background:#ffffff!important;border:1px solid #E4E6EB!important;border-radius:8px!important;padding:12px!important}
+body #appView .empty-line{color:#65676B!important;font-size:14px!important}
+body #appView .profile-friend-stat{background:transparent!important;border:0!important}
