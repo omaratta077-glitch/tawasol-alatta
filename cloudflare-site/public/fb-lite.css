@@ -768,3 +768,32 @@ body #appView .atta-youtube-post-play span{background:#1877F2!important;color:#f
 /* الريلز عمودي مثل فيسبوك */
 body #appView .atta-youtube-reel-media{aspect-ratio:9/16!important;width:min(100%,400px)!important;max-height:72vh!important;margin:4px auto!important}
 body #appView .atta-youtube-reel-media.is-playing{min-height:0!important}
+
+/* الرسائل مثل ماسنجر فيسبوك */
+@media(max-width:999px){
+  body #appView #messagesPage .messages-layout:not(.has-chat) .chat-main{display:none!important}
+  body #appView #messagesPage .messages-layout.has-chat .chat-sidebar{display:none!important}
+  body.chat-fullscreen-open #appView #messagesPage .chat-main{position:fixed!important;inset:0!important;z-index:9000!important;background:#ffffff!important;display:flex!important;flex-direction:column!important}
+}
+body #appView #messagesPage .chat-topbar{background:#ffffff!important;color:#050505!important;border-bottom:1px solid #E4E6EB!important;box-shadow:none!important;display:flex!important;align-items:center!important;gap:8px!important;padding:8px 12px!important;min-height:56px!important}
+body #appView #messagesPage .chat-peer-heading{flex:1!important;min-width:0!important;display:grid!important;gap:0!important}
+body #appView #messagesPage .chat-peer-heading strong{color:#050505!important;font-size:16px!important;overflow-wrap:anywhere!important}
+body #appView #messagesPage .chat-peer-heading small{color:#65676B!important;font-size:12px!important}
+body #appView #messagesPage .chat-call-btn,body #appView #messagesPage .mobile-chat-back{background:transparent!important;border:0!important;color:#1877F2!important;width:40px!important;height:40px!important;display:grid!important;place-items:center!important;cursor:pointer!important}
+body #appView #messagesPage .chat{flex:1!important;display:flex!important;flex-direction:column!important;min-height:0!important;background:#ffffff!important}
+body #appView #messagesPage .messages{flex:1!important;overflow-y:auto!important;background:#ffffff!important;padding:12px!important;display:flex!important;flex-direction:column!important;gap:3px!important}
+body #appView #messagesPage .bubble{max-width:75%!important;width:fit-content!important;padding:8px 12px!important;border-radius:18px!important;background:#E4E6EB!important;color:#050505!important;border:0!important;align-self:flex-start!important;font-size:15px!important;line-height:1.45!important;box-shadow:none!important}
+body #appView #messagesPage .bubble.mine{background:#1877F2!important;color:#ffffff!important;align-self:flex-end!important}
+body #appView #messagesPage .bubble .meta{display:none!important}
+body #appView #messagesPage .bubble .message-read-state{font-size:11px!important;opacity:.85!important}
+body #appView #messagesPage .advanced-composer{display:flex!important;align-items:center!important;gap:6px!important;background:#ffffff!important;border-top:1px solid #E4E6EB!important;padding:8px 10px calc(8px + env(safe-area-inset-bottom))!important}
+body #appView #messagesPage .composer-call-actions{display:none!important}
+body #appView #messagesPage #messageInput{flex:1!important;min-width:0!important;background:#F0F2F5!important;border:0!important;border-radius:999px!important;padding:11px 14px!important;font:inherit!important;font-size:15px!important;color:#050505!important}
+body #appView #messagesPage #sendBtn{background:#1877F2!important;color:#ffffff!important;border:0!important;border-radius:999px!important;padding:10px 16px!important;font:inherit!important;font-weight:700!important;display:inline-flex!important;align-items:center!important;gap:5px!important;cursor:pointer!important}
+body #appView #messagesPage .chat-image-btn,body #appView #messagesPage .chat-attach-btn{color:#1877F2!important;background:transparent!important;border:0!important;display:inline-flex!important;align-items:center!important;gap:3px!important;cursor:pointer!important;font-size:13px!important;padding:6px!important}
+body #appView #messagesPage .message-stories{position:static!important;background:#ffffff!important;padding:10px 12px!important}
+body #appView #messagesPage .inbox-stories-row{display:flex!important;gap:12px!important;overflow-x:auto!important;padding:6px 2px!important}
+body #appView #messagesPage .side-tabs{display:flex!important;border-bottom:1px solid #E4E6EB!important;background:#ffffff!important}
+body #appView #messagesPage .side-tab{flex:1!important;background:transparent!important;border:0!important;padding:12px 6px!important;font:inherit!important;font-size:15px!important;font-weight:600!important;color:#65676B!important;cursor:pointer!important}
+body #appView #messagesPage .side-tab.active{color:#1877F2!important;box-shadow:inset 0 -3px 0 #1877F2!important}
+body #appView #messagesPage #usersPanel h4{color:#65676B!important;font-size:13px!important;margin:12px 16px 4px!important}
