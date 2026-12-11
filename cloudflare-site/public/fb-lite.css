@@ -678,3 +678,7 @@ body .atta-youtube-form input{background:#F0F2F5!important;color:#050505!importa
 /* إصلاح اتجاه صف الإشعارات (كان عموديًا من الستايل القديم) */
 body #appView .notification-card{flex-direction:row!important;text-align:start!important}
 body #appView .notification-copy{text-align:start!important;justify-items:start!important}
+
+/* إصلاح: صناديق الرد مخفية حتى الضغط على رد + كلمات أزرار المنشور ظاهرة */
+body #appView .reply-compose.hidden{display:none!important}
+body #appView .fb-lite-action-btn span{color:inherit!important;font-size:14px!important;font-weight:600!important}
