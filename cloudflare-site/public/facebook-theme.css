@@ -1259,3 +1259,7 @@ body #appView .post-interactions-more:hover{background:#F2F2F2!important}
 html body #authView .atta-login-shell{
   background:#F0F2F5!important;background-image:none!important;
 }
+
+/* شعار فيسبوك: زوايا مستديرة لصورة الشعار المربعة */
+html body #authView .atta-login-logo{border-radius:22%!important}
+body .reference-left-brand img{border-radius:22%!important}
