@@ -116,7 +116,7 @@ private fun ChatAvatar(person: JSONObject, size: Int = 55, showRing: Boolean = f
         .border(if (showRing) 2.dp else .7.dp, ring, CircleShape)
         .padding(if (showRing) 3.dp else 1.dp).clip(CircleShape)
         .background(Brush.linearGradient(listOf(Color(0xFFE4E6EB), Color(0xFFF0F2F5)))), contentAlignment = Alignment.Center) {
-        if (avatar.isNotBlank()) ProfileMediaImage(avatar, name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (avatar.isNotBlank()) ProfileMediaImage(avatar, name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, profile = true)
         else Text(name.take(1).uppercase(), color = ChatBlue, fontWeight = FontWeight.Bold,
             fontSize = (size * .38f).sp)
     }

@@ -1,4 +1,56 @@
 import { DurableObject } from "cloudflare:workers";
+// Phase 1 security: profile/post media must never break out of an HTML src attribute.
+// Accept only empty, internal /media/ paths, raster data URLs, or plain https URLs.
+// SVG data URLs are rejected here because SVG can carry active content.
+function validMediaValue(value,maxLength,kind="image"){
+  if(typeof value!=="string")return null;
+  if(value==="")return "";
+  if(value.length>maxLength||/[\s"'`<>\\\u0000-\u001f\u007f]/.test(value))return null;
+  if(value.startsWith("/media/")){
+    const key=value.slice(7);
+    return key.length<=300&&/^[a-z0-9_-]+\/[a-z0-9._-]+$/i.test(key)?value:null;
+  }
+  const dataPattern=kind==="video"
+    ?/^data:video\/(?:mp4|webm|ogg);base64,[A-Za-z0-9+/]+={0,2}$/
+    :/^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
+  if(dataPattern.test(value))return value;
+  if(value.length<=2048){
+    try{
+      const u=new URL(value);
+      if(u.protocol==="https:"&&u.hostname&&!u.username&&!u.password)return value;
+    }catch{}
+  }
+  return null;
+}
+// Best-effort per-IP quota guard for uncached YouTube API calls. Cached results
+// stay public (they cost no quota) so existing web/Android callers keep working
+// without a session token; only upstream-spending requests are limited.
+const youtubeRateBuckets=new Map();
+function youtubeRateLimited(request,bucket,limit,windowMs=60*60*1000){
+  const ip=request.headers.get("cf-connecting-ip")||
+    String(request.headers.get("x-forwarded-for")||"").split(",")[0].trim()||"unknown";
+  const now=Date.now(),key=bucket+":"+ip;
+  if(youtubeRateBuckets.size>10000){
+    for(const [k,v] of youtubeRateBuckets)if(now-v.start>=windowMs)youtubeRateBuckets.delete(k);
+  }
+  let entry=youtubeRateBuckets.get(key);
+  if(!entry||now-entry.start>=windowMs){entry={start:now,count:0};youtubeRateBuckets.set(key,entry);}
+  entry.count++;
+  return entry.count>limit;
+}
+// Phase 1 (Android): session token may arrive as Authorization: Bearer instead
+// of in the URL query / JSON body. Legacy query/body tokens keep working during
+// the transition so existing web and Android clients are not cut off.
+function bearerToken(request){
+  const match=/^Bearer\s+([^\s]+)$/i.exec(String(request.headers.get("authorization")||"").trim());
+  return match?match[1]:"";
+}
+// Android sends X-App-Version (e.g. "1.0.292 (392)"). Accept and sanitise it for
+// diagnostics only; no minimum version is enforced in Phase 1.
+function appVersion(request){
+  const value=String(request.headers.get("x-app-version")||"").trim();
+  return /^[A-Za-z0-9 .()_-]{1,40}$/.test(value)?value:"";
+}
 // BEGIN نقل البريد عبر Google Apps Script (على الخادم فقط)
 async function sendViaGoogleAppsScript(env,email,code,type,fetcher=fetch){
   const endpoint=String(env.GAS_EMAIL_WEBAPP_URL||"").trim();
@@ -1576,7 +1628,7 @@ export class SignalingRoom extends DurableObject {
         body=JSON.parse(new TextDecoder().decode(bytes));if(!body||Array.isArray(body)||typeof body!=="object")throw Error();
       }catch{return j({ok:false,error:"بيانات الطلب غير صحيحة"},400);}finally{reader.releaseLock();}
     }
-    if(admin){const auth=await this.requireAdmin(request.method==="GET"?url.searchParams.get("token"):body.token);if(auth.error)return auth.error;}
+    if(admin){const auth=await this.requireAdmin((request.method==="GET"?url.searchParams.get("token"):body.token)||bearerToken(request));if(auth.error)return auth.error;}
     const empty=()=>({revision:0,updatedAt:0,channels:[],matches:[]});
     if(request.method==="GET"){
       const catalog=await this.ctx.storage.get("football:catalog")||empty();
@@ -2099,29 +2151,36 @@ export class SignalingRoom extends DurableObject {
 
   async api(request){
     const path=new URL(request.url).pathname;
+    // Internal catalog sync uses its own Bearer secret; never treat it as a session.
+    const headerToken=path.startsWith("/api/internal/")?"":bearerToken(request);
     const deleting=!!await this.ctx.storage.get("admin-delete:job");
     if(path.startsWith("/api/admin/reset/")){
       const bulk=await this.ctx.storage.get("owner-reset:plan");
       if((deleting || this.accountDeleteClosing) && !(bulk?.kind==="accounts" && bulk.phase==="deleting"))return j({ok:false,error:"استكمل حذف الحساب الجاري أولًا",code:"ACCOUNT_DELETE_IN_PROGRESS"},409);
-      return this.apiRequest(request);
+      return this.apiRequest(request,headerToken);
     }
     if(path==="/api/admin/users/delete"){
       const reset=await this.ctx.storage.get("owner-reset:plan");
       if(this.resetClosing || reset?.phase==="deleting")return j({ok:false,error:"توجد عملية تصفير جارية",code:"RESET_IN_PROGRESS"},503);
-      return this.apiRequest(request);
+      return this.apiRequest(request,headerToken);
     }
     let adminRead=request.method==="GET" && ["/api/me","/api/admin/users","/api/admin/summary","/api/admin/security"].includes(path);
-    if(path==="/api/me" && adminRead){const auth=await this.requireAdmin(new URL(request.url).searchParams.get("token"));adminRead=!auth.error;}
+    if(path==="/api/me" && adminRead){const auth=await this.requireAdmin(new URL(request.url).searchParams.get("token")||headerToken);adminRead=!auth.error;}
     if(deleting || this.accountDeleteClosing){
       if(!adminRead)return j({ok:false,error:"جاري حذف حساب بواسطة الإدارة؛ حاول بعد قليل",code:"ACCOUNT_DELETE_IN_PROGRESS"},503);
     }else if(!adminRead && await this.resetActive())return j({ok:false,error:"التطبيق تحت التصفير؛ أعد المحاولة بعد اكتماله",code:"RESET_IN_PROGRESS"},503);
-    return this.trackOperation(()=>this.apiRequest(request));
+    return this.trackOperation(()=>this.apiRequest(request,headerToken));
   }
 
-  async apiRequest(request){
+  async apiRequest(request,headerToken=""){
     const url=new URL(request.url);
+    // Normalise Authorization: Bearer into the places existing handlers read,
+    // without removing legacy query/body token support.
+    if(headerToken&&!url.searchParams.get("token"))url.searchParams.set("token",headerToken);
 
     if(url.pathname==="/api/diagnostics/env" && request.method==="GET"){
+      const auth=await this.requireAdmin(url.searchParams.get("token"));
+      if(auth.error)return auth.error;
       const resend=String(this.env.RESEND_API_KEY||"").trim();
       const googleEmailUrl=String(this.env.GAS_EMAIL_WEBAPP_URL||"").trim();
       const googleEmailSecret=String(this.env.GAS_EMAIL_API_SECRET||"").trim();
@@ -2215,6 +2274,7 @@ export class SignalingRoom extends DurableObject {
       const parsed=await readApiJson(request);
       if(parsed.error)return parsed.error;
       body=parsed.body;
+      if(headerToken&&!body.token)body.token=headerToken;
     }
 
     if(url.pathname==="/api/admin/football/catalog-refresh")
@@ -2824,10 +2884,9 @@ export class SignalingRoom extends DurableObject {
       const kind=String(body.kind||"");
       const data=String(body.data||"");
       if(!["avatar","cover"].includes(kind))return j({ok:false,error:"نوع الصورة غير صحيح"},400);
-      if(!data.startsWith("data:image/"))return j({ok:false,error:"ملف الصورة غير صحيح"},400);
-
       const max=kind==="avatar"?250000:500000;
-      const image=data.slice(0,max);
+      const image=validMediaValue(data,max,"image");
+      if(!image)return j({ok:false,error:"ملف الصورة غير صحيح"},400);
       if(kind==="avatar")u.avatar=image; else u.cover=image;
       await this.ctx.storage.put(`user:${u.username}`,u);
 
@@ -2862,17 +2921,18 @@ export class SignalingRoom extends DurableObject {
       const previousAvatar=String(u.avatar||"");
       const previousCover=String(u.cover||"");
       let avatarChanged=false, coverChanged=false;
+      const nextAvatar=typeof body.avatar==="string"?validMediaValue(body.avatar,250000,"image"):undefined;
+      const nextCover=typeof body.cover==="string"?validMediaValue(body.cover,500000,"image"):undefined;
+      if(nextAvatar===null||nextCover===null)return j({ok:false,error:"ملف الصورة غير صحيح"},400);
 
       if(typeof body.displayName==="string" && body.displayName.trim()){
         u.displayName=body.displayName.trim().slice(0,60);
       }
-      if(typeof body.avatar==="string"){
-        const nextAvatar=body.avatar.slice(0,250000);
+      if(nextAvatar!==undefined){
         avatarChanged=!!nextAvatar && nextAvatar!==previousAvatar;
         u.avatar=nextAvatar;
       }
-      if(typeof body.cover==="string"){
-        const nextCover=body.cover.slice(0,500000);
+      if(nextCover!==undefined){
         coverChanged=!!nextCover && nextCover!==previousCover;
         u.cover=nextCover;
       }
@@ -2994,6 +3054,9 @@ export class SignalingRoom extends DurableObject {
           await this.ctx.storage.put(prefix+'CallWindow:'+deviceToken,false);
         }
       }
+      const version=appVersion(request);
+      if(registering&&version&&await this.ctx.storage.get("appVersion:"+s.username)!==version)
+        await this.ctx.storage.put("appVersion:"+s.username,version);
       return j({ok:true,registered:registering});
     }
 
@@ -3131,6 +3194,48 @@ export class SignalingRoom extends DurableObject {
       return j({ok:true,signals:permitted});
     }
 
+    // Phase 1 (Android): an incoming-call Intent/push is only a wake-up hint.
+    // The app must confirm here, with its own session, that a real call-request
+    // from this caller to this account is still ringing before it rings or
+    // opens the microphone. Forged Intents have no server record and fail.
+    if(url.pathname==="/api/call-verify" && request.method==="POST"){
+      const s=await this.session(String(body.token||""));
+      if(!s)return j({ok:false,verified:false,error:"الجلسة منتهية"},401);
+      const callId=String(body.callId||"").trim();
+      const from=String(body.from||"").trim().toLowerCase();
+      const reject=()=>j({ok:false,verified:false,error:"المكالمة غير مؤكدة"},404);
+      if(!/^[A-Za-z0-9_-]{8,128}$/.test(callId)||!from||from===s.username)return reject();
+      if(!await this.canCommunicate(s.username,from))return reject();
+      const now=Date.now();
+      const key=[s.username,from].sort().join(":");
+      const messages=await this.ctx.storage.get(`messages:${key}`)||[];
+      const record=messages.find(m=>m.mediaType==="call-event"&&m.callId===callId);
+      let call=null;
+      if(record&&record.from===from&&record.to===s.username&&!record.deletedForEveryone){
+        const age=now-Number(record.ts||0);
+        if(age>=0&&age<=55000&&["ringing","answered"].includes(record.callStatus)){
+          call={callId,from,to:s.username,
+            callType:record.callType==="video"?"video":"audio",
+            createdAt:Number(record.ts),state:record.callStatus};
+        }
+      }
+      if(!call){
+        // Fallback: the short-lived authenticated signal queue, in case the
+        // call-event record was evicted from a very busy conversation.
+        const queue=await this.ctx.storage.get(`callSignals:${s.username}`)||[];
+        const ended=queue.some(x=>x.callId===callId&&["hangup","call-reject"].includes(x.type));
+        const queued=!ended&&queue.find(x=>x.type==="call-request"&&x.callId===callId&&
+          x.from===from&&x.to===s.username&&now-Number(x.createdAt||0)>=0&&
+          now-Number(x.createdAt||0)<45000);
+        if(queued)call={callId,from,to:s.username,
+          callType:queued.callType==="video"?"video":"audio",
+          createdAt:Number(queued.createdAt),state:"ringing"};
+      }
+      if(!call)return reject();
+      return j({ok:true,verified:true,call,
+        appVersion:appVersion(request),minSupportedAppVersion:null});
+    }
+
     if(url.pathname==="/api/calls" && request.method==="GET"){
       const s=await this.session(url.searchParams.get("token")||"");
       if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
@@ -3177,20 +3282,8 @@ export class SignalingRoom extends DurableObject {
       const text=String(body.text||"").trim();
       if(text.length>50000)return j({ok:false,error:"المنشور يتجاوز 50000 حرف"},400);
       // احتفظ بالصور والفيديوهات الصغيرة المضمنة القديمة، وخزّن الوسائط الجديدة الكبيرة كروابط R2.
-      const mediaValue=(value,legacyLimit)=>{
-        const raw=String(value||"");
-        if(raw.startsWith("/media/")){
-          const key=raw.slice(7);
-          if(key.length<=300 && /^[a-z0-9_-]+\/[a-z0-9._-]+$/i.test(key))return raw;
-          return null;
-        }
-        if(raw.startsWith("data:image/") || raw.startsWith("data:video/")){
-          return raw.length<=legacyLimit?raw:null;
-        }
-        return raw===""?"":null;
-      };
-      const image=mediaValue(body.image,500000);
-      const video=mediaValue(body.video,1750000);
+      const image=validMediaValue(String(body.image||""),500000,"image");
+      const video=validMediaValue(String(body.video||""),1750000,"video");
       if(image===null || video===null)return j({ok:false,error:"ارفع الصورة أو الفيديو إلى R2 أولاً، ثم أرسل رابط /media/ الناتج"},413);
 
       if(!text && !image && !video)return j({ok:false,error:"اكتب منشورًا أو أضف صورة أو فيديو"},400);
@@ -4467,7 +4560,7 @@ export class SignalingRoom extends DurableObject {
       return new Response("WebSocket only",{status:426});
     }
 
-    const token=url.searchParams.get("token")||"";
+    const token=url.searchParams.get("token")||bearerToken(request);
     const s=await this.session(token);
     if(!s)return new Response("Unauthorized",{status:401});
 
@@ -5118,6 +5211,8 @@ export default {
       const cache=caches.default;
       const hit=await cache.match(cacheKey);
       if(hit)return hit;
+      if(youtubeRateLimited(request,"youtube-search",30))
+        return Response.json({ok:false,error:"طلبات بحث يوتيوب كثيرة؛ حاول بعد قليل"},{status:429});
       try{
         // يوتيوب يرجّع 50 نتيجة كحد أقصى في الطلب الواحد، فنجمع صفحتين عشان البحث يرجّع 100 فيديو.
         const items=[];const seenIds=new Set();let token=pageToken,nextToken="";
@@ -5166,6 +5261,8 @@ export default {
       const cacheKey=new Request(new URL("/embeddable-video-cache-v2/"+[...ids].sort().join(","),url.origin).toString());
       const cached=await cache.match(cacheKey);
       if(cached)return cached;
+      if(youtubeRateLimited(request,"youtube-short",120))
+        return Response.json({ok:false,error:"طلبات تحقق يوتيوب كثيرة؛ حاول بعد قليل"},{status:429});
       try{
         // YouTube videos.list يدعم حتى 50 معرّفًا مرة واحدة؛ نستخدم 25 بحد أقصى لكل دفعة.
         const params=new URLSearchParams({key,id:ids.join(","),part:"contentDetails,status"});

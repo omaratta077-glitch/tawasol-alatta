@@ -90,10 +90,11 @@ private suspend fun uploadAdminAdhan(context: android.content.Context, token: St
         } } ?: error("تعذر قراءة التسجيل")
         AdhanVoices.validateAudio(temporary.path)
         val mime = context.contentResolver.getType(uri)?.takeIf { it.startsWith("audio/") } ?: "audio/mpeg"
-        val path = "/api/media-upload?token=${URLEncoder.encode(token, "UTF-8")}&kind=adhan&name=adhan.audio"
+        val path = "/api/media-upload?kind=adhan&name=adhan.audio"
         val conn = (URL(ATTA_API_BASE + path).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"; doOutput = true; connectTimeout = 20_000; readTimeout = 120_000
-            setRequestProperty("Content-Type", mime); setFixedLengthStreamingMode(temporary.length())
+            setRequestProperty("Content-Type", mime); setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("X-App-Version", appVersionHeader()); setFixedLengthStreamingMode(temporary.length())
         }
         try {
             conn.outputStream.use { out -> temporary.inputStream().use { it.copyTo(out) } }

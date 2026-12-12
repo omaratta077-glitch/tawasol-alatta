@@ -187,8 +187,10 @@ internal fun NativeCallScreen(
     LaunchedEffect(session.peer, token) {
         try {
             val result = withContext(Dispatchers.IO) {
-                val addr = "https://tawasol-alatta.omaratta077-4fd.workers.dev/api/profile-public?username=${URLEncoder.encode(session.peer, "UTF-8")}&token=${URLEncoder.encode(token, "UTF-8")}"
+                val addr = "https://tawasol-alatta.omaratta077-4fd.workers.dev/api/profile-public?username=${URLEncoder.encode(session.peer, "UTF-8")}"
                 val conn = URL(addr).openConnection() as HttpURLConnection
+                conn.setRequestProperty("Authorization", "Bearer $token")
+                conn.setRequestProperty("X-App-Version", appVersionHeader())
                 try {
                     conn.connectTimeout = 7000
                     conn.readTimeout = 7000
@@ -322,7 +324,7 @@ internal fun NativeCallScreen(
             Box(Modifier.fillMaxSize().background(CallPanel, CircleShape).border(2.dp, CallGold, CircleShape)
                 .semantics { contentDescription = "العودة لمكالمة $peerDisplayName؛ اسحب لتحريكها" }
                 .clickable { onRestore() }, contentAlignment = Alignment.Center) {
-                if (peerAvatar.isNotBlank()) ProfileMediaImage(peerAvatar, peerDisplayName, Modifier.fillMaxSize().clip(CircleShape))
+                if (peerAvatar.isNotBlank()) ProfileMediaImage(peerAvatar, peerDisplayName, Modifier.fillMaxSize().clip(CircleShape), profile = true)
                 else Text(peerDisplayName.take(1), color = CallGold, fontSize = 27.sp)
                 Box(Modifier.align(Alignment.BottomCenter).size(22.dp).clip(CircleShape).background(CallGold), contentAlignment = Alignment.Center) {
                     SiteIcon(if (videoCall) "video" else "phone", tint = CallBackground, size = 13.dp)
@@ -350,7 +352,7 @@ internal fun NativeCallScreen(
                             contentAlignment = Alignment.Center) {
                             if (peerAvatar.isNotBlank()) {
                                 ProfileMediaImage(peerAvatar, peerDisplayName,
-                                    Modifier.fillMaxSize().clip(CircleShape))
+                                    Modifier.fillMaxSize().clip(CircleShape), profile = true)
                             } else {
                                 SiteIcon("user", tint = CallGold, size = 80.dp)
                             }

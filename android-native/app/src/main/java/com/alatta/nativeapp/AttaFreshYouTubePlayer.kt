@@ -51,21 +51,39 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 
+/**
+ * عامل التمديد الرأسي لملء شاشة طولية بفيديو 16:9 من دون قصّ الجوانب:
+ * الارتفاع المطلوب مقسومًا على ارتفاع الفيديو الطبيعي عند العرض الكامل.
+ * شاشة 16:9 أو أعرض تعطي 1 (لا تمديد)، و1080x2340 تعطي نحو 3.85.
+ */
+internal fun attaYouTubeStretchFactor(width: Float, height: Float): Float {
+    if (width <= 0f || height <= 0f) return 1f
+    return (height / (width * 9f / 16f)).coerceAtLeast(1f)
+}
+
 /** مشغّل مستقل يستخدم YouTube IFrame API الرسمي فقط. لا يفتح صفحة العطا أو جسر YouTube القديم. */
 internal object AttaFreshYouTubeHtml {
-    fun create(id: String, autoPlay: Boolean = false): String {
+    fun create(id: String, autoPlay: Boolean = false, stretchToFill: Boolean = false): String {
         require(Regex("[A-Za-z0-9_-]{11}").matches(id))
         // Stable app-owned origin, independent from the Cloudflare website.
         val origin = "https://appassets.androidplatform.net"
         val autoPlayFlag = if (autoPlay) 1 else 0
+        val stretchFlag = if (stretchToFill) 1 else 0
         return """
 <!doctype html><html lang="ar" dir="rtl"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <style>
-html,body,#player{margin:0;width:100%;height:100%;background:#000;overflow:hidden}
+html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}
+#stage{position:absolute;inset:0}
+#player{width:100%;height:100%}
 iframe{width:100%!important;height:100%!important;display:block;border:0}
-</style></head><body><div id="player"></div>
+/* تمديد رأسي حقيقي بطلب عمر: عنصر 16:9 بعرض الشاشة كاملًا في المنتصف
+   يُمدَّد بـ scaleY حتى يغطي الارتفاع كاملًا من دون قصّ الجوانب؛ الصورة
+   وأزرار تحكم يوتيوب تتمدد معه. المتصفح يحوّل إحداثيات اللمس مع
+   CSS transform، فيبقى النقر وسحب شريط التقدم في مواضعهما الظاهرة. */
+body.stretch #stage{inset:auto;left:0;top:50%;width:100%;height:56.25vw;transform-origin:center center}
+</style></head><body><div id="stage"><div id="player"></div></div>
 <script>
 'use strict';
 (function(){
@@ -85,6 +103,25 @@ iframe{width:100%!important;height:100%!important;display:block;border:0}
    if(!p)return;
    try{if(cmd==='play')p.playVideo();if(cmd==='pause')p.pauseVideo()}catch(_){}
  };
+ window.__attaStretch=$stretchFlag===1;
+ window.attaApplyStretch=function(){
+   const stage=document.getElementById('stage');
+   if(!stage)return;
+   if(window.__attaStretch && window.innerHeight>window.innerWidth){
+     const factor=Math.max(1,window.innerHeight/(window.innerWidth*9/16));
+     document.body.classList.add('stretch');
+     stage.style.transform='translateY(-50%) scaleY('+factor+')';
+   }else{
+     document.body.classList.remove('stretch');
+     stage.style.transform='';
+   }
+ };
+ window.attaSetStretch=function(enabled){
+   window.__attaStretch=!!enabled;
+   window.attaApplyStretch();
+ };
+ window.addEventListener('resize',window.attaApplyStretch);
+ window.attaApplyStretch();
  window.onYouTubeIframeAPIReady=function(){
    try {
      window.__attaPlayer=new YT.Player('player',{
@@ -125,7 +162,9 @@ internal fun AttaFreshYouTubePlayer(
     // قسم يوتيوب مثل الموقع: الضغطة تفتح المشغّل ويبدأ التشغيل فورًا،
     // والسحب الرأسي فوق الفيديو يتنقل بين الفيديوهات دون حجب سحب شريط التقدم الأفقي.
     autoPlay: Boolean = false,
-    verticalSwipeDrag: Boolean = false
+    verticalSwipeDrag: Boolean = false,
+    // تمديد رأسي لملء الشاشة الطولية بلا قصّ (شاشة السحب فقط، بطلب عمر).
+    stretchToFill: Boolean = false
 ) {
     val safeId = id.takeIf { Regex("[A-Za-z0-9_-]{11}").matches(it) } ?: return
     val context = LocalContext.current
@@ -165,12 +204,16 @@ internal fun AttaFreshYouTubePlayer(
             settings.javaScriptCanOpenWindowsAutomatically = false
             settings.useWideViewPort = true
             settings.loadWithOverviewMode = true
-            settings.allowFileAccess = false
-            settings.allowContentAccess = false
+            hardenWebView()
             settings.setSupportZoom(false)
             android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this,true)
             webChromeClient = chrome
             webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    if (!request.isForMainFrame) return false
+                    return !webNavigationAllowed(request.url.toString(),
+                        setOf("youtube.com", "youtube-nocookie.com", "appassets.androidplatform.net"))
+                }
                 override fun onReceivedError(view: WebView?, request: WebResourceRequest?, issue: WebResourceError?) {
                     if (request?.isForMainFrame == true) error = "تعذّر تحميل مشغّل YouTube."
                 }
@@ -188,7 +231,7 @@ internal fun AttaFreshYouTubePlayer(
     LaunchedEffect(web, reload) {
         loadedVideoId = safeId
         ready = false; error = ""
-        web.loadDataWithBaseURL("https://appassets.androidplatform.net/", AttaFreshYouTubeHtml.create(safeId, autoPlay), "text/html", "UTF-8", null)
+        web.loadDataWithBaseURL("https://appassets.androidplatform.net/", AttaFreshYouTubeHtml.create(safeId, autoPlay, stretchToFill), "text/html", "UTF-8", null)
         kotlinx.coroutines.delay(18000)
         if (!ready && error.isBlank()) error = "استغرق تجهيز YouTube وقتًا أطول من المعتاد."
     }
@@ -197,6 +240,11 @@ internal fun AttaFreshYouTubePlayer(
             loadedVideoId = safeId
             web.evaluateJavascript("window.attaSwitchVideo('$safeId');", null)
         }
+    }
+    // تبديل التمديد عند التصغير/PiP/التدوير من دون إعادة تحميل WebView،
+    // فلا تنقطع إعادة التشغيل؛ نفس المشغّل يبقى مركّبًا.
+    LaunchedEffect(web, stretchToFill, ready) {
+        web.evaluateJavascript("window.attaSetStretch(${if (stretchToFill) "true" else "false"});", null)
     }
     LaunchedEffect(web, autoPlay, ready) {
         web.settings.mediaPlaybackRequiresUserGesture = !autoPlay
@@ -236,9 +284,11 @@ internal fun AttaFreshYouTubePlayer(
         }
     }
     val compact=LocalConfiguration.current.screenHeightDp < 480
-    BoxWithConstraints(if(portrait)Modifier.fillMaxSize() else Modifier.fillMaxWidth()){
-        // مشغّل السحب: 16:9 بالضبط بعرض الشاشة كاملًا دون قصّ، حتى في الوضع الأفقي.
+    BoxWithConstraints(if(portrait || stretchToFill)Modifier.fillMaxSize() else Modifier.fillMaxWidth()){
+        // مشغّل السحب الطولي: سطح بملء الشاشة والفيديو ممدَّد رأسيًا
+        // داخل HTML ليغطي الارتفاع كاملًا بعرض كامل دون قصّ الجوانب.
         val surface = when {
+            stretchToFill -> Modifier.fillMaxSize()
             portrait -> Modifier.fillMaxSize()
             autoPlay -> Modifier.fillMaxWidth().height(maxWidth * 9f/16f)
             else -> Modifier.fillMaxWidth().height(if(compact)200.dp else (maxWidth * 9f/16f).coerceAtLeast(200.dp))
@@ -300,17 +350,19 @@ internal fun attaYouTubeVideoIdFromUrl(value: String): String? {
 
 /**
  * مشغّل قسم يوتيوب مثل الموقع (openSwipePlayer في youtube-section.js):
- * الضغطة على نتيجة تفتح هذا المشغّل بملء الشاشة ويبدأ التشغيل فورًا،
- * الفيديو في المنتصف بعرض الشاشة كاملًا بنسبة 16:9 دون قصّ فتظهر لوحة
- * تحكم يوتيوب والفيديو كله، وخلفه صورة مصغّرة مموّهة معتمة تملأ الفراغ
- * فوق الفيديو وتحته، والعنوان والقناة أسفل الشاشة، وزر × أعلى الشاشة.
+ * الضغطة على نتيجة تفتح هذا المشغّل بملء الشاشة ويبدأ التشغيل فورًا.
+ * بطلب عمر: في الوضع الطولي يتمدد الفيديو رأسيًا لملء الشاشة كلها
+ * بعرض كامل دون قصّ الجوانب (الصورة ولوحة التحكم تتشوهان طوليًا)،
+ * وخلفه صورة مصغّرة مموّهة تظهر فقط أثناء سحب التنقل، والعنوان والقناة
+ * أسفل الشاشة فوق الفيديو، وزر × أعلى الشاشة. في الوضع الأفقي لا
+ * تمديد: 16:9 في المنتصف فوق الخلفية المموّهة كما كان.
  * السحب لأعلى ينتقل للفيديو التالي ولأسفل للسابق (مثل تمرير الموقع
  * scroll-snap)، سواء بدأ السحب فوق الفيديو نفسه أو فوق الخلفية المموّهة.
  * الإغلاق (× أو زر الرجوع) يعود للقائمة في نفس موضعها.
  *
  * يبقى المشغّل نفسه مركّبًا في نفس الموضع عند التصغير لمشغّل عائم أو
  * الدخول في PiP، فلا تنقطع إعادة التشغيل؛ [player] يستقبل معالج السحب
- * المناسب للوضع الحالي.
+ * المناسب للوضع الحالي وعلم التمديد (طولي + سحب فقط، لا عائم ولا PiP).
  */
 @Composable
 internal fun AttaYouTubeSwipeStage(
@@ -323,7 +375,7 @@ internal fun AttaYouTubeSwipeStage(
     onSelect: (AttaYouTubeSwipeVideo) -> Unit,
     onClose: () -> Unit,
     onExpand: () -> Unit,
-    player: @Composable ((Float, Float) -> Unit) -> Unit
+    player: @Composable (onDrag: (Float, Float) -> Unit, stretchToFill: Boolean) -> Unit
 ) {
     val index = videos.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
     val current = videos.getOrNull(index)
@@ -394,8 +446,11 @@ internal fun AttaYouTubeSwipeStage(
                 .then(if (pipMode) Modifier else Modifier.border(.7.dp, Color(0xFFCED0D4), RoundedCornerShape(10.dp)))
         }
     ) {
+        // التمديد للوضع الطولي في شاشة السحب فقط؛ الأفقي والعائم وPiP بلا تمديد.
+        val stretchToFill = swipeActive && maxHeight > maxWidth
         if (swipeActive && current != null && current.thumbnail.isNotBlank()) {
-            // خلفية الموقع: blur(28px) brightness(.55) scale(1.2)
+            // خلفية الموقع: blur(28px) brightness(.55) scale(1.2).
+            // تبقى خلف الفيديو الممدَّد فلا تظهر إلا أثناء سحب التنقل.
             AsyncImage(
                 model = current.thumbnail,
                 contentDescription = null,
@@ -404,18 +459,20 @@ internal fun AttaYouTubeSwipeStage(
             )
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .45f)))
         }
-        // الفيديو بعرض الشاشة كاملًا 16:9 في المنتصف دون قصّ؛ وفي الوضع
-        // الأفقي يُصغَّر العرض بقدر ما يحفظ ظهور الفيديو ولوحة التحكم كاملة.
+        // طولي: حاوية بملء الشاشة والتمديد الرأسي داخل HTML المشغّل.
+        // أفقي: الفيديو 16:9 في المنتصف بعرض لا يتجاوز ما يحفظ ظهوره كاملًا.
         val videoWidth = minOf(maxWidth, maxHeight * 16f / 9f)
         Box(
             when {
+                stretchToFill -> Modifier.fillMaxSize()
+                    .offset { IntOffset(0, dragOffset.roundToInt()) }
                 swipeActive -> Modifier.align(Alignment.Center).width(videoWidth)
                     .offset { IntOffset(0, dragOffset.roundToInt()) }
                 pipMode -> Modifier.align(Alignment.Center).fillMaxSize()
                 else -> Modifier.fillMaxWidth().padding(top = 28.dp)
             }
         ) {
-            player(if (swipeActive) onWebDrag else containerDrag ?: { _, _ -> })
+            player(if (swipeActive) onWebDrag else containerDrag ?: { _, _ -> }, stretchToFill)
         }
         if (swipeActive) {
             Box(Modifier.fillMaxSize().safeDrawingPadding()) {

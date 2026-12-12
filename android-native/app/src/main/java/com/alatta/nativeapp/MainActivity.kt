@@ -136,7 +136,7 @@ private fun AttaCommentEntry(entry: JSONObject, nested: Boolean,
                                     .clickable(enabled = !person.optBoolean("anonymous")) { if (author.isNotBlank()) onProfile(author) },
                                     contentAlignment = Alignment.Center) {
                                     val avatar = person.optString("avatar")
-                                    if (avatar.isNotBlank()) ProfileMediaImage(avatar, name, Modifier.fillMaxSize())
+                                    if (avatar.isNotBlank()) ProfileMediaImage(avatar, name, Modifier.fillMaxSize(), profile = true)
                                     else SiteIcon("user", size = 23.dp)
                                 }
                                 Spacer(Modifier.width(8.dp))
@@ -243,7 +243,7 @@ private fun AttaPostReactorsDialog(
                                 .border(.7.dp, Gold, CircleShape),
                                 contentAlignment = Alignment.Center) {
                                 if (person.optString("avatar").isNotBlank())
-                                    ProfileMediaImage(person.optString("avatar"), label, Modifier.fillMaxSize())
+                                    ProfileMediaImage(person.optString("avatar"), label, Modifier.fillMaxSize(), profile = true)
                                 else SiteIcon("user", size = 23.dp)
                             }
                             Text(label, Modifier.weight(1f), color = White,
@@ -460,8 +460,17 @@ private fun JSONObject.arr(name: String): List<JSONObject> {
 private fun JSONObject.name(): String = optString("fullName").ifBlank { optString("displayName").ifBlank { "مستخدم" } }
 internal class AttaApiException(val statusCode: Int, message: String) : IllegalStateException(message)
 
-internal fun attaApi(path: String, payload: JSONObject? = null): JSONObject {
-    val response = AttaHttp.json(BASE + path, payload)
+internal fun attaApi(path: String, payload: JSONObject? = null, authToken: String? = null): JSONObject {
+    // Phase 1: move the session token out of the URL query into the
+    // Authorization header. Callers still pass it in the query/body for now;
+    // the server accepts header, query and body during the transition.
+    val queryToken = Regex("[?&]token=([^&]*)").find(path)?.groupValues?.get(1)
+        ?.let { java.net.URLDecoder.decode(it, "UTF-8") }.orEmpty()
+    val cleanPath = path.replace(Regex("([?&])token=[^&]*&?")) {
+        if (it.groupValues[1] == "?" && !path.contains("&")) "" else it.groupValues[1]
+    }.trimEnd('?', '&')
+    val bearer = authToken.orEmpty().ifBlank { payload?.optString("token").orEmpty() }.ifBlank { queryToken }
+    val response = AttaHttp.json(BASE + cleanPath, payload, authToken = bearer)
     val status = response.code
     val obj = response.data
     if (status !in 200..299 || obj.optBoolean("ok", true) == false) {
@@ -487,11 +496,13 @@ private fun upload(token: String, mime: String, filename: String, bytes: ByteArr
         mime == "application/pdf" -> "file"
         else -> "image"
     }
-    val path = "/api/media-upload?token=${enc(token)}&kind=$kind&name=${enc(filename)}"
+    val path = "/api/media-upload?kind=$kind&name=${enc(filename)}"
     val conn = (URL(BASE + path).openConnection() as HttpURLConnection).apply {
         requestMethod = "POST"; doOutput = true
         connectTimeout = 20000; readTimeout = 120000
         setRequestProperty("Content-Type", mime)
+        setRequestProperty("Authorization", "Bearer $token")
+        setRequestProperty("X-App-Version", appVersionHeader())
         setFixedLengthStreamingMode(bytes.size)
     }
     return try {
@@ -539,11 +550,13 @@ private fun uploadChatMedia(context: android.content.Context, token: String, uri
         }
     }
     require(declaredSize <= maxBytes) { "الحد الأقصى للفيديو أو الصورة 50 ميجابايت" }
-    val path = "/api/media-upload?token=${enc(token)}&kind=$kind&name=${enc(displayName)}"
+    val path = "/api/media-upload?kind=$kind&name=${enc(displayName)}"
     val conn = (URL(BASE + path).openConnection() as HttpURLConnection).apply {
         requestMethod = "POST"; doOutput = true
         connectTimeout = 20000; readTimeout = 150000
         setRequestProperty("Content-Type", mime)
+        setRequestProperty("Authorization", "Bearer $token")
+        setRequestProperty("X-App-Version", appVersionHeader())
         if (declaredSize > 0L) setFixedLengthStreamingMode(declaredSize)
         else setChunkedStreamingMode(64 * 1024)
     }
@@ -683,11 +696,20 @@ class MainActivity : ComponentActivity(), WatchRoomPipStateHost {
                     created, AttaPush.ACTION_VIEW, intent.getStringExtra("fromName").orEmpty())
             else null
         } else null
-        val pending = event ?: AttaPush.pendingIncoming(this) ?: return
-        AttaPush.rememberIncoming(this, pending)
+        // Phase 1: an Intent is only a wake-up hint. MainActivity is exported,
+        // so any app can forge these extras; do not store, ring or accept the
+        // call here. The LaunchedEffect below confirms it with the server
+        // first. A stored pending call that was already server-verified when
+        // the push arrived keeps that flag (but not the Intent's action data).
+        val stored = AttaPush.pendingIncoming(this)
+        val pending = when {
+            event == null -> stored
+            stored != null && stored.callId == event.callId ->
+                event.copy(verified = stored.verified,
+                    displayName = event.displayName.ifBlank { stored.displayName })
+            else -> event
+        } ?: return
         incomingPush = pending
-        AttaPush.markCallAlerted(this, pending.callId)
-        AttaPush.dismiss(this, pending.callId, ended = false)
         // امسح الإضافات أحادية الاستخدام حتى لا يؤدي إعادة إنشاء الشاشة إلى تكرار المكالمة الواردة.
         intent.removeExtra("atta_call_id")
         intent.removeExtra("callId")
@@ -878,11 +900,13 @@ internal class AttaYoutubeFullscreenChrome(
     commandShouldPlay: Boolean = true,
     onPlaybackChanged: ((Boolean) -> Unit)? = null,
     autoPlay: Boolean = false,
-    verticalSwipeDrag: Boolean = false
+    verticalSwipeDrag: Boolean = false,
+    stretchToFill: Boolean = false
 ) {
     AttaFreshYouTubePlayer(id, onMiniDrag, portrait, videoIsShort,
         playbackCommand, commandShouldPlay, onPlaybackChanged,
-        autoPlay = autoPlay, verticalSwipeDrag = verticalSwipeDrag)
+        autoPlay = autoPlay, verticalSwipeDrag = verticalSwipeDrag,
+        stretchToFill = stretchToFill)
 }
 
 /** تستخدم المنشورات مشغّل الموقع نفسه داخل البطاقة؛ والقسم YouTube وحده يملك نافذة عائمة. */
@@ -963,7 +987,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
 }
 
 @Composable private fun Avatar(url: String, label: String, onClick: (() -> Unit)? = null) {
-    if (media(url).isNotBlank()) ProfileMediaImage(value = url, description = label, modifier = Modifier.size(42.dp).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).border(1.dp, Gold, CircleShape).clip(CircleShape), contentScale = ContentScale.Crop)
+    if (profileMedia(url).isNotBlank()) ProfileMediaImage(value = url, description = label, profile = true, modifier = Modifier.size(42.dp).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).border(1.dp, Gold, CircleShape).clip(CircleShape), contentScale = ContentScale.Crop)
     else Box(Modifier.size(42.dp).background(Gold, CircleShape).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier), contentAlignment = Alignment.Center) { Text(label.take(1), color = Color.White, fontWeight = FontWeight.Bold) }
 }
 
@@ -988,7 +1012,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
     var adminReports by remember { mutableStateOf(emptyList<JSONObject>()) }
     var reportTarget by remember { mutableStateOf<Pair<String,String>?>(null) }
     var reportReason by remember { mutableStateOf("") }
-    var token by remember { mutableStateOf(prefs.getString("token", "") ?: "") }
+    var token by remember { mutableStateOf(SessionStore.read(ctx)) }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var authMode by remember { mutableStateOf("login") }
@@ -1263,7 +1287,8 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
         displayName = u.name().ifBlank { fallbackName }
         myUsername = u.optString("username", fallbackName).lowercase()
         applyAccount(u)
-        prefs.edit().putString("token", token).putString("name", displayName).putString("username", myUsername).apply()
+        SessionStore.save(ctx, token)
+        prefs.edit().putString("name", displayName).putString("username", myUsername).apply()
         password = ""; regPass = ""; regConfirm = ""; googleIdToken = ""; googlePassword = ""; googlePasswordConfirm = ""
         resetPassword = ""; resetConfirm = ""; authMode = "login"; tab = "الرئيسية"
         onSignedIn()
@@ -1351,7 +1376,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
         prefs.edit().putString("recent_chats_${myUsername.lowercase()}",
             JSONArray(recentChatPeers).toString()).apply()
     }
-    suspend fun get(path: String): JSONObject = withContext(Dispatchers.IO) { api("$path${if ('?' in path) "&" else "?"}token=${enc(token)}") }
+    suspend fun get(path: String): JSONObject = withContext(Dispatchers.IO) { attaApi(path, authToken = token) }
     suspend fun post(path: String, data: JSONObject): JSONObject = withContext(Dispatchers.IO) { api(path, data.put("token", token)) }
     val callPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         val next = pendingPermissionCall
@@ -1743,22 +1768,46 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
         if (push.to != myUsername.lowercase()) return@LaunchedEffect
         if (System.currentTimeMillis() - push.createdAt !in 0..45000L) {
             AttaPush.dismiss(ctx, push.callId)
-            featureMessage = "انتهت المكالمة الواردة. يمكنك الاتصال بالشخص من المحادثات."
+            if (push.verified || push.action == AttaPush.ACTION_ACCEPT)
+                featureMessage = "انتهت المكالمة الواردة. يمكنك الاتصال بالشخص من المحادثات."
             return@LaunchedEffect
         }
-        val session = NativeCallSession(push.from, push.type, push.callId, incoming = true,
-            displayName = push.displayName, invitedAt = push.createdAt)
-        if (push.action == AttaPush.ACTION_ACCEPT) {
+        // Confirm with the server before ringing or accepting. Accept always
+        // re-verifies; a view of an already-verified pending call does not
+        // need a second round trip. If verification is unavailable and the
+        // call was never confirmed, drop the hint: the authenticated
+        // WebSocket/poll queue will surface a real call on its own.
+        val confirmed: PushCall = if (push.verified && push.action != AttaPush.ACTION_ACCEPT) push
+        else {
+            val verification = withContext(Dispatchers.IO) { AttaPush.verifyCall(ctx, push) }
+            when (verification.status) {
+                "verified" -> (verification.call ?: push.copy(verified = true))
+                    .copy(action = push.action, displayName = push.displayName)
+                "rejected" -> {
+                    AttaPush.dismiss(ctx, push.callId)
+                    if (push.action == AttaPush.ACTION_ACCEPT)
+                        featureMessage = "انتهت المكالمة الواردة. يمكنك الاتصال بالشخص من المحادثات."
+                    return@LaunchedEffect
+                }
+                else -> if (push.verified) push else return@LaunchedEffect
+            }
+        }
+        AttaPush.rememberIncoming(ctx, confirmed)
+        AttaPush.markCallAlerted(ctx, confirmed.callId)
+        AttaPush.dismiss(ctx, confirmed.callId, ended = false)
+        val session = NativeCallSession(confirmed.from, confirmed.type, confirmed.callId, incoming = true,
+            displayName = confirmed.displayName, invitedAt = confirmed.createdAt)
+        if (confirmed.action == AttaPush.ACTION_ACCEPT) {
             acceptIncomingInvite(session)
-        } else if (activeCall?.callId == push.callId ||
-            pendingPermissionCall?.callId == push.callId ||
-            incomingCall?.callId == push.callId) {
-            knownCalls.add(push.callId) // An existing dialog/session already owns this ID.
-        } else if ((WatchRoomController.active || WatchRoomController.closing) && knownCalls.add(push.callId)) {
-            AttaPush.dismiss(ctx, push.callId)
+        } else if (activeCall?.callId == confirmed.callId ||
+            pendingPermissionCall?.callId == confirmed.callId ||
+            incomingCall?.callId == confirmed.callId) {
+            knownCalls.add(confirmed.callId) // An existing dialog/session already owns this ID.
+        } else if ((WatchRoomController.active || WatchRoomController.closing) && knownCalls.add(confirmed.callId)) {
+            AttaPush.dismiss(ctx, confirmed.callId)
             sendCallResponse(session, "busy")
         } else if (activeCall == null && incomingCall == null &&
-            pendingPermissionCall == null && knownCalls.add(push.callId)) {
+            pendingPermissionCall == null && knownCalls.add(confirmed.callId)) {
             incomingCall = session
             sendCallRinging(session)
         }
@@ -1834,7 +1883,9 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
             while (isActive) {
                 val done = CompletableDeferred<Unit>()
                 val socket = socketClient.newWebSocket(
-                    Request.Builder().url("wss://tawasol-alatta.omaratta077-4fd.workers.dev/ws?token=${enc(token)}").build(),
+                    Request.Builder().url("wss://tawasol-alatta.omaratta077-4fd.workers.dev/ws")
+                        .header("Authorization", "Bearer $token")
+                        .header("X-App-Version", appVersionHeader()).build(),
                     object : WebSocketListener() {
                         override fun onMessage(webSocket: WebSocket, text: String) {
                             val msg = try { JSONObject(text) } catch (_: Exception) { return }
@@ -4066,7 +4117,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                         friends.take(12).chunked(3).forEach { row ->
                                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                 row.forEach { friend -> Column(Modifier.weight(1f).clickable { openPublicProfile(friend.optString("username")) }) {
-                                                    ProfileMediaImage(friend.optString("avatar"), friend.name(), Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)))
+                                                    ProfileMediaImage(friend.optString("avatar"), friend.name(), Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)), profile = true)
                                                     Text(friend.name(), color = White, fontSize = 12.sp, maxLines = 2)
                                                 } }
                                             }
@@ -4238,9 +4289,10 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                         },
                         onClose = { youtubePlayRequested = false; activeYoutubePostId = "" },
                         onExpand = { navigate("يوتيوب") }
-                    ) { onMiniDrag ->
+                    ) { onMiniDrag, stretchToFill ->
                         YouTubePlayer(youtubeId, onMiniDrag = onMiniDrag,
-                            autoPlay = swipeActive, verticalSwipeDrag = swipeActive)
+                            autoPlay = swipeActive, verticalSwipeDrag = swipeActive,
+                            stretchToFill = stretchToFill)
                     }
                 }
             }
@@ -4306,7 +4358,7 @@ private fun AdminOwnerHero(accountName: String, avatarUrl: String, username: Str
             Box(Modifier.size(62.dp).border(2.dp, GoldLight, CircleShape)
                 .clip(CircleShape), contentAlignment = Alignment.Center) {
                 if (avatarUrl.isNotBlank())
-                    ProfileMediaImage(avatarUrl, "صورة المدير", Modifier.fillMaxSize())
+                    ProfileMediaImage(avatarUrl, "صورة المدير", Modifier.fillMaxSize(), profile = true)
                 else SiteIcon("shield", size = 36.dp, tint = GoldLight)
             }
             Column(Modifier.weight(1f)) {

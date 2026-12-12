@@ -101,7 +101,7 @@ internal fun LegalDocument(name: String, close: () -> Unit) {
             TextButton(onClick = close) { Text(AttaLocale.tr("رجوع"), color = PremiumGold) }
             val view = remember(name) { WebView(context).apply {
                 settings.javaScriptEnabled = false
-                settings.allowFileAccess = false; settings.allowContentAccess = false
+                hardenWebView()
                 settings.blockNetworkLoads = true
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
