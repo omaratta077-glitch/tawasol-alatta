@@ -861,3 +861,8 @@ body #appView .reference-header-actions [data-top-page="messagesPage"]{display:n
 /* الرسائل فوق فقط، واليوتيوب يشتغل مكانه */
 body #appView .reference-header-actions [data-top-page="messagesPage"]{display:grid!important}
 body #appView .atta-yt-card iframe{width:100%!important;aspect-ratio:16/9!important;border:0!important;display:block!important;background:#000!important}
+
+/* فيديو السحب يملأ الشاشة كلها */
+.atta-yt-swipe .atta-yt-swipe-stage{position:absolute!important;inset:0!important;width:auto!important;aspect-ratio:auto!important;overflow:hidden!important}
+.atta-yt-swipe .atta-yt-swipe-stage iframe{position:absolute!important;top:50%!important;left:50%!important;transform:translate(-50%,-50%)!important;width:max(100vw,177.78dvh)!important;height:max(100dvh,56.25vw)!important;border:0!important}
+.atta-yt-swipe .atta-yt-swipe-stage img{width:100%!important;height:100%!important;object-fit:cover!important}
