@@ -108,6 +108,11 @@ function videoId(value){
 function openSwipePlayer(startIndex){
  const videos=loadedVideos.slice();
  if(!videos.length)return;
+ const coverFrame=v=>{
+  const f=window.AttaYouTubeEmbed.create(v.id,v.title||'فيديو يوتيوب');
+  f.style.cssText='position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:max(100vw,177.78dvh);height:max(100dvh,56.25vw);border:0';
+  return f;
+ };
  const root=document.createElement('div');
  root.className='atta-yt-swipe';
  root.style.cssText='position:fixed;inset:0;z-index:9500;background:#000';
@@ -126,9 +131,9 @@ function openSwipePlayer(startIndex){
   slide.style.cssText='height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;justify-content:center;position:relative';
   const stage=document.createElement('div');
   stage.className='atta-yt-swipe-stage';
-  stage.style.cssText='width:100%;aspect-ratio:16/9;background:#000';
+  stage.style.cssText='position:absolute;inset:0;overflow:hidden;background:#000';
   const thumb=document.createElement('img');
-  thumb.src=v.thumbnail||'';thumb.alt='';thumb.referrerPolicy='no-referrer';
+  thumb.src=v.thumbnail||'';thumb.alt='';thumb.referrerPolicy='no-referrer';thumb.style.cssText='width:100%;height:100%;object-fit:cover;display:block';
   stage.append(thumb);
   const meta=document.createElement('div');
   meta.className='atta-yt-swipe-meta';
@@ -149,7 +154,7 @@ function openSwipePlayer(startIndex){
    const slide=entry.target;
    if(entry.isIntersecting&&entry.intersectionRatio>0.6){
     if(!slide._stage.querySelector('iframe')){
-     slide._stage.replaceChildren(window.AttaYouTubeEmbed.create(slide._video.id,slide._video.title||'فيديو يوتيوب'));
+     slide._stage.replaceChildren(coverFrame(slide._video));
     }
    }else if(slide._stage.querySelector('iframe')){
     slide._stage.replaceChildren(slide._thumb);
@@ -159,7 +164,7 @@ function openSwipePlayer(startIndex){
  slides.forEach(s=>observer.observe(s));
  const startSlide=slides[Math.max(0,startIndex)];
  if(startSlide&&!startSlide._stage.querySelector('iframe')){
-  startSlide._stage.replaceChildren(window.AttaYouTubeEmbed.create(startSlide._video.id,startSlide._video.title||'فيديو يوتيوب'));
+  startSlide._stage.replaceChildren(coverFrame(startSlide._video));
  }
  requestAnimationFrame(()=>{
   track.scrollTop=Math.max(0,startIndex)*track.clientHeight;
