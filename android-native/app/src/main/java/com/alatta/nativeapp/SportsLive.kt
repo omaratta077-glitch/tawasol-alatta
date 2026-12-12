@@ -54,14 +54,12 @@ internal class SportsScreenLiveService : Service() {
 }
 
 private suspend fun sportsApi(token: String, payload: JSONObject? = null): JSONObject = withContext(Dispatchers.IO) {
-    val path = "/api/sports-broadcast" + if (payload == null) "?token=${java.net.URLEncoder.encode(token, "UTF-8")}" else ""
-    attaApi(path, payload?.put("token", token))
+    attaApi("/api/sports-broadcast", payload?.put("token", token), authToken = token)
 }
 
 private suspend fun sportsIceServers(token: String): List<PeerConnection.IceServer> = withContext(Dispatchers.IO) {
     try {
-        val encoded = java.net.URLEncoder.encode(token, "UTF-8")
-        parseRtcIceServers(attaApi("/api/turn-credentials?token=$encoded"))
+        parseRtcIceServers(attaApi("/api/turn-credentials", authToken = token))
     } catch (cancelled: CancellationException) { throw cancelled }
     catch (_: Exception) { fallbackRtcIceServers() }
 }

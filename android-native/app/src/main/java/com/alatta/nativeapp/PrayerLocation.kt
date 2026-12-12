@@ -19,15 +19,15 @@ import kotlin.coroutines.resumeWithException
 
 /** تحديد موقع محدود أثناء استخدام التطبيق؛ بلا Google Play Services أو تتبع في الخلفية. */
 internal object PrayerLocation {
-    fun permitted(context: Context) = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    // Approximate location is enough for prayer times; fine location is not
+    // requested anywhere in the app (manual city selection remains available).
+    fun permitted(context: Context) = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     suspend fun current(context: Context): PrayerPlace {
         check(permitted(context)) { "اسمح بالموقع لتحديد مواقيت الصلاة، أو اختر المدينة يدويًا" }
         val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        val providers = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER).filter {
-            (it != LocationManager.GPS_PROVIDER || fine) && runCatching { manager.isProviderEnabled(it) }.getOrDefault(false)
+        val providers = listOf(LocationManager.NETWORK_PROVIDER).filter {
+            runCatching { manager.isProviderEnabled(it) }.getOrDefault(false)
         }
         check(providers.isNotEmpty()) { "شغّل موقع الهاتف، أو اختر المدينة يدويًا" }
         fun usable(location: Location) = validPrayerLocation(location.latitude, location.longitude,

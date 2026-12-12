@@ -1,0 +1,10 @@
+{
+  "name": "tawasol-alatta",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build_web_assets.mjs"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}
