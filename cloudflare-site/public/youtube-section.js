@@ -144,7 +144,7 @@ function openSwipePlayer(startIndex){
   slide.append(stage,meta);
   const backdrop=document.createElement('img');
   backdrop.src=v.thumbnail||'';backdrop.alt='';backdrop.referrerPolicy='no-referrer';
-  backdrop.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(28px) brightness(.55);transform:scale(1.2)';
+  backdrop.style.cssText='position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:cover!important;filter:blur(28px) brightness(.55);transform:scale(1.2)';
   stage.prepend(backdrop);
   slide._video=v;slide._stage=stage;slide._thumb=thumb;slide._backdrop=backdrop;
   track.append(slide);
