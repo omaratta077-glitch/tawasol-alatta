@@ -24,7 +24,7 @@ android {
         applicationId = "com.alatta.nativeapp"
         minSdk = 26
         targetSdk = 36
-        // الإصدار 1.0.291: نقل هوية التطبيق إلى الأبيض والأزرق على طراز فيسبوك (المشغّلات والمكالمات والمصحف كما هي).
+        // الإصدار 1.0.291: نقل هوية التطبيق إلى الأبيض والأزرق على طراز فيسبوك مثل الموقع: شريط علوي بالاسم فقط وتبويبات فيسبوك ورسائل ماسنجر وملف شخصي أبيض/أزرق (المشغّلات والمكالمات والمصحف كما هي).
         versionCode = 391
         versionName = "1.0.291"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

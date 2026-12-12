@@ -3,7 +3,7 @@ const root=new URL('../',import.meta.url),read=p=>fs.readFileSync(new URL(p,root
 const source=read('cloudflare-site/public/app.js'),html=read('cloudflare-site/public/index.html');
 const nodes=new Map([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>[m[1],{value:'',disabled:false,textContent:'',innerHTML:'',insertAdjacentHTML(_,s){this.innerHTML+=s},classList:{toggle(){},add(){},remove(){}}}]));
 const calls=[];let batches=0,confirmed=true;let click;
-const ctx={$:id=>nodes.get(id),JSON,Date,Math,encodeURIComponent,me:{role:'super_admin'},token:'owner',alert(){},confirm:()=>confirmed,prompt:()=>{throw Error('Deletion must not ask to type the username')},avatarFallback:()=>'/fallback.png',document:{addEventListener:(_,fn)=>{click=fn},querySelector:()=>({dataset:{adminTab:'users'}}),querySelectorAll:()=>[]},api:async(path,opts)=>{
+const ctx={$:id=>nodes.get(id),JSON,Date,Math,encodeURIComponent,me:{role:'super_admin'},token:'owner',alert(){},confirm:()=>confirmed,fbDialog:async()=>confirmed?[]:null,prompt:()=>{throw Error('Deletion must not ask to type the username')},avatarFallback:()=>'/fallback.png',document:{addEventListener:(_,fn)=>{click=fn},querySelector:()=>({dataset:{adminTab:'users'}}),querySelectorAll:()=>[]},api:async(path,opts)=>{
  const body=opts?.body?JSON.parse(opts.body):null;calls.push({path,body});
  if(path.startsWith('/api/admin/summary'))return{role:'super_admin',counts:{users:3,usersToday:1,users7Days:2,posts:5,postsToday:2,posts7Days:4,banned:1,disabled:1},daily:[{date:'2026-10-18',users:1,posts:2}],deletion:null};
  if(path.startsWith('/api/admin/users?'))return{users:[{username:'owner',role:'super_admin'},{username:'alice',displayName:'<unsafe>',disabled:true},{username:'bob'}],nextOffset:null};
