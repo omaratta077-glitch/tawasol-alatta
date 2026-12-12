@@ -1,4 +1,4 @@
-const CACHE="tawasol-alatta-web14-62-yt";
+const CACHE="tawasol-alatta-web14-63-desktop";
 const STATIC_RE=/\.(?:css|js|png|jpg|jpeg|webp|svg|ico|wav|mp3|woff2?|json|webmanifest)$/i;
 
 self.addEventListener("install",event=>{

@@ -870,3 +870,63 @@ body #appView .atta-yt-card iframe{width:100%!important;aspect-ratio:16/9!import
 /* الفيديو بعرض الشاشة كاملا ولوحة التحكم ظاهرة */
 .atta-yt-swipe .atta-yt-swipe-stage iframe{width:100vw!important;height:56.25vw!important}
 .atta-yt-swipe .atta-yt-swipe-stage img{width:auto!important;height:auto!important}
+
+/* ===== شاشة الكمبيوتر مثل فيسبوك: شريط علوي كامل بدون تبويبات الهاتف ===== */
+@media(min-width:1000px){
+  body #appView .fb-lite-tabs,body #appView .bottom-nav,body #appView .premium-nav,
+  body #appView #nativeSearchBar,body #appView .reference-header-title,
+  body #appView #mobileHeaderSearchBtn{display:none!important}
+  body #appView .premium-header,body #appView .mobile-header{
+    position:fixed!important;top:0!important;left:0!important;right:0!important;
+    width:auto!important;height:56px!important;min-height:56px!important;
+    display:block!important;padding:0!important;z-index:120!important;
+    background:#fff!important;box-shadow:0 1px 4px rgba(0,0,0,.12)!important;
+  }
+  body #appView .reference-header-inner{
+    display:flex!important;align-items:center!important;gap:12px!important;
+    width:100%!important;height:56px!important;min-height:56px!important;
+    margin:0!important;padding:0 16px!important;box-sizing:border-box!important;
+  }
+  body #appView #brandProfileBtn{order:1!important;display:flex!important;align-items:center!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+  body #appView .fb-lite-wordmark{display:block!important;font-size:28px!important;font-weight:800!important;color:#1877F2!important;letter-spacing:-1px!important;line-height:1!important;white-space:nowrap!important}
+  body #appView #headerSearchBtn{
+    order:2!important;display:flex!important;align-items:center!important;gap:8px!important;
+    width:320px!important;max-width:34vw!important;height:40px!important;flex:0 1 320px!important;
+    padding:0 14px!important;border:0!important;border-radius:999px!important;
+    background:#F0F2F5!important;color:#65676B!important;font:inherit!important;font-size:15px!important;
+    box-shadow:none!important;cursor:pointer!important;
+  }
+  body #appView #headerSearchBtn span:last-child{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+  body #appView .reference-header-actions{order:3!important;display:flex!important;align-items:center!important;gap:8px!important;margin-inline-start:auto!important}
+  body #appView .header-icon-btn{width:40px!important;height:40px!important;min-width:40px!important;display:grid!important;place-items:center!important;border-radius:50%!important;background:#E4E6EB!important;color:#050505!important;border:0!important;box-shadow:none!important;position:relative!important}
+  body #appView .header-icon-btn .atta-icon,body #appView .header-icon-btn svg{width:22px!important;height:22px!important}
+
+  body #appView .reference-leftbar,body #appView .desktop-rail{
+    display:flex!important;flex-direction:column!important;position:fixed!important;
+    top:56px!important;left:0!important;width:280px!important;height:calc(100vh - 56px)!important;
+    padding:14px 12px 18px!important;box-sizing:border-box!important;overflow-y:auto!important;
+    background:transparent!important;border:0!important;box-shadow:none!important;z-index:90!important;
+  }
+  body #appView .reference-left-brand{display:flex!important;flex-direction:column!important;align-items:center!important;gap:6px!important;padding:2px 0 14px!important;margin-bottom:10px!important;border-bottom:1px solid #E4E6EB!important}
+  body #appView .reference-left-brand img{width:72px!important;height:72px!important;border-radius:18px!important;object-fit:contain!important;background:#fff!important;border:0!important;box-shadow:none!important}
+  body #appView .reference-left-brand strong{font-size:19px!important;color:#050505!important}
+  body #appView .reference-left-brand small{font-size:10px!important;letter-spacing:3px!important;color:#65676B!important}
+  body #appView .reference-leftbar .rail-btn{min-height:48px!important;border-radius:8px!important;font-size:15px!important;padding:0 12px!important}
+  body #appView .rail-primary-btn,body #appView .reference-add-story{min-height:44px!important;border-radius:8px!important}
+
+  body #appView .reference-rightbar{top:72px!important;width:340px!important;max-height:calc(100vh - 88px)!important}
+  body #appView .social-main{padding-top:76px!important}
+  body #appView .fb-lite-stories{margin-bottom:16px!important;border-radius:8px!important}
+  body #appView .reference-composer{padding:12px 16px!important;border-radius:8px!important}
+  body #appView .reference-publish-btn{flex:0 0 auto!important;min-width:120px!important;height:40px!important;min-height:40px!important;border-radius:8px!important;background:#1877F2!important;color:#fff!important;border:0!important;box-shadow:none!important;font-size:15px!important;font-weight:700!important}
+  body #appView .reference-post-head,body #appView .post-head{background:transparent!important}
+  body #appView .profile-main-actions{flex-direction:row!important}
+  body #appView .profile-main-actions>button{flex:1 1 0!important;width:auto!important}
+}
+@media(min-width:1280px){
+  body #appView .social-main{margin:0 380px 0 304px!important}
+}
+@media(min-width:1000px) and (max-width:1279px){
+  body #appView .reference-rightbar{display:none!important}
+  body #appView .social-main{margin:0 24px 0 304px!important}
+}
