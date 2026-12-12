@@ -5103,7 +5103,7 @@ export default {
       const pageToken=(url.searchParams.get("pageToken")||"").trim();
       if(pageToken && !/^[A-Za-z0-9_-]{1,100}$/.test(pageToken))return Response.json({ok:false,error:"صفحة غير صالحة"},{status:400});
       const mode=query?"search":"popular";
-      const params=new URLSearchParams({key,part:query?"snippet":"snippet,statistics",maxResults:"12",regionCode:"SA"});
+      const params=new URLSearchParams({key,part:query?"snippet":"snippet,statistics",maxResults:"50",regionCode:"SA"});
       let endpoint;
       if(query){
         params.set("q",query);params.set("type","video");params.set("videoEmbeddable","true");params.set("safeSearch","moderate");
@@ -5113,27 +5113,39 @@ export default {
       }
       if(pageToken)params.set("pageToken",pageToken);
       const cacheUrl=new URL(url.origin+"/youtube-api-cache");
-      cacheUrl.searchParams.set("mode",mode);cacheUrl.searchParams.set("q",query.toLowerCase());cacheUrl.searchParams.set("pageToken",pageToken);
+      cacheUrl.searchParams.set("mode",mode);cacheUrl.searchParams.set("q",query.toLowerCase());cacheUrl.searchParams.set("pageToken",pageToken);cacheUrl.searchParams.set("limit","100");
       const cacheKey=new Request(cacheUrl.toString());
       const cache=caches.default;
       const hit=await cache.match(cacheKey);
       if(hit)return hit;
       try{
-        const response=await fetch(endpoint+"?"+params.toString(),{headers:{accept:"application/json"}});
-        const data=await response.json();
-        if(!response.ok){
-          console.warn("YouTube API error",response.status,data?.error?.status);
-          return Response.json({ok:false,error:response.status===403?"حصة يوتيوب انتهت أو المفتاح غير مصرح له":"تعذر تحميل فيديوهات يوتيوب"},{status:response.status===403?429:502});
+        // يوتيوب يرجّع 50 نتيجة كحد أقصى في الطلب الواحد، فنجمع صفحتين عشان البحث يرجّع 100 فيديو.
+        const items=[];const seenIds=new Set();let token=pageToken,nextToken="";
+        while(items.length<100){
+          if(token)params.set("pageToken",token);else params.delete("pageToken");
+          const response=await fetch(endpoint+"?"+params.toString(),{headers:{accept:"application/json"}});
+          const data=await response.json();
+          if(!response.ok){
+            console.warn("YouTube API error",response.status,data?.error?.status);
+            if(items.length)break;
+            return Response.json({ok:false,error:response.status===403?"حصة يوتيوب انتهت أو المفتاح غير مصرح له":"تعذر تحميل فيديوهات يوتيوب"},{status:response.status===403?429:502});
+          }
+          for(const v of data.items||[]){
+            const item={
+              id:query?v.id?.videoId:v.id,
+              title:v.snippet?.title||"فيديو",
+              channel:v.snippet?.channelTitle||"",
+              thumbnail:v.snippet?.thumbnails?.medium?.url||v.snippet?.thumbnails?.default?.url||"",
+              publishedAt:v.snippet?.publishedAt||""
+            };
+            if(/^[A-Za-z0-9_-]{11}$/.test(item.id||"")&&!seenIds.has(item.id)){seenIds.add(item.id);items.push(item);}
+          }
+          nextToken=data.nextPageToken||"";
+          if(!nextToken||!(data.items||[]).length)break;
+          token=nextToken;
         }
-        const items=(data.items||[]).map(v=>({
-          id:query?v.id?.videoId:v.id,
-          title:v.snippet?.title||"فيديو",
-          channel:v.snippet?.channelTitle||"",
-          thumbnail:v.snippet?.thumbnails?.medium?.url||v.snippet?.thumbnails?.default?.url||"",
-          publishedAt:v.snippet?.publishedAt||""
-        })).filter(v=>/^[A-Za-z0-9_-]{11}$/.test(v.id||""));
-        const result=Response.json({ok:true,items,nextPageToken:data.nextPageToken||""},{headers:{"Cache-Control":"public, max-age=600"}});
-        // التخزين المؤقت مستقل لكل نقطة Cloudflare؛ ويظل البحث يستهلك 100 وحدة من حصة YouTube عند غياب نتيجة مخزنة.
+        const result=Response.json({ok:true,items:items.slice(0,100),nextPageToken:nextToken},{headers:{"Cache-Control":"public, max-age=600"}});
+        // التخزين المؤقت مستقل لكل نقطة Cloudflare؛ والبحث الواحد يستهلك 200 وحدة من حصة YouTube (صفحتين) عند غياب نتيجة مخزنة.
         await cache.put(cacheKey,result.clone());
         return result;
       }catch(e){
