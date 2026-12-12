@@ -110,6 +110,7 @@ function openSwipePlayer(startIndex){
  if(!videos.length)return;
  const root=document.createElement('div');
  root.className='atta-yt-swipe';
+ root.style.cssText='position:fixed;inset:0;z-index:9500;background:#000';
  root.setAttribute('role','dialog');
  root.setAttribute('aria-label','مشغل الفيديوهات');
  const closeBtn=document.createElement('button');
@@ -117,11 +118,14 @@ function openSwipePlayer(startIndex){
  closeBtn.setAttribute('aria-label','إغلاق');
  const track=document.createElement('div');
  track.className='atta-yt-swipe-track';
+ track.style.cssText='height:100dvh;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none';
  const slides=videos.map(v=>{
   const slide=document.createElement('section');
   slide.className='atta-yt-swipe-slide';
+  slide.style.cssText='height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;justify-content:center;position:relative';
   const stage=document.createElement('div');
   stage.className='atta-yt-swipe-stage';
+  stage.style.cssText='width:100%;aspect-ratio:16/9;background:#000';
   const thumb=document.createElement('img');
   thumb.src=v.thumbnail||'';thumb.alt='';thumb.referrerPolicy='no-referrer';
   stage.append(thumb);
@@ -151,6 +155,10 @@ function openSwipePlayer(startIndex){
   }
  },{root:track,threshold:[0.6]});
  slides.forEach(s=>observer.observe(s));
+ const startSlide=slides[Math.max(0,startIndex)];
+ if(startSlide&&!startSlide._stage.querySelector('iframe')){
+  startSlide._stage.replaceChildren(window.AttaYouTubeEmbed.create(startSlide._video.id,startSlide._video.title||'فيديو يوتيوب'));
+ }
  requestAnimationFrame(()=>{
   track.scrollTop=Math.max(0,startIndex)*track.clientHeight;
  });
