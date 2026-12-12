@@ -30,7 +30,7 @@ const frame=overlay.querySelector('#attaYouTubeFrame');
 const error=overlay.querySelector('.atta-youtube-error');
 const results=overlay.querySelector('.atta-yt-results');
 const more=overlay.querySelector('.atta-yt-more');
-let query='',nextPageToken='',loading=false,loadedOnce=false,seq=0;
+let query='',nextPageToken='',loading=false,loadedOnce=false,seq=0,loadedVideos=[];
 // تخدم لوحة ومشغّل واحدان العرض المضمّن على الهاتف والنافذة على الكمبيوتر.
 const suggestions=document.createElement('div');suggestions.className='atta-yt-topics atta-yt-readers';
 const topicSuggestions={
@@ -104,6 +104,62 @@ document.addEventListener('atta:page',event=>{
 function videoId(value){
  try{const u=new URL(value);const h=u.hostname.toLowerCase();let id='';if(['youtu.be','www.youtu.be'].includes(h))id=u.pathname.split('/')[1]||'';else if(['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com','youtube-nocookie.com','www.youtube-nocookie.com'].includes(h)){if(u.pathname==='/watch')id=u.searchParams.get('v')||'';else if(/^\/(shorts|embed|live)\//.test(u.pathname))id=u.pathname.split('/')[2]||'';}return /^[a-zA-Z0-9_-]{11}$/.test(id)?id:null;}catch{return null;}
 }
+
+function openSwipePlayer(startIndex){
+ const videos=loadedVideos.slice();
+ if(!videos.length)return;
+ const root=document.createElement('div');
+ root.className='atta-yt-swipe';
+ root.setAttribute('role','dialog');
+ root.setAttribute('aria-label','مشغل الفيديوهات');
+ const closeBtn=document.createElement('button');
+ closeBtn.type='button';closeBtn.className='atta-yt-swipe-close';closeBtn.textContent='×';
+ closeBtn.setAttribute('aria-label','إغلاق');
+ const track=document.createElement('div');
+ track.className='atta-yt-swipe-track';
+ const slides=videos.map(v=>{
+  const slide=document.createElement('section');
+  slide.className='atta-yt-swipe-slide';
+  const stage=document.createElement('div');
+  stage.className='atta-yt-swipe-stage';
+  const thumb=document.createElement('img');
+  thumb.src=v.thumbnail||'';thumb.alt='';thumb.referrerPolicy='no-referrer';
+  stage.append(thumb);
+  const meta=document.createElement('div');
+  meta.className='atta-yt-swipe-meta';
+  const title=document.createElement('strong');title.textContent=v.title||'فيديو';
+  const channel=document.createElement('small');channel.textContent=v.channel||'';
+  meta.append(title,channel);
+  slide.append(stage,meta);
+  slide._video=v;slide._stage=stage;slide._thumb=thumb;
+  track.append(slide);
+  return slide;
+ });
+ root.append(track,closeBtn);
+ document.body.appendChild(root);
+ document.body.style.overflow='hidden';
+ const observer=new IntersectionObserver(entries=>{
+  for(const entry of entries){
+   const slide=entry.target;
+   if(entry.isIntersecting&&entry.intersectionRatio>0.6){
+    if(!slide._stage.querySelector('iframe')){
+     slide._stage.replaceChildren(window.AttaYouTubeEmbed.create(slide._video.id,slide._video.title||'فيديو يوتيوب'));
+    }
+   }else if(slide._stage.querySelector('iframe')){
+    slide._stage.replaceChildren(slide._thumb);
+   }
+  }
+ },{root:track,threshold:[0.6]});
+ slides.forEach(s=>observer.observe(s));
+ requestAnimationFrame(()=>{
+  track.scrollTop=Math.max(0,startIndex)*track.clientHeight;
+ });
+ closeBtn.onclick=()=>{
+  observer.disconnect();
+  root.remove();
+  document.body.style.overflow='';
+ };
+}
 function play(id){
  if(!/^[a-zA-Z0-9_-]{11}$/.test(id))return;
  const iframe=window.AttaYouTubeEmbed.create(id,'مشغّل فيديو يوتيوب');
@@ -114,26 +170,20 @@ function play(id){
 async function load(append=false){
  if(loading)return;
  loading=true;const requestId=++seq;error.textContent='جاري تحميل الفيديوهات...';more.hidden=true;
- if(!append){results.replaceChildren();frame.hidden=true;frame.replaceChildren();}
+ if(!append){results.replaceChildren();frame.hidden=true;frame.replaceChildren();loadedVideos=[];}
  try{
   const p=new URLSearchParams();if(query)p.set('q',query);if(append&&nextPageToken)p.set('pageToken',nextPageToken);
   const r=await fetch('/api/youtube?'+p.toString());const data=await r.json().catch(()=>({}));
   if(requestId!==seq)return;
   if(!r.ok||!data.ok)throw new Error(data.error||'تعذر تحميل الفيديوهات');
   nextPageToken=data.nextPageToken||'';
-  for(const v of data.items||[]){
+  for(const v of data.items||[]){loadedVideos.push(v);
    const card=document.createElement('button');card.type='button';card.className='atta-yt-card';
    const img=document.createElement('img');img.loading='lazy';img.alt='';img.referrerPolicy='no-referrer';img.src=v.thumbnail||'';
    const info=document.createElement('span');info.className='atta-yt-card-info';
    const title=document.createElement('strong');title.textContent=v.title||'فيديو';
    const channel=document.createElement('small');channel.textContent=v.channel||'';
-   info.append(title,channel);card.append(img,info);card.addEventListener('click',()=>{
-     if(card.classList.contains('is-playing'))return;
-     results.querySelectorAll('.atta-yt-card.is-playing').forEach(other=>{
-       other.classList.remove('is-playing');
-       const oldFrame=other.querySelector('iframe');
-       if(oldFrame){const thumb=document.createElement('img');thumb.loading='lazy';thumb.alt='';thumb.referrerPolicy='no-referrer';thumb.src=other.dataset.thumbnail||'';oldFrame.replaceWith(thumb);}
-     });
+   info.append(title,channel);card.append(img,info);card.addEventListener('click',()=>openSwipePlayer(loadedVideos.indexOf(v)));
      card.dataset.thumbnail=v.thumbnail||'';
      card.classList.add('is-playing');
      const iframe=window.AttaYouTubeEmbed.create(v.id,'مشغّل فيديو يوتيوب');
