@@ -127,7 +127,18 @@ async function load(append=false){
    const info=document.createElement('span');info.className='atta-yt-card-info';
    const title=document.createElement('strong');title.textContent=v.title||'فيديو';
    const channel=document.createElement('small');channel.textContent=v.channel||'';
-   info.append(title,channel);card.append(img,info);card.addEventListener('click',()=>play(v.id));
+   info.append(title,channel);card.append(img,info);card.addEventListener('click',()=>{
+     if(card.classList.contains('is-playing'))return;
+     results.querySelectorAll('.atta-yt-card.is-playing').forEach(other=>{
+       other.classList.remove('is-playing');
+       const oldFrame=other.querySelector('iframe');
+       if(oldFrame){const thumb=document.createElement('img');thumb.loading='lazy';thumb.alt='';thumb.referrerPolicy='no-referrer';thumb.src=other.dataset.thumbnail||'';oldFrame.replaceWith(thumb);}
+     });
+     card.dataset.thumbnail=v.thumbnail||'';
+     card.classList.add('is-playing');
+     const iframe=window.AttaYouTubeEmbed.create(v.id,'مشغّل فيديو يوتيوب');
+     img.replaceWith(iframe);
+    });
    const item=document.createElement('article');item.className='atta-yt-result';item.append(card);
    const share=document.createElement('button');share.type='button';share.className='native-button atta-yt-share';share.setAttribute('aria-label','اختيار مشاركة كمنشور أو في الريلز');share.title='اختيار مكان المشاركة';share.innerHTML=window.AttaIcons?.icon?.('share')||'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></svg>';
    share.onclick=()=>openShareOptions(v);

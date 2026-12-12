@@ -857,3 +857,7 @@ body #appView .reference-tool-btn [data-atta-icon="smile"]{color:#F7B928!importa
 
 /* أيقونة الرسائل في التبويبات فقط، لا تتكرر فوق */
 body #appView .reference-header-actions [data-top-page="messagesPage"]{display:none!important}
+
+/* الرسائل فوق فقط، واليوتيوب يشتغل مكانه */
+body #appView .reference-header-actions [data-top-page="messagesPage"]{display:grid!important}
+body #appView .atta-yt-card iframe{width:100%!important;aspect-ratio:16/9!important;border:0!important;display:block!important;background:#000!important}
