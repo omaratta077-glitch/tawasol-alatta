@@ -116,6 +116,7 @@ function openSwipePlayer(startIndex){
  const closeBtn=document.createElement('button');
  closeBtn.type='button';closeBtn.className='atta-yt-swipe-close';closeBtn.textContent='×';
  closeBtn.setAttribute('aria-label','إغلاق');
+ closeBtn.style.cssText='position:absolute;top:calc(12px + env(safe-area-inset-top));inset-inline-start:14px;width:42px;height:42px;border-radius:50%;border:0;background:rgba(255,255,255,.22);color:#fff;font-size:26px;line-height:1;cursor:pointer;z-index:2';
  const track=document.createElement('div');
  track.className='atta-yt-swipe-track';
  track.style.cssText='height:100dvh;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none';
@@ -131,6 +132,7 @@ function openSwipePlayer(startIndex){
   stage.append(thumb);
   const meta=document.createElement('div');
   meta.className='atta-yt-swipe-meta';
+  meta.style.cssText='position:absolute;bottom:28px;inset-inline:16px;color:#fff;display:grid;gap:4px;text-shadow:0 1px 4px rgba(0,0,0,.8);font-size:16px;line-height:1.5';
   const title=document.createElement('strong');title.textContent=v.title||'فيديو';
   const channel=document.createElement('small');channel.textContent=v.channel||'';
   meta.append(title,channel);
