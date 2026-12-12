@@ -3604,7 +3604,7 @@ export class SignalingRoom extends DurableObject {
 
       const payload={
         type:"chat",
-        id:crypto.randomUUID(),
+        id:/^[A-Za-z0-9_-]{8,128}$/.test(String(body.clientId||""))?String(body.clientId):crypto.randomUUID(),
         from:s.username,
         to,
         text:String(body.text||"").slice(0,6000),
@@ -3617,6 +3617,8 @@ export class SignalingRoom extends DurableObject {
 
       const key=[s.username,to].sort().join(":");
       const list=await this.ctx.storage.get(`messages:${key}`)||[];
+      const existing=list.find(m=>m.id===payload.id);
+      if(existing)return j({ok:true,message:existing,delivered:!!target,stored:true,duplicate:true});
       list.push(payload);
       await this.ctx.storage.put(`messages:${key}`,list.slice(-300));
       if(payload.mediaType!=="call-signal")this.scheduleUserPush(to,{

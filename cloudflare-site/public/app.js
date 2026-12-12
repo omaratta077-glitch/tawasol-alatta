@@ -1220,7 +1220,11 @@ function renderConversationMessages(messages,{preserveScroll=false}={}){
 
   const wasNearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<90;
   box.innerHTML="";
-  (messages||[]).filter(m=>m.mediaType!=="call-signal").forEach(addRichMessage);
+  const seenIds=new Set();
+  (messages||[]).filter(m=>m.mediaType!=="call-signal").forEach(m=>{
+    if(m.id){if(seenIds.has(m.id))return;seenIds.add(m.id);}
+    addRichMessage(m);
+  });
 
   if(!preserveScroll || wasNearBottom){
     box.scrollTop=box.scrollHeight;
@@ -4166,9 +4170,13 @@ document.querySelectorAll(".side-tab").forEach(btn=>{
   };
 });
 
+let sendingChatMessage=false;
 $("sendBtn").onclick=async()=>{
+  if(sendingChatMessage)return;
   const text=$("messageInput").value.trim();
   if(!text&&!pendingChatMedia)return;
+  sendingChatMessage=true;
+  $("sendBtn").disabled=true;
 
   if(selectedGroup){
     if(ws?.readyState!==WebSocket.OPEN){
@@ -4181,6 +4189,7 @@ $("sendBtn").onclick=async()=>{
         method:"POST",
         body:JSON.stringify({
           token,
+          clientId:crypto.randomUUID(),
           to:selectedUser,
           text,
           media:pendingChatMedia?.data||"",
@@ -4202,6 +4211,8 @@ $("sendBtn").onclick=async()=>{
 
   $("messageInput").value="";
   clearPendingChatMedia();
+  sendingChatMessage=false;
+  $("sendBtn").disabled=false;
 };
 
 $("messageInput").onkeydown=e=>{
