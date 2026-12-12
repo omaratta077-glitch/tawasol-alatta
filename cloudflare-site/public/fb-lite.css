@@ -854,3 +854,6 @@ body #appView .reference-tool-btn [data-atta-icon="image"]{color:#45BD62!importa
 body #appView .reference-tool-btn [data-atta-icon="video"]{color:#F02849!important}
 body #appView .reference-tool-btn [data-atta-icon="chart"]{color:#F5533D!important}
 body #appView .reference-tool-btn [data-atta-icon="smile"]{color:#F7B928!important}
+
+/* أيقونة الرسائل في التبويبات فقط، لا تتكرر فوق */
+body #appView .reference-header-actions [data-top-page="messagesPage"]{display:none!important}
