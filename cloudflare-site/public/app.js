@@ -4180,7 +4180,7 @@ $("sendBtn").onclick=async()=>{
 
   if(selectedGroup){
     if(ws?.readyState!==WebSocket.OPEN){
-      return alert("المجموعات تحتاج اتصالًا مباشرًا الآن.");
+      sendingChatMessage=false;$("sendBtn").disabled=false;return alert("المجموعات تحتاج اتصالًا مباشرًا الآن.");
     }
     send({type:"group-chat",groupId:selectedGroup.id,text});
   }else if(selectedUser){
@@ -4203,10 +4203,10 @@ $("sendBtn").onclick=async()=>{
         lastConversationSignature="";
       }
     }catch(e){
-      return alert(e.message||"تعذر إرسال الرسالة");
+      sendingChatMessage=false;$("sendBtn").disabled=false;return alert(e.message||"تعذر إرسال الرسالة");
     }
   }else{
-    return alert("اختر صديقًا أو مجموعة");
+    sendingChatMessage=false;$("sendBtn").disabled=false;return alert("اختر صديقًا أو مجموعة");
   }
 
   $("messageInput").value="";
