@@ -41,7 +41,7 @@ internal fun webNavigationAllowed(url: String, allowedHosts: Set<String>): Boole
 /** Same-site check for publisher pages that redirect between www/apex hosts. */
 internal fun sameSiteNavigation(url: String, initialUrl: String): Boolean {
     if (url == "about:blank") return true
-    val host = httpsHost(url) ?: return false
-    val initial = httpsHost(initialUrl) ?: return false
+    val host = httpsHost(url)?.removePrefix("www.") ?: return false
+    val initial = httpsHost(initialUrl)?.removePrefix("www.") ?: return false
     return host == initial || host.endsWith(".$initial") || initial.endsWith(".$host")
 }

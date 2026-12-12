@@ -22,7 +22,6 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.URLEncoder
 
 @Composable
 internal fun AdhanVoiceSelector(settings: PrayerSettings, onSelect: (AdhanVoice) -> Unit, onMessage: (String) -> Unit) {

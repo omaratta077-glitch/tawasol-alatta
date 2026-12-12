@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "deploy": "wrangler deploy",
-    "test": "node ../scripts/test_profile_image_xss.mjs && node ../scripts/test_admin_management.mjs && node ../scripts/test_audit_security.mjs && node ../scripts/test_backend.mjs && node ../scripts/test_call_verify.mjs"
+    "test": "node ../scripts/test_profile_image_xss.mjs && node ../scripts/test_admin_management.mjs && node ../scripts/test_audit_security.mjs && node ../scripts/test_backend.mjs && node ../scripts/test_call_verify.mjs",
+    "build": "node ../scripts/build_web_assets.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

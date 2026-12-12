@@ -66,7 +66,7 @@ await w.__webTest.loadPosts();
 const symbols=[...d.querySelectorAll('[data-react-main]')];
 assert.equal(symbols[0].querySelector('svg path').getAttribute('fill'),'none');
 assert.equal(symbols[1].querySelector('svg path').getAttribute('fill'),'currentColor');
-assert.equal(symbols[2].textContent,'❤️');assert.equal(symbols[3].textContent,'😡');
+assert.equal(symbols[2].textContent,'❤️أحببته');assert.equal(symbols[3].textContent,'😡أغضبني');
 assert.deepEqual([...d.querySelector('[data-reaction-picker]').querySelectorAll('[data-reaction]')].map(b=>b.dataset.reaction),['love','haha','wow','sad','angry']);
 assert.equal(d.querySelector('[data-post="reaction-0"]').querySelectorAll('[data-share-post]').length,1,'one native-style share action');
 postFixtures=[];
