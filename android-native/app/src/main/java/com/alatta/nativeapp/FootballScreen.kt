@@ -305,7 +305,7 @@ internal fun FootballContent(catalog: FootballCatalog, query: String, favorites:
                 )
                 val validManualId = YtvPlayer.channelId(manualChannelId)
                 if (manualChannelId.isNotBlank() && validManualId == null) {
-                    Text(AttaLocale.tr("أدخل رقمًا صحيحًا في نطاق أرقام القنوات."), Color(0xFFB3261E), fontSize = 12.sp)
+                    Text(AttaLocale.tr("أدخل رقمًا صحيحًا في نطاق أرقام القنوات."), color = Color(0xFFB3261E), fontSize = 12.sp)
                 }
                 Button(onClick = { validManualId?.let(onPlayManualId) },
                     enabled = validManualId != null && !loading && !callInProgress,
@@ -322,7 +322,7 @@ internal fun FootballContent(catalog: FootballCatalog, query: String, favorites:
             SatelliteCandidatePanel(query = query, modifier = Modifier.weight(1f))
         }
         if (!satelliteTab && loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = PremiumGold)
-        if (error.isNotBlank()) Text(error, Color(0xFFB3261E), fontSize = 12.sp)
+        if (error.isNotBlank()) Text(error, color = Color(0xFFB3261E), fontSize = 12.sp)
         if (satelliteTab) return@Column
         if (directTab) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(selected = !showSchedule, onClick = { showSchedule = false }, label = { Text(AttaLocale.tr("بث القنوات"), fontSize = 12.sp) })

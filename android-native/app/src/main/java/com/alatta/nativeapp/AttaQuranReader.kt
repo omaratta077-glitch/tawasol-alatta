@@ -284,7 +284,7 @@ internal fun QuranReaderScreen(modifier: Modifier = Modifier, onExit: () -> Unit
                             modifier = Modifier.size(27.dp),
                             shape = RoundedCornerShape(50),
                             color = Color.White,
-                            border = BorderStroke(1.dp, Color(0xFFCED0D4)))) {
+                            border = BorderStroke(1.dp, Color(0xFFCED0D4))) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(label, color = if (enabled) Color(0xFF1877F2) else Color(0xFF65676B),
                                     fontSize = 17.sp, lineHeight = 18.sp,
