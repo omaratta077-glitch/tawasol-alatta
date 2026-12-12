@@ -36,7 +36,7 @@ fresh_player=read(android+"AttaFreshYouTubePlayer.kt")
 fresh_reels=read(android+"AttaFreshReelsViewer.kt")
 legacy_viewer=read(android+"AttaExpandableVideo.kt")
 check("New isolated official Android YouTube player, no duplicate site WebView",
-      main.count("fun YouTubePlayer(")==1 and "YouTubePlayer(youtubeId, onMiniDrag = onMiniDrag)" in main and
+      main.count("fun YouTubePlayer(")==1 and "YouTubePlayer(youtubeId, onMiniDrag = onMiniDrag," in main and "AttaYouTubeSwipeStage(" in main and
       'AttaFreshYouTubePlayer(id, onMiniDrag' in main and
       'loadDataWithBaseURL("https://appassets.androidplatform.net/"' in fresh_player and 'ATTA_API_BASE' not in fresh_player and
       'https://www.youtube.com/iframe_api' in fresh_player and
@@ -95,15 +95,15 @@ check("YouTube player persists across tabs and enters visible PiP",
       'MiniPlayerTouchHost(context)' in fresh_player and '.absoluteOffset' in read(android+"FloatingVideoHost.kt") and
       'if (destination != "الرئيسية") activeYoutubePostId = ""' not in main)
 check("Facebook-style tabs and menu reachability", all(x in main for x in ['QuranReaderScreen(', 'KnowledgeScreen(tab', 'FootballScreen(', 'navigate("ريلز")', 'navigate("الأحاديث")', 'navigate("الأذكار")', 'navigate("الرياضة")']) and all(x in read(android+"PremiumChrome.kt") for x in ['"الرئيسية"', '"الأصدقاء"', '"يوتيوب"', '"القرآن"', '"الإشعارات"', '"القائمة"']) and '.horizontalScroll(scroll)' not in read(android+"PremiumChrome.kt") and (ROOT/(android+"AlattaKnowledgeScreens.kt")).is_file())
-check("Quran-first categories and click-to-play preview", all(x in main for x in [
+check("Quran-first categories and website-style swipe player", all(x in main for x in [
     'var youtubeCategory by remember { mutableStateOf("قرآن") }',
     '"أحاديث" -> "الشيخ سمير مصطفى دروس ومحاضرات"',
     '"الأذكار" -> "أذكار الصباح والمساء حصن المسلم"',
     '"رياضة" -> "كرة القدم ملخص مباريات"',
     '"أخبار" -> "قناة الجزيرة أخبار اليوم"',
-    'youtubeListState.animateScrollToItem(0)',
-    'if (youtubePlayRequested)',
-    'GoldButton("▶ تشغيل الفيديو")',
+    'AttaYouTubeSwipeStage(',
+    'youtubePlayRequested && youtubeId.isNotBlank()',
+    'autoPlay = swipeActive, verticalSwipeDrag = swipeActive',
     'youtubePlayRequested = false'])
     and '⛶ ملء الشاشة' not in main and 'فتح في YouTube' not in main
     and 'تلاوة القرآن الكريم' in worker and 'data-q="تلاوة القرآن الكريم"' in read('cloudflare-site/public/youtube-section.js'))

@@ -88,20 +88,30 @@ internal fun AttaExpandableVideo(url: String, posterUrl: String? = null, onOpen:
             try { value = VideoPostPreview.remote(context, url) } finally { loading = false }
         }
     }
-    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp))
+    var posterAspect by remember(url, posterUrl) { mutableFloatStateOf(0f) }
+    // A vertical reel used to sit tiny and letterboxed inside a fixed 16/9
+    // feed card. Match the card to the real frame (clamped to reel/feed
+    // bounds) so the entry looks like the fullscreen viewer it opens.
+    val frameAspect = preview?.takeIf { it.height > 0 }
+        ?.let { (it.width.toFloat() / it.height).coerceIn(9f / 16f, 16f / 9f) }
+        ?: posterAspect.takeIf { it > 0f }?.coerceIn(9f / 16f, 16f / 9f)
+        ?: (16f / 9f)
+    Box(Modifier.fillMaxWidth().aspectRatio(frameAspect).clip(RoundedCornerShape(12.dp))
         .background(Color.Black).clickable { if (onOpen != null) onOpen() else expanded = true },
         contentAlignment = Alignment.Center) {
         // احتفظ دائمًا بالصورة المستخرجة أسفل الملصق البعيد الاختياري.
         preview?.let { frame ->
             Image(frame.asImageBitmap(), contentDescription = "معاينة الفيديو",
-                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
         if (!posterUrl.isNullOrBlank() && !posterFailed) {
             coil.compose.AsyncImage(model = remember(posterUrl) { coil.request.ImageRequest.Builder(context).data(posterUrl).allowHardware(false).build() }, contentDescription = "صورة معاينة الفيديو",
-                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
                 onError = { posterFailed = true }, onSuccess = { state ->
                     // قد تكون صورة الغلاف في الإصدار v120 إطارًا أول أسود تم تحميله بنجاح.
                     val bitmap = (state.result.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+                    if (bitmap != null && bitmap.height > 0)
+                        posterAspect = bitmap.width.toFloat() / bitmap.height
                     if (bitmap != null && bitmap.config != Bitmap.Config.HARDWARE && VideoPostPreview.mostlyBlack(bitmap)) posterFailed = true
                 })
         }

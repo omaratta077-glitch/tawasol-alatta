@@ -876,10 +876,13 @@ internal class AttaYoutubeFullscreenChrome(
     videoIsShort: Boolean = false,
     playbackCommand: Int = 0,
     commandShouldPlay: Boolean = true,
-    onPlaybackChanged: ((Boolean) -> Unit)? = null
+    onPlaybackChanged: ((Boolean) -> Unit)? = null,
+    autoPlay: Boolean = false,
+    verticalSwipeDrag: Boolean = false
 ) {
     AttaFreshYouTubePlayer(id, onMiniDrag, portrait, videoIsShort,
-        playbackCommand, commandShouldPlay, onPlaybackChanged)
+        playbackCommand, commandShouldPlay, onPlaybackChanged,
+        autoPlay = autoPlay, verticalSwipeDrag = verticalSwipeDrag)
 }
 
 /** تستخدم المنشورات مشغّل الموقع نفسه داخل البطاقة؛ والقسم YouTube وحده يملك نافذة عائمة. */
@@ -1149,8 +1152,12 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
     var youtubeId by remember { mutableStateOf("") }
     // تعرض اختيارات المقترحات معاينة فقط. ولا تُنشأ WebView الموثوقة v1.0.57
     // إلا عندما يضغط المستخدم صراحةً على تشغيل في المعاينة العلوية.
+    // مثل الموقع: الضغطة على نتيجة تفتح مشغّل السحب بملء الشاشة مباشرة
+    // ويبدأ التشغيل فورًا، دون معاينة أو مشغّل مثبت أعلى القائمة.
     var youtubePlayRequested by remember { mutableStateOf(false) }
     var youtubeSelectedThumbnail by remember { mutableStateOf("") }
+    var youtubeSelectedTitle by remember { mutableStateOf("") }
+    var youtubeSelectedChannel by remember { mutableStateOf("") }
     val youtubePipMode = (ctx as? MainActivity)?.youtubePipMode == true
     val watchRoomActive = WatchRoomController.active
     val watchRoomReady = WatchRoomController.ready
@@ -1167,8 +1174,6 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
     }
     var youtubeCategory by remember { mutableStateOf("قرآن") }
     val compactYoutubeLayout = LocalConfiguration.current.screenHeightDp < 480
-    val youtubeDisplayHeight = if (compactYoutubeLayout) 200.dp else
-        (((LocalConfiguration.current.screenWidthDp-16).dp)*9f/16f).coerceAtLeast(200.dp)
     // أبقِ الشاشة مضاءة أثناء ظهور فيديو YouTube أو مكالمة فيديو.
     val keepScreenAwake = (token.isNotBlank() && (youtubePlayRequested || activeYoutubePostId.isNotBlank())) || activeCall?.type == "video" || WatchRoomController.active
     DisposableEffect(keepScreenAwake) {
@@ -2475,12 +2480,6 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
         }
     }
 
-    LaunchedEffect(youtubeId, tab) {
-        if (tab == "يوتيوب" && youtubeId.isNotBlank()) {
-            youtubeListState.animateScrollToItem(0)
-        }
-    }
-
     // مراقبة غير مستهلكة للمس، تحترم الفيديو والريلز والمصحف والتمرير الأفقي الداخلي.
     val swipeSections = remember {
         listOf("الرئيسية", "ريلز", "الملف", "القرآن", "الأحاديث",
@@ -2791,6 +2790,16 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                             onNavigate = ::navigate
                         )
                     }
+                    // شريط التبويبات فوق، تحت الهيدر مباشرة مثل الموقع
+                    // (فيسبوك لايت)، لا أسفل الشاشة. نفس شروط الظهور
+                    // السابقة: يختفي في المصحف والريلز وداخل محادثة مفتوحة،
+                    // والمشغلات بملء الشاشة طبقة فوقه فلا يغطي الفيديو.
+                    AnimatedVisibility(
+                        visible = chromeVisible && tab != "القرآن" && tab != "ريلز" &&
+                            (tab != "الرسائل" || chatWith.isBlank()),
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) { PremiumBottomNav(tab, ::navigate, unreadNotifications = notifications.count { !it.optBoolean("read", false) }) }
                     if (tab == "الرئيسية" || tab == "استكشاف") {
                         if (tab == "استكشاف") {
                             OutlinedTextField(
@@ -2836,8 +2845,24 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                             else -> knowledgeSearch = value
                                         }
                                     },
-                                    hint = if (isFriends) "بحث عن صديق" else "بحث",
-                                    onSearch = { if (isYoutube || isFriends) refresh() },
+                                    hint = when {
+                                        isFriends -> "بحث عن صديق"
+                                        isYoutube -> "ابحث عن فيديو أو قناة"
+                                        else -> "بحث"
+                                    },
+                                    onSearch = {
+                                        val pastedId = if (isYoutube)
+                                            attaYouTubeVideoIdFromUrl(youtubeSearch) else null
+                                        if (pastedId != null) {
+                                            activeYoutubePostId = ""
+                                            youtubeId = pastedId
+                                            youtubeSelectedTitle = ""
+                                            youtubeSelectedChannel = ""
+                                            youtubeSelectedThumbnail =
+                                                "https://i.ytimg.com/vi/$pastedId/hqdefault.jpg"
+                                            youtubePlayRequested = true
+                                        } else if (isYoutube || isFriends) refresh()
+                                    },
                                     modifier = Modifier.width(184.dp)
                                 )
                             }
@@ -2897,7 +2922,11 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                         "الرياضة" -> FootballScreen("", Modifier.weight(1f), isAdmin = adminRole == "super_admin", token = token, owner = myUsername, callInProgress = activeCall != null || incomingCall != null || pendingPermissionCall != null,
                             onManage = { navigate("الإدارة") }, onBeforePlayback = { youtubePlayRequested = false; activeYoutubePostId = "" },
                             onYoutube = { id ->
-                                activeYoutubePostId = ""; youtubeId = id; youtubePlayRequested = true
+                                activeYoutubePostId = ""; youtubeId = id
+                                youtubeSelectedTitle = ""; youtubeSelectedChannel = ""
+                                youtubeSelectedThumbnail =
+                                    "https://i.ytimg.com/vi/$id/hqdefault.jpg"
+                                youtubePlayRequested = true
                                 navigate("يوتيوب")
                             })
                         "ريلز" -> {
@@ -3910,23 +3939,6 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                         }
                         "يوتيوب" -> LazyColumn(Modifier.weight(1f).padding(8.dp), state = youtubeListState,
                             verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            if (youtubeId.isNotBlank()) item(key = "selected_youtube_video") {
-                                if (youtubePlayRequested) {
-                                    // اترك مساحة للنافذة الدائمة الوحيدة فوق هذه القائمة.
-                                    Spacer(Modifier.fillMaxWidth().height(youtubeDisplayHeight+28.dp))
-                                } else {
-                                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(Color.Black), contentAlignment = Alignment.Center) {
-                                        if (youtubeSelectedThumbnail.isNotBlank()) {
-                                            AsyncImage(youtubeSelectedThumbnail, "صورة الفيديو المحدد",
-                                                Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                        }
-                                        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .38f)))
-                                        GoldButton("▶ تشغيل الفيديو") { activeYoutubePostId = ""; youtubePlayRequested = true }
-                                    }
-                                }
-                            }
                             item(key = "youtube_recommendation_topics") {
                                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     Text(AttaLocale.tr("اقتراحات"), color = GoldLight,
@@ -3939,7 +3951,6 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                             OutlinedButton(onClick = {
                                                 youtubeCategory = category
                                                 youtubeSearch = ""
-                                                // لا تغيّر الفيديو المحدد أثناء تصفح المواضيع.
                                                 task { load("يوتيوب") }
                                             }, shape = RoundedCornerShape(18.dp),
                                                 border = BorderStroke(1.dp, if (selected) Gold else Border),
@@ -3968,52 +3979,72 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                     else -> emptyList()
                                 }
                                 if (suggestions.isNotEmpty()) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        Text(AttaLocale.tr("اقتراحات $youtubeCategory"), color = GoldLight, fontSize = 13.sp)
-                                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            suggestions.forEach { suggestion ->
-                                                OutlinedButton(onClick = {
-                                                    youtubeSearch = suggestion
-                                                    task { load("يوتيوب") }
-                                                }, modifier = Modifier.height(34.dp),
-                                                    shape = RoundedCornerShape(18.dp),
-                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                                                    border = BorderStroke(1.dp, Border)) {
-                                                    Text(suggestion, color = GoldLight, fontSize = 12.sp)
-                                                }
+                                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        suggestions.forEach { suggestion ->
+                                            OutlinedButton(onClick = {
+                                                youtubeSearch = suggestion
+                                                task { load("يوتيوب") }
+                                            }, modifier = Modifier.height(34.dp),
+                                                shape = RoundedCornerShape(18.dp),
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                                border = BorderStroke(1.dp, Border),
+                                                colors = ButtonDefaults.outlinedButtonColors(
+                                                    containerColor = Panel, contentColor = GoldLight)) {
+                                                Text(suggestion, color = GoldLight, fontSize = 12.sp)
                                             }
                                         }
                                     }
                                 }
                             }
-                            items(youtubeItems) { v -> CardBox {
+                            if (youtubeItems.isEmpty() && !busy && !screenLoading) item {
+                                Text(AttaLocale.tr("لا توجد نتائج"), color = Muted, fontSize = 14.sp,
+                                    modifier = Modifier.padding(vertical = 8.dp))
+                            }
+                            items(youtubeItems) { v ->
                                 val id = v.optString("id")
-                                val pickVideo = {
-                                    if (id.matches(Regex("[A-Za-z0-9_-]{11}"))) {
+                                val validId = id.matches(Regex("[A-Za-z0-9_-]{11}"))
+                                // بطاقة الموقع: صورة 16:9 بعرض البطاقة، ثم العنوان والقناة،
+                                // والضغطة تفتح مشغّل السحب بملء الشاشة ويبدأ التشغيل فورًا.
+                                Column(Modifier.fillMaxWidth()
+                                    .shadow(2.dp, RoundedCornerShape(8.dp))
+                                    .background(Panel, RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(enabled = validId) {
                                         youtubeId = id
+                                        youtubeSelectedTitle = v.optString("title")
+                                        youtubeSelectedChannel = v.optString("channel")
                                         youtubeSelectedThumbnail = v.optString("thumbnail")
                                         activeYoutubePostId = ""
-                                        youtubePlayRequested = false
+                                        youtubePlayRequested = true
+                                    }) {
+                                    AsyncImage(v.optString("thumbnail"), "اختيار الفيديو وتشغيله",
+                                        Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                                            .background(Color.Black),
+                                        contentScale = ContentScale.Crop)
+                                    Column(Modifier.padding(horizontal = 9.dp, vertical = 9.dp),
+                                        verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text(v.optString("title").ifBlank { "فيديو" }, color = GoldLight,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis)
+                                        Text(v.optString("channel"), color = Muted, fontSize = 12.sp,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    if (validId) {
+                                        IconButton(modifier = Modifier.size(48.dp)
+                                            .semantics { contentDescription = "اختيار مشاركة كمنشور أو في الريلز" },
+                                            onClick = {
+                                                youtubeShareSelection = id to v.optString("title").take(160)
+                                            }) { SiteIcon("share", size = 20.dp, tint = Muted) }
                                     }
                                 }
-                                AsyncImage(v.optString("thumbnail"), "اختيار الفيديو وعرضه بالأعلى",
-                                    Modifier.fillMaxWidth().height(165.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .clickable(onClick = pickVideo),
-                                    contentScale = ContentScale.Fit)
-                                Text(v.optString("title"), color = GoldLight, fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.clickable(onClick = pickVideo))
-                                Text(v.optString("channel"), color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (id.matches(Regex("[A-Za-z0-9_-]{11}"))) {
-                                    IconButton(modifier = Modifier.size(48.dp)
-                                        .semantics { contentDescription = "اختيار مشاركة كمنشور أو في الريلز" },
-                                        onClick = {
-                                            youtubeShareSelection = id to v.optString("title").take(160)
-                                        }) { SiteIcon("share", size = 20.dp, tint = GoldLight) }
-                                }
-                            } }
+                            }
+                            item(key = "youtube_note") {
+                                Text(AttaLocale.tr("التشغيل عبر مشغّل YouTube الرسمي؛ قد تظهر إعلانات يوتيوب. النتائج العامة ليست اقتراحات حسابك الشخصية."),
+                                    color = Muted, fontSize = 12.sp, lineHeight = 20.sp,
+                                    modifier = Modifier.padding(vertical = 8.dp))
+                            }
                         }
                         "الملف" -> LazyColumn(Modifier.weight(1f).padding(8.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -4149,12 +4180,6 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                             }
                         }
                     }
-                    AnimatedVisibility(
-                        visible = chromeVisible && tab != "القرآن" && tab != "ريلز" &&
-                            (tab != "الرسائل" || chatWith.isBlank()),
-                        enter = expandVertically() + fadeIn(),
-                        exit = shrinkVertically() + fadeOut()
-                    ) { PremiumBottomNav(tab, ::navigate, unreadNotifications = notifications.count { !it.optBoolean("read", false) }) }
                 }
 
             }
@@ -4178,36 +4203,44 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                     )
                 }
             }
-            // أبقِ WebView الموقع الحالية في موضع تركيب ثابت واحد.
-            // يصل تشغيل القسم فقط إلى هذه النافذة؛ ويظل تشغيل المنشور داخل بطاقته.
-            // لا يتغير سوى حجمها بين صفحة YouTube والمشغّل المصغّر الظاهر.
+            // مشغّل قسم يوتيوب مثل الموقع: في تبويب يوتيوب يملأ الشاشة
+            // ويُسحب بين الفيديوهات، وخارج التبويب يصغر لمشغّل عائم، وفي
+            // PiP يملأ النافذة. يبقى مركّبًا في موضع ثابت واحد فلا تنقطع
+            // إعادة التشغيل عند التنقل بين هذه الأوضاع.
             if (token.isNotBlank() && youtubePlayRequested && youtubeId.isNotBlank() && activeYoutubePostId.isBlank()) {
-                val expandedYoutube = tab == "يوتيوب" && profilePeer.isBlank()
-                FloatingVideoContainer(expandedYoutube, youtubePipMode,
-                    if (compactYoutubeLayout) 0.dp else 47.dp) { hostModifier, onMiniDrag ->
-                    val currentMiniDrag by rememberUpdatedState(onMiniDrag)
-                    Column(hostModifier.clip(if (youtubePipMode) RectangleShape else RoundedCornerShape(10.dp)).background(Color.Black)
-                        .then(if (youtubePipMode) Modifier else Modifier.border(.7.dp,Border,RoundedCornerShape(10.dp)))) {
-                        if (!youtubePipMode) {
-                            Row(Modifier.fillMaxWidth().height(28.dp).padding(horizontal = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically) {
-                                Text(AttaLocale.tr("يوتيوب"), color = Color.White, fontSize = 10.sp,
-                                    modifier = Modifier.weight(1f).clickable { navigate("يوتيوب") })
-                                if (onMiniDrag != null) Box(Modifier.size(width = 42.dp, height = 28.dp)
-                                    .pointerInput(Unit) {
-                                        detectDragGestures { change, dragAmount ->
-                                            change.consume()
-                                            currentMiniDrag?.invoke(dragAmount.x, dragAmount.y)
-                                        }
-                                    }, contentAlignment = Alignment.Center) {
-                                    Text("⠿", color = Color.White, fontSize = 18.sp, lineHeight = 20.sp)
-                                }
-                                IconButton(onClick = { youtubePlayRequested = false; activeYoutubePostId = "" }, modifier = Modifier.size(28.dp)) {
-                                    SiteIcon("x", size = 16.dp)
-                                }
-                            }
-                        }
-                        YouTubePlayer(youtubeId, onMiniDrag = onMiniDrag)
+                val swipeActive = tab == "يوتيوب" && profilePeer.isBlank() && !youtubePipMode
+                val swipeVideos = remember(youtubeItems, youtubeId, youtubeSelectedTitle,
+                    youtubeSelectedChannel, youtubeSelectedThumbnail) {
+                    val listed = youtubeItems.mapNotNull { v ->
+                        val listedId = v.optString("id")
+                        if (listedId.matches(Regex("[A-Za-z0-9_-]{11}")))
+                            AttaYouTubeSwipeVideo(listedId, v.optString("title"),
+                                v.optString("channel"), v.optString("thumbnail"))
+                        else null
+                    }
+                    if (listed.any { it.id == youtubeId }) listed
+                    else listOf(AttaYouTubeSwipeVideo(youtubeId, youtubeSelectedTitle,
+                        youtubeSelectedChannel, youtubeSelectedThumbnail)) + listed
+                }
+                FloatingVideoContainer(swipeActive, youtubePipMode, 0.dp) { hostModifier, containerDrag ->
+                    AttaYouTubeSwipeStage(
+                        videos = swipeVideos,
+                        currentId = youtubeId,
+                        swipeActive = swipeActive,
+                        pipMode = youtubePipMode,
+                        hostModifier = hostModifier,
+                        containerDrag = containerDrag,
+                        onSelect = { video ->
+                            youtubeId = video.id
+                            youtubeSelectedTitle = video.title
+                            youtubeSelectedChannel = video.channel
+                            youtubeSelectedThumbnail = video.thumbnail
+                        },
+                        onClose = { youtubePlayRequested = false; activeYoutubePostId = "" },
+                        onExpand = { navigate("يوتيوب") }
+                    ) { onMiniDrag ->
+                        YouTubePlayer(youtubeId, onMiniDrag = onMiniDrag,
+                            autoPlay = swipeActive, verticalSwipeDrag = swipeActive)
                     }
                 }
             }

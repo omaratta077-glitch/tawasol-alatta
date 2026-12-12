@@ -24,9 +24,9 @@ android {
         applicationId = "com.alatta.nativeapp"
         minSdk = 26
         targetSdk = 36
-        // الإصدار 1.0.291: نقل هوية التطبيق إلى الأبيض والأزرق على طراز فيسبوك مثل الموقع: شريط علوي بالاسم فقط وتبويبات فيسبوك ورسائل ماسنجر وملف شخصي أبيض/أزرق (المشغّلات والمكالمات والمصحف كما هي).
-        versionCode = 391
-        versionName = "1.0.291"
+        // الإصدار 1.0.292: إعادة الأذكار لتصميمها الأسود والذهبي كما كانت، ومشغل فيديوهات يوتيوب طبق الأصل من الموقع (تشغيل في المكان وتكبير بملء الشاشة مع الحفاظ على العرض والسحب بين الفيديوهات)، وضبط عارض الريلز.
+        versionCode = 392
+        versionName = "1.0.292"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "IS_APPGALLERY", appGalleryBuild.toString())
         val hmsId = (System.getenv("ALATTA_HMS_APP_ID") ?: "").trim().takeIf { it.matches(Regex("[0-9]{1,20}")) } ?: ""

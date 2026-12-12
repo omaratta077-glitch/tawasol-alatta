@@ -4,7 +4,7 @@ const native=fs.readFileSync('android-native/app/src/main/java/com/alatta/native
 const worker=fs.readFileSync('cloudflare-site/src/worker.js','utf8');
 const html=fs.readFileSync('cloudflare-site/public/index.html','utf8');
 assert.equal((native.match(/fun YouTubePlayer\(/g)||[]).length,1,'one canonical YouTubePlayer');
-assert.equal((native.match(/YouTubePlayer\(youtubeId,\s*onMiniDrag = onMiniDrag\)/g)||[]).length,1,'screen calls canonical player with its mini-drag callback');
+assert.equal((native.match(/YouTubePlayer\(youtubeId,\s*onMiniDrag = onMiniDrag,/g)||[]).length,1,'screen calls canonical player with its mini-drag callback');
 assert.ok(!native.includes('AlattaFixedYouTubePlayer') && !native.includes('attaYouTubeHtml'),'no duplicate native player');
 assert.ok(native.includes('YouTubePlayer(activeYoutubePostVideoId, portrait = landscapePost)') &&
   native.includes('var activeYoutubePostVideoId by remember') &&
@@ -223,7 +223,7 @@ assert.ok(azkarScreen.includes('ContentScale.FillBounds') &&
 const dhikrShare = fs.readFileSync('android-native/app/src/main/java/com/alatta/nativeapp/DhikrShare.kt','utf8');
 const filePathsXml = fs.readFileSync('android-native/app/src/main/res/xml/atta_update_file_paths.xml','utf8');
 assert.ok(azkarScreen.includes('onShareImagePost(selectedGroup, selectedEntry)') &&
-  azkarScreen.includes('نشر الذكر بصورة داخل العطا') &&
+  azkarScreen.includes('نشر الذكر بصورة ذهبية داخل العطا') &&
   azkarScreen.includes('مشاركة الذكر كمنشور') &&
   azkarScreen.includes('sharePost(true)') &&
   dhikrShare.includes('android.graphics.Bitmap.createBitmap') &&

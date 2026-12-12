@@ -117,7 +117,7 @@ internal fun SiteIcon(
 
 // هيدر أبيض مثل الموقع: اسم AL-ATTA فقط بالأزرق العريض بدون صورة شعار،
 // وأزرار دائرية رمادية. لا جرس هنا؛ الجرس وشارة الإشعارات في شريط
-// التبويبات السفلي (PremiumBottomNav) مثل الموقع. باراميترا current و
+// التبويبات العلوي (PremiumBottomNav) مثل الموقع. باراميترا current و
 // unreadNotifications محفوظان لتوافق استدعاء MainActivity الحالي؛ الشارة
 // نفسها تُعرض من PremiumBottomNav عند تمرير العدد إليه.
 @Suppress("UNUSED_PARAMETER")
@@ -204,7 +204,7 @@ internal val premiumBottomNavDestinations = listOf(
 internal fun resolvedNativeDestination(destination: String) =
     if (destination == "العطا TV") "الرياضة" else destination
 
-// شريط تبويبات أبيض مثل الموقع: أيقونات فقط بدون تسميات مرئية (التسمية
+// شريط تبويبات علوي أبيض مثل الموقع، تحت الهيدر مباشرة: أيقونات فقط بدون تسميات مرئية (التسمية
 // وصف للأيقونة)، ستة تبويبات بعرض متساوٍ بدون تمرير أفقي، والنشط أزرق
 // مع خط أزرق أسفله. باراميتر unreadNotifications بعد go حتى لا ينكسر
 // الاستدعاء الموضعي الحالي PremiumBottomNav(tab, ::navigate)؛ مرّره
@@ -213,7 +213,6 @@ internal fun resolvedNativeDestination(destination: String) =
 @Composable
 internal fun PremiumBottomNav(current: String, go: (String) -> Unit, unreadNotifications: Int = 0) {
     Column(Modifier.fillMaxWidth().background(PremiumPanel)) {
-        Box(Modifier.fillMaxWidth().height(0.5.dp).background(PremiumBorder))
         Row(
             Modifier.fillMaxWidth().height(50.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -258,6 +257,8 @@ internal fun PremiumBottomNav(current: String, go: (String) -> Unit, unreadNotif
                 }
             }
         }
+        // خط فاصل أسفل الشريط العلوي مثل الموقع.
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(PremiumBorder))
     }
 }
 

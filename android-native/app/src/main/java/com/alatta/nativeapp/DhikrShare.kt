@@ -8,16 +8,15 @@ internal fun formatDhikrShare(group: DhikrGroup, entry: Dhikr? = null): String =
 
 
 /**
- * ينشئ صورة ذكر بيضاء وزرقاء على طراز فيسبوك لرفعها داخل منشور تواصل العطا نفسه.
+ * ينشئ صورة ذكر سوداء وذهبية لرفعها داخل منشور تواصل العطا نفسه.
  * لا يفتح المشاركة الخارجية ولا يرسل المحتوى قبل موافقة المستخدم على النشر.
  */
 internal fun createDhikrGoldPostImage(context: android.content.Context, group: DhikrGroup, entry: Dhikr): android.net.Uri {
     val width = 1080
     val margin = 70f
-    val accent = android.graphics.Color.rgb(24, 119, 242)
-    val background = android.graphics.Color.WHITE
-    val ink = android.graphics.Color.rgb(5, 5, 5)
-    val muted = android.graphics.Color.rgb(101, 103, 107)
+    val gold = android.graphics.Color.rgb(240, 202, 111)
+    val background = android.graphics.Color.rgb(8, 10, 10)
+    val white = android.graphics.Color.WHITE
 
     fun layout(text: String, textSize: Float, textColor: Int, bold: Boolean = false):
         Pair<android.text.StaticLayout, android.text.TextPaint> {
@@ -37,12 +36,12 @@ internal fun createDhikrGoldPostImage(context: android.content.Context, group: D
             .build() to paint
     }
 
-    val brand = layout("تواصل العطا  •  AL-ATTA", 40f, accent, true)
-    val title = layout(entry.title, 50f, accent, true)
-    val verse = layout(entry.text, if (entry.text.length > 700) 42f else 57f, ink)
-    val repeat = layout("عدد التكرار: ${entry.target}", 36f, accent, true)
-    val source = layout(entry.source, 31f, muted)
-    val footer = layout("من ${group.title}  •  تواصل العطا", 30f, muted)
+    val brand = layout("تواصل العطا  •  AL-ATTA", 40f, gold, true)
+    val title = layout(entry.title, 50f, gold, true)
+    val verse = layout(entry.text, if (entry.text.length > 700) 42f else 57f, white)
+    val repeat = layout("عدد التكرار: ${entry.target}", 36f, gold, true)
+    val source = layout(entry.source, 31f, gold)
+    val footer = layout("من ${group.title}  •  تواصل العطا", 30f, gold)
     val blocks = listOf(brand, title, verse, repeat, source, footer)
     val spaces = listOf(46f, 48f, 62f, 30f, 52f, 0f)
     val contentHeight = blocks.sumOf { it.first.height } + spaces.sum()
@@ -55,7 +54,7 @@ internal fun createDhikrGoldPostImage(context: android.content.Context, group: D
         val canvas = android.graphics.Canvas(bitmap)
         canvas.drawColor(background)
         val border = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = accent
+            color = gold
             style = android.graphics.Paint.Style.STROKE
             strokeWidth = 4f
         }
@@ -75,7 +74,7 @@ internal fun createDhikrGoldPostImage(context: android.content.Context, group: D
             y += block.height + spaces[index]
             if (index == 0 || index == 2) {
                 val line = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                    color = accent
+                    color = gold
                     alpha = 155
                     strokeWidth = 2f
                 }

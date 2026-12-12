@@ -4,8 +4,8 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PremiumBottomNavTest {
-    @Test fun bottomNavigationMatchesWebsiteTabsInOrder() {
-        // Six website tabs, icons only: home, friends, video, Quran,
+    @Test fun topTabStripMatchesWebsiteTabsInOrder() {
+        // Top tab strip under the header, six website tabs, icons only: home, friends, video, Quran,
         // notifications, menu. The YouTube destination is labelled "فيديو".
         assertEquals(
             listOf("الرئيسية", "الأصدقاء", "يوتيوب", "القرآن", "الإشعارات", "القائمة"),
@@ -21,7 +21,7 @@ class PremiumBottomNavTest {
         )
     }
 
-    @Test fun removedTvExperimentNeverAppearsInBottomNavigation() {
+    @Test fun removedTvExperimentNeverAppearsInTopTabStrip() {
         val names = premiumBottomNavDestinations.map { it.first }
         assertFalse(names.contains("العطا TV"))
         // Sports is reached from the menu, not from the tab bar.
