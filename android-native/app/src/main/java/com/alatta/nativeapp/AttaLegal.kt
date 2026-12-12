@@ -51,7 +51,7 @@ internal fun AttaPrivacyGate(content: @Composable ((() -> Unit), (() -> Unit)) -
     var agreedTerms by remember { mutableStateOf(false) }
     CompositionLocalProvider(LocalLayoutDirection provides
         (if (AttaLocale.language == "en") LayoutDirection.Ltr else LayoutDirection.Rtl)) {
-        MaterialTheme(colorScheme = darkColorScheme(primary = PremiumGold, background = PremiumBackground)) {
+        MaterialTheme(colorScheme = lightColorScheme(primary = PremiumGold, onPrimary = Color.White, background = PremiumBackground, onBackground = Color(0xFF050505), surface = Color.White, onSurface = Color(0xFF050505))) {
             if (!showWithdrawalGate) content({
                 AttaPrivacy.revoke(context)
                 showWithdrawalGate = true
@@ -64,12 +64,12 @@ internal fun AttaPrivacyGate(content: @Composable ((() -> Unit), (() -> Unit)) -
             } else Column(Modifier.fillMaxSize().background(PremiumBackground).safeDrawingPadding()
                 .verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 AttaLanguageSwitcher()
-                Text(AttaLocale.tr("خصوصيتك في تواصل العطا"), color = PremiumGoldLight, style = MaterialTheme.typography.headlineSmall)
-                Text(AttaLocale.tr("الفاتحة والصفحات المحفوظة متاحة بدون حساب أو اتصال. تُنزّل بقية صفحات المصحف عند فتحها، ويمكن تنزيل المصحف كاملًا من الفهرس. الخدمات الاجتماعية تحتاج بيانات الحساب والمنشورات والرسائل لتعمل، وتُحفظ لدى Cloudflare."), color = Color.White)
+                Text(AttaLocale.tr("خصوصيتك في تواصل العطا"), color = PremiumGold, style = MaterialTheme.typography.headlineSmall)
+                Text(AttaLocale.tr("الفاتحة والصفحات المحفوظة متاحة بدون حساب أو اتصال. تُنزّل بقية صفحات المصحف عند فتحها، ويمكن تنزيل المصحف كاملًا من الفهرس. الخدمات الاجتماعية تحتاج بيانات الحساب والمنشورات والرسائل لتعمل، وتُحفظ لدى Cloudflare."), color = Color(0xFF050505))
                 Text(AttaLocale.tr("الكاميرا والميكروفون عند المكالمة فقط. تسجيل Google والإشعارات ويوتيوب خدمات اختيارية، وتُستخدم عند اختيار وظائفها. يمكنك إيقاف الإشعارات وسحب الموافقة من القائمة."), color = PremiumMuted)
                 LegalLinks { document = it }
-                Row { Checkbox(agreedPrivacy, { agreedPrivacy = it }); Text(AttaLocale.tr("قرأت سياسة الخصوصية وأوافق على معالجة البيانات اللازمة للخدمات التي أختارها."), Modifier.padding(top = 10.dp), color = Color.White) }
-                Row { Checkbox(agreedTerms, { agreedTerms = it }); Text(AttaLocale.tr("قرأت شروط الاستخدام وألتزم بحقوق الآخرين وقواعد نشر المحتوى."), Modifier.padding(top = 10.dp), color = Color.White) }
+                Row { Checkbox(agreedPrivacy, { agreedPrivacy = it }); Text(AttaLocale.tr("قرأت سياسة الخصوصية وأوافق على معالجة البيانات اللازمة للخدمات التي أختارها."), Modifier.padding(top = 10.dp), color = Color(0xFF050505)) }
+                Row { Checkbox(agreedTerms, { agreedTerms = it }); Text(AttaLocale.tr("قرأت شروط الاستخدام وألتزم بحقوق الآخرين وقواعد نشر المحتوى."), Modifier.padding(top = 10.dp), color = Color(0xFF050505)) }
                 Button(onClick = { AttaPrivacy.accept(context); showWithdrawalGate = false }, enabled = agreedPrivacy && agreedTerms,
                     modifier = Modifier.fillMaxWidth()) { Text(AttaLocale.tr("الموافقة والمتابعة")) }
                 OutlinedButton(onClick = { offlineReader = true }, modifier = Modifier.fillMaxWidth()) { Text(AttaLocale.tr("قراءة الصفحات المحفوظة دون اتصال")) }
@@ -83,9 +83,9 @@ internal fun AttaPrivacyGate(content: @Composable ((() -> Unit), (() -> Unit)) -
 @Composable
 internal fun LegalLinks(open: (String) -> Unit) {
     Column {
-        TextButton(onClick = { open("privacy.html") }) { Text(AttaLocale.tr("سياسة الخصوصية"), color = PremiumGoldLight) }
-        TextButton(onClick = { open("terms.html") }) { Text(AttaLocale.tr("شروط الاستخدام وقواعد المحتوى"), color = PremiumGoldLight) }
-        TextButton(onClick = { open("data-rights.html") }) { Text(AttaLocale.tr("حقوق البيانات وحذف الحساب"), color = PremiumGoldLight) }
+        TextButton(onClick = { open("privacy.html") }) { Text(AttaLocale.tr("سياسة الخصوصية"), color = PremiumGold) }
+        TextButton(onClick = { open("terms.html") }) { Text(AttaLocale.tr("شروط الاستخدام وقواعد المحتوى"), color = PremiumGold) }
+        TextButton(onClick = { open("data-rights.html") }) { Text(AttaLocale.tr("حقوق البيانات وحذف الحساب"), color = PremiumGold) }
     }
 }
 
@@ -98,7 +98,7 @@ internal fun LegalDocument(name: String, close: () -> Unit) {
     Dialog(close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         BackHandler(onBack = close)
         Column(Modifier.fillMaxSize().background(PremiumBackground).safeDrawingPadding()) {
-            TextButton(onClick = close) { Text(AttaLocale.tr("رجوع"), color = PremiumGoldLight) }
+            TextButton(onClick = close) { Text(AttaLocale.tr("رجوع"), color = PremiumGold) }
             val view = remember(name) { WebView(context).apply {
                 settings.javaScriptEnabled = false
                 settings.allowFileAccess = false; settings.allowContentAccess = false

@@ -22,7 +22,7 @@ internal fun incomingCallNotification(context: Context, call: PushCall, view: Pe
     return NotificationCompat.Builder(context, AttaPush.CHANNEL)
         .setSmallIcon(R.drawable.atta_notification_icon)
         // تتضمن التخطيطات المخصصة شعار التطبيق الذهبي بالفعل؛ لذا ستكرر الأيقونة الكبيرة الشعار.
-        .setColor(0xFFD8B451.toInt())
+        .setColor(0xFF1877F2.toInt())
         .setContentTitle(call.displayName.ifBlank { "مستخدم" })
         .setContentText(if (call.type == "video") "مكالمة فيديو واردة" else "مكالمة صوتية واردة")
         .setCustomContentView(layout(R.layout.atta_call_compact))

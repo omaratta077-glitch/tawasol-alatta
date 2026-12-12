@@ -142,7 +142,7 @@ private fun AttaCommentEntry(entry: JSONObject, nested: Boolean,
                                 Spacer(Modifier.width(8.dp))
                                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                                     Column(Modifier.fillMaxWidth()
-                                        .background(Panel, RoundedCornerShape(14.dp))
+                                        .background(Black, RoundedCornerShape(14.dp))
                                         .border(.6.dp, Border.copy(alpha = .65f), RoundedCornerShape(14.dp))
                                         .padding(horizontal = 11.dp, vertical = 9.dp),
                                         horizontalAlignment = Alignment.End) {
@@ -256,7 +256,7 @@ private fun AttaPostReactorsDialog(
                     Text(AttaLocale.tr("لا توجد تفاعلات ظاهرة حاليًا"), color = Muted,
                         modifier = Modifier.padding(12.dp))
                 if (failure.isNotBlank())
-                    Text(failure, color = Color(0xFFFFAFAF),
+                    Text(failure, color = Color(0xFFE41E3F),
                         modifier = Modifier.padding(horizontal = 10.dp))
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Gold)
                 if (nextOffset != null && !loading)
@@ -343,7 +343,7 @@ private fun AttaRightAlignedComments(
         }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             val keyboardLift = with(density) { keyboardCoveredPx.toDp() }
-            Column(Modifier.fillMaxSize().background(Black)
+            Column(Modifier.fillMaxSize().background(Panel)
                 .padding(bottom = keyboardLift).safeDrawingPadding()) {
                 Row(Modifier.fillMaxWidth().height(56.dp)
                     .border(.5.dp, Border).padding(horizontal = 12.dp),
@@ -355,7 +355,7 @@ private fun AttaRightAlignedComments(
                     TextButton(onClick = onClose) { SiteIcon("x", size = 22.dp) }
                 }
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Gold)
-                if (failure.isNotBlank()) Text(failure, color = Color(0xFFFF9999),
+                if (failure.isNotBlank()) Text(failure, color = Color(0xFFE41E3F),
                     modifier = Modifier.padding(12.dp))
                 LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -418,15 +418,22 @@ private fun AttaRightAlignedComments(
 
 internal const val ATTA_API_BASE = "https://tawasol-alatta.omaratta077-4fd.workers.dev"
 private const val BASE = ATTA_API_BASE
-// نُقلت الألوان من كتلة :root النهائية في cloudflare-site/public/style.css.
-// وهي مستقلة عمدًا عن CSS الويب؛ فأي تغيير في تنسيق الموقع يتطلب تحديث Android.
-private val Gold = Color(0xFFE6B94E)
-private val GoldLight = Color(0xFFF6D776)
-private val Black = Color(0xFF040506)
-private val Panel = Color(0xFF090D0F)
-private val Border = Color(0xFF6B5429)
-private val White = Color(0xFFF7F8F9)
-private val Muted = Color(0xFFC9D0D4)
+// ثيم فيسبوك الفاتح (أبيض/أزرق) مطابق لموقع تواصل العطا بعد إعادة التصميم.
+// الأسماء القديمة باقية لتقليل حجم التغيير، لكن دلالاتها جديدة:
+// Gold = الأزرق الأساسي، Black = خلفية الصفحة الرمادية الفاتحة،
+// Panel = سطح البطاقات الأبيض، White = النص الأساسي الداكن (كان نصًا على داكن)،
+// Border = حدود رمادية، Muted = نص ثانوي.
+// GoldLight: أغلب استخداماته عناوين وأسماء ونصوص منشورات، فأصبح #050505
+// (نصًا أساسيًا) لا أزرق حتى لا تتحول كل العناوين والنصوص إلى زرقاء.
+// الأسطح الداكنة المقصودة (فيديو/ريلز) تستخدم Color.Black صراحة في موضعها،
+// والنص فوق الأزرق الأساسي يستخدم Color.White صراحة.
+private val Gold = Color(0xFF1877F2)
+private val GoldLight = Color(0xFF050505)
+private val Black = Color(0xFFF0F2F5)
+private val Panel = Color(0xFFFFFFFF)
+private val Border = Color(0xFFCED0D4)
+private val White = Color(0xFF050505)
+private val Muted = Color(0xFF65676B)
 
 private fun googleTokenDetails(idToken: String): JSONObject {
     // معاينة فقط؛ يتحقق الخادم من توقيع Google والجمهور وموعد انتهاء الصلاحية.
@@ -614,6 +621,11 @@ class MainActivity : ComponentActivity(), WatchRoomPipStateHost {
         // لا تستعد إلا عند تشغيل Activity، وبعد التحقق من مستقبل منبّه بدء التشغيل البارد.
         AdhanScheduler.restore(this)
         consumePushIntent(intent)
+        // ثيم فاتح: أيقونات داكنة على شريطَي الحالة والتنقل.
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
+        }
         setContent { NativeApp() }
     }
 
@@ -736,16 +748,16 @@ private fun SignupLegalConsent(
 }
 
 @Composable private fun GoldButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = enabled, colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Black), shape = RoundedCornerShape(12.dp), modifier = Modifier.shadow(7.dp, RoundedCornerShape(12.dp), ambientColor = Gold.copy(alpha = .35f), spotColor = Gold.copy(alpha = .30f)).heightIn(min = 42.dp).clip(RoundedCornerShape(12.dp)).attaGoldShine(enabled)) {
+    Button(onClick = onClick, enabled = enabled, colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.White), shape = RoundedCornerShape(12.dp), modifier = Modifier.shadow(2.dp, RoundedCornerShape(12.dp)).heightIn(min = 42.dp).clip(RoundedCornerShape(12.dp)).attaGoldShine(enabled)) {
         Text(AttaLocale.tr(text), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
     }
 }
-/** يتحول الإجراء الهادئ الفارغ إلى اللون الذهبي مع حركة عند جهوزية المحتوى. */
+/** زر نشر أزرق أساسي بنص أبيض، ويصبح رماديًا عند عدم جهوزية المحتوى. */
 @Composable private fun GoldPublishButton(enabled: Boolean, onClick: () -> Unit) {
     Button(onClick = onClick, enabled = enabled,
         colors = ButtonDefaults.buttonColors(
-            containerColor = Gold, contentColor = Black,
-            disabledContainerColor = Gold.copy(alpha = .65f), disabledContentColor = Black.copy(alpha = .75f)),
+            containerColor = Gold, contentColor = Color.White,
+            disabledContainerColor = Color(0xFFE4E6EB), disabledContentColor = Muted),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 5.dp),
         shape = RoundedCornerShape(13.dp),
         modifier = Modifier
@@ -755,16 +767,28 @@ private fun SignupLegalConsent(
 }
 
 @Composable private fun SectionTitle(text: String) {
-    Text(AttaLocale.tr(text), color = GoldLight, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 7.dp))
+    Text(AttaLocale.tr(text), color = Color(0xFF050505), fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 7.dp))
 }
 @Composable private fun CardBox(content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(vertical = 5.dp)
-            .shadow(12.dp, RoundedCornerShape(15.dp))
-            .border(1.dp, Border.copy(alpha = .55f), RoundedCornerShape(15.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF0A0F12), Color(0xFF070B0E))), RoundedCornerShape(15.dp))
+            .shadow(2.dp, RoundedCornerShape(12.dp))
+            .border(1.dp, Color(0xFFE4E6EB), RoundedCornerShape(12.dp))
+            .background(Panel, RoundedCornerShape(12.dp))
             .padding(12.dp), content = content
     )
+}
+/** إجراء مُنشئ المنشورات بألوان أيقونات فيسبوك ونص ثانوي رمادي. */
+@Composable private fun ComposerAction(icon: String, text: String, iconColor: Color, onClick: () -> Unit) {
+    Row(
+        Modifier.height(37.dp).clickable(onClick = onClick).padding(horizontal = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        SiteIcon(icon, size = 20.dp, tint = iconColor)
+        Text(AttaLocale.tr(text), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+            color = Muted, maxLines = 1)
+    }
 }
 @Composable internal fun NativeVideo(url: String) {
     AttaExpandableVideo(url)
@@ -873,7 +897,7 @@ internal fun YoutubePostMedia(videoId: String, playing: Boolean, onPlay: () -> U
             onError = { thumbnail = "mqdefault.jpg" })
         Box(Modifier.size(66.dp).clip(CircleShape).background(Color.Black.copy(alpha = .35f)),
             contentAlignment = Alignment.Center) {
-            SiteIcon(if (playing) "pause" else "play-circle", size = 48.dp, tint = GoldLight)
+            SiteIcon(if (playing) "pause" else "play-circle", size = 48.dp, tint = Color.White)
         }
     }
 }
@@ -909,7 +933,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
         value = value,
         onValueChange = onValueChange,
         singleLine = true,
-        cursorBrush = androidx.compose.ui.graphics.SolidColor(GoldLight),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(Gold),
         keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onSearch() }),
         textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = White),
@@ -917,9 +941,9 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
         decorationBox = { innerTextField ->
             Row(
                 Modifier.fillMaxSize()
-                    .clip(RoundedCornerShape(13.dp))
-                    .background(Panel)
-                    .border(1.dp, Border, RoundedCornerShape(13.dp))
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Black)
+                    .border(1.dp, Color(0xFFE4E6EB), RoundedCornerShape(20.dp))
                     .padding(start = 10.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -928,7 +952,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                     innerTextField()
                 }
                 IconButton(onClick = onSearch, modifier = Modifier.size(32.dp)) {
-                    SiteIcon("search", tint = GoldLight, size = 18.dp)
+                    SiteIcon("search", tint = Muted, size = 18.dp)
                 }
             }
         }
@@ -937,7 +961,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
 
 @Composable private fun Avatar(url: String, label: String, onClick: (() -> Unit)? = null) {
     if (media(url).isNotBlank()) ProfileMediaImage(value = url, description = label, modifier = Modifier.size(42.dp).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).border(1.dp, Gold, CircleShape).clip(CircleShape), contentScale = ContentScale.Crop)
-    else Box(Modifier.size(42.dp).background(Gold, CircleShape).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier), contentAlignment = Alignment.Center) { Text(label.take(1), color = Black, fontWeight = FontWeight.Bold) }
+    else Box(Modifier.size(42.dp).background(Gold, CircleShape).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier), contentAlignment = Alignment.Center) { Text(label.take(1), color = Color.White, fontWeight = FontWeight.Bold) }
 }
 
 @Composable private fun NativeApp() {
@@ -2154,14 +2178,14 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                         },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Gold, contentColor = Color.Black),
+                            containerColor = Gold, contentColor = Color.White),
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         if (youtubeShareChecking) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(18.dp), strokeWidth = 2.dp,
-                                color = Color.Black)
-                        } else SiteIcon("video", tint = Color.Black, size = 20.dp)
+                                color = Color.White)
+                        } else SiteIcon("video", tint = Color.White, size = 20.dp)
                         Spacer(Modifier.width(8.dp))
                         Text(if (youtubeShareChecking) "جارٍ التحقق من الفيديو…" else "مشاركة في الريلز")
                     }
@@ -2287,7 +2311,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                 else post("/api/post-delete", JSONObject().put("postId", id))
                 load(tab)
             }
-        }) { Text(AttaLocale.tr("حذف نهائي"), color = Color(0xFFFF8B8B)) } },
+        }) { Text(AttaLocale.tr("حذف نهائي"), color = Color(0xFFE41E3F)) } },
         dismissButton = { TextButton(onClick = { confirmPostDelete = "" }) { Text(AttaLocale.tr("إلغاء"), color = GoldLight) } }
     )
     if (confirmAccountUser.isNotBlank() && adminPasswordAction == null) {
@@ -2300,7 +2324,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                 Text(if (permanent) "سيُحذف @$confirmAccountUser مع منشوراته ورسائله وملفاته نهائيًا. يمكنه إنشاء حساب جديد بنفس الاسم والإيميل بعد اكتمال الحذف."
                     else "سيُمنع @$confirmAccountUser من الدخول وسيُخفى حسابه ومحتواه حتى إعادة التفعيل.", color = White)
                 if (accountDeleteProgress.isNotBlank()) Text(accountDeleteProgress, color = GoldLight, fontSize = 12.sp)
-                if (error.isNotBlank()) Text(error, color = Color(0xFFFF8B8B), fontSize = 12.sp)
+                if (error.isNotBlank()) Text(error, color = Color(0xFFE41E3F), fontSize = 12.sp)
             } },
             confirmButton = { TextButton(enabled = !busy, onClick = {
                 val username = confirmAccountUser
@@ -2318,7 +2342,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                     load("الإدارة")
                 } }
                 if (permanent) adminPasswordAction = perform else perform("")
-            }) { Text(if (busy) "جاري التنفيذ..." else actionLabel, color = Color(0xFFFF8B8B)) } },
+            }) { Text(if (busy) "جاري التنفيذ..." else actionLabel, color = Color(0xFFE41E3F)) } },
             dismissButton = { TextButton(enabled = !busy, onClick = { confirmAccountUser = "" }) { Text(AttaLocale.tr("إغلاق"), color = GoldLight) } }
         )
     }
@@ -2532,7 +2556,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
 
     CompositionLocalProvider(LocalLayoutDirection provides
         (if (AttaLocale.language == "en") LayoutDirection.Ltr else LayoutDirection.Rtl)) {
-        MaterialTheme(colorScheme = darkColorScheme(primary = Gold, background = Black, surface = Panel, onSurface = White, onBackground = White)) {
+        MaterialTheme(colorScheme = lightColorScheme(primary = Gold, onPrimary = Color.White, background = Black, surface = Panel, onSurface = White, onBackground = White, surfaceVariant = Color(0xFFE4E6EB), onSurfaceVariant = Muted, outline = Border)) {
             Box(Modifier.fillMaxSize().background(Black)) {
             Column(if (youtubePipMode) Modifier.size(0.dp) else Modifier.fillMaxSize()
                 .background(Black).safeDrawingPadding().then(chromeGestureModifier)) {
@@ -2613,7 +2637,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                             PremiumAuthTextField(regConfirm, { regConfirm = it }, "تأكيد كلمة المرور", password = true)
                             SignupLegalConsent(regPoliciesAccepted, { regPoliciesAccepted = it },
                                 regTermsAccepted, { regTermsAccepted = it }, { legalDocument = it })
-                            if (!birthDateSignup) Text(AttaLocale.tr("إنشاء حساب بتاريخ الميلاد يحتاج نشر تحديث Cloudflare v1.0.14 أولًا."), color = Color(0xFFFFC78E), fontSize = 12.sp)
+                            if (!birthDateSignup) Text(AttaLocale.tr("إنشاء حساب بتاريخ الميلاد يحتاج نشر تحديث Cloudflare v1.0.14 أولًا."), color = Color(0xFFB26A00), fontSize = 12.sp)
                             PremiumAuthGoldButton("إرسال كود التأكيد", !busy && regPoliciesAccepted && regTermsAccepted && birthDateSignup && regName.trim().length >= 3 && regUsername.matches(Regex("[a-z0-9_]{3,24}")) && attaAgeFromBirthDate(regBirthDate) != null && regEmail.isNotBlank() && regGender in listOf("male", "female") && (regGender != "female" || regHideChoice != null) && regPass.length >= 6 && regPass == regConfirm) {
                                 task {
                                     val body = JSONObject()
@@ -2653,7 +2677,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                             PremiumAuthOutlineButton("الرجوع") { authMode = "register" }
                         } else if (authMode == "googleProfile") {
                             Box(Modifier.fillMaxWidth().border(1.dp, Gold, RoundedCornerShape(16.dp))
-                                .background(Brush.horizontalGradient(listOf(Color(0xFF4F3713), Color(0xFF241909))), RoundedCornerShape(16.dp))
+                                .background(Color(0xFFE7F3FF), RoundedCornerShape(16.dp))
                                 .padding(horizontal = 12.dp, vertical = 18.dp), contentAlignment = Alignment.Center) {
                                 Text(AttaLocale.tr("إنشاء حساب عن طريق Google"), color = GoldLight, fontSize = 20.sp,
                                     fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
@@ -2672,7 +2696,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                 googleTermsAccepted, { googleTermsAccepted = it }, { legalDocument = it })
                             if (!nativeUsernameSignup || !birthDateSignup) Text(
                                 AttaLocale.tr("خادم Cloudflare الحالي لا يعلن دعمه لإكمال تسجيل Google. يجب نشر تحديث الخادم أولًا؛ لن نُنشئ اسم مستخدم تلقائيًا."),
-                                color = Color(0xFFFFC78E), fontSize = 12.sp)
+                                color = Color(0xFFB26A00), fontSize = 12.sp)
                             PremiumAuthGoldButton("تأكيد إنشاء الحساب", !busy && googleIdToken.isNotBlank() &&
                                 googlePoliciesAccepted && googleTermsAccepted) {
                                 when {
@@ -2750,7 +2774,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                         HorizontalDivider(color = Border.copy(alpha = .7f))
                         Text(AttaLocale.tr("العطا"), color = GoldLight, fontSize = 14.sp)
                         if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Gold)
-                        if (error.isNotBlank()) Text(error, color = Color(0xFFFF8888), textAlign = TextAlign.Center)
+                        if (error.isNotBlank()) Text(error, color = Color(0xFFE41E3F), textAlign = TextAlign.Center)
                     }
                 } else {
                     // عنوان دائم ومصادق عليه، مستقل عن علامة التبويب المحددة.
@@ -2821,10 +2845,10 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                     }
                     if (busy || screenLoading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Gold)
                     if (error.isNotBlank()) Row(
-                        Modifier.fillMaxWidth().background(Color(0xFF271818)).padding(horizontal = 12.dp),
+                        Modifier.fillMaxWidth().background(Color(0xFFFFE7EB)).padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(error, color = Color(0xFFFFA0A0), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        Text(error, color = Color(0xFFE41E3F), fontSize = 12.sp, modifier = Modifier.weight(1f))
                         TextButton(enabled = !busy && !screenLoading, onClick = { refresh() }) { Text(AttaLocale.tr("إعادة المحاولة"), color = GoldLight) }
                     }
                     when (tab) {
@@ -2884,21 +2908,21 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                             val reelEntries = remember(reelPosts, rejectedShortIds) {
                                 uploadedPostReels(reelPosts, rejectedShortIds)
                             }
-                            Box(Modifier.weight(1f).fillMaxWidth().background(Black),
+                            Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black),
                                 contentAlignment = Alignment.Center) {
                                 if (reelEntries.isEmpty()) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        SiteIcon("video", size = 46.dp, tint = GoldLight)
+                                        SiteIcon("video", size = 46.dp, tint = Color.White)
                                         Text(
                                             if (screenLoading || reelMoreLoading) "جارٍ البحث عن الفيديوهات في منشورات العطا…"
                                             else if (reelCursor != null) "لم يظهر فيديو في المنشورات التي فُحصت. يمكن البحث في الأقدم."
                                             else "لا توجد فيديوهات مرفوعة أو Shorts مشتركة ضمن المنشورات المتاحة لحسابك.",
-                                            color = GoldLight, textAlign = TextAlign.Center,
+                                            color = Color.White, textAlign = TextAlign.Center,
                                             modifier = Modifier.padding(horizontal = 16.dp)
                                         )
                                         if (reelMoreError.isNotBlank())
-                                            Text(reelMoreError, color = Color(0xFFFFB4AB), fontSize = 12.sp)
+                                            Text(reelMoreError, color = Color(0xFFE41E3F), fontSize = 12.sp)
                                         if (!screenLoading && !reelMoreLoading && reelCursor != null)
                                             TextButton(onClick = {
                                                 task {
@@ -2912,9 +2936,9 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                                         reelMoreError = loadingFailureMessage(e)
                                                     } finally { reelMoreLoading = false }
                                                 }
-                                            }) { Text(AttaLocale.tr("البحث في منشورات أقدم"), color = GoldLight) }
+                                            }) { Text(AttaLocale.tr("البحث في منشورات أقدم"), color = Color.White) }
                                         if (!screenLoading) TextButton(onClick = { navigate("الرئيسية") }) {
-                                            Text(AttaLocale.tr("العودة للرئيسية"), color = GoldLight)
+                                            Text(AttaLocale.tr("العودة للرئيسية"), color = Color.White)
                                         }
                                     }
                                 } else {
@@ -3020,18 +3044,18 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                         Row(verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                             Avatar(myAvatar, displayName.ifBlank { myUsername }, onClick = { navigate("الملف") })
-                                            Text(displayName.ifBlank { myUsername }, color = White,
-                                                fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                                                modifier = Modifier.weight(1f).clickable { navigate("الملف") }, maxLines = 1)
-
-                                        }
-                                        Spacer(Modifier.height(8.dp))
-                                        // أدرج زر النشر داخل مربع الكتابة؛ وأبقِ
-                                        // معالج التحميل والنشر الحالي دون تغيير.
+                                        // كبسولة «بم تفكر؟» رمادية بجانب صورة المستخدم، وزر النشر
+                                        // داخلها؛ معالج التحميل والنشر الحالي دون تغيير.
                                         OutlinedTextField(draft, { draft = it },
-                                            modifier = Modifier.fillMaxWidth().heightIn(min = 76.dp),
-                                            placeholder = { Text(AttaLocale.tr("بم تفكر؟"), fontSize = 14.sp) },
-                                            minLines = 2, shape = RoundedCornerShape(14.dp),
+                                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                            placeholder = { Text(AttaLocale.tr("بم تفكر؟"), color = Muted, fontSize = 14.sp) },
+                                            minLines = 1, shape = RoundedCornerShape(24.dp),
+                                            colors = OutlinedTextFieldDefaults.colors(
+                                                focusedContainerColor = Black, unfocusedContainerColor = Black,
+                                                focusedTextColor = White, unfocusedTextColor = White,
+                                                cursorColor = Gold,
+                                                focusedBorderColor = Color(0xFFE4E6EB),
+                                                unfocusedBorderColor = Color(0xFFE4E6EB)),
                                             trailingIcon = {
                                             Box(Modifier.padding(horizontal = 6.dp)) {
                                                 GoldPublishButton(!busy && (draft.isNotBlank() || pickedUri != null ||
@@ -3078,6 +3102,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                             }
                                         }
                                         })
+                                        }
                                         pickedUri?.let { Text("مرفق: ${it.lastPathSegment ?: "ملف"}", color = GoldLight, fontSize = 11.sp) }
                                         youtubePostDraftId.takeIf { it.isNotBlank() }?.let { videoId ->
                                             Text(if (youtubePostDraftIsShort) "YouTube Short — سيظهر في الريلز"
@@ -3099,14 +3124,15 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                             }
                                         }
                                         Spacer(Modifier.height(8.dp))
+                                        HorizontalDivider(color = Color(0xFFE4E6EB))
                                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            PremiumOutlineAction("image", "صورة") { picker.launch("image/*") }
-                                            PremiumOutlineAction("video", "فيديو") { picker.launch("video/*") }
-                                            PremiumOutlineAction("chart", "استطلاع") {
+                                            ComposerAction("image", "صورة", Color(0xFF45BD62)) { picker.launch("image/*") }
+                                            ComposerAction("video", "فيديو", Color(0xFFF02849)) { picker.launch("video/*") }
+                                            ComposerAction("chart", "استطلاع", Color(0xFFF7B928)) {
                                                 featureMessage = "إنشاء الاستطلاعات يحتاج دعمًا من واجهة السيرفر، ولم يتم تفعيله بعد."
                                             }
-                                            PremiumOutlineAction("smile", "مشاركة مشاعر") {
+                                            ComposerAction("smile", "مشاركة مشاعر", Color(0xFFF7B928)) {
                                                 featureMessage = "مشاركة المشاعر كمنشور خاص لم تُفعّل بعد."
                                             }
                                         }
@@ -3163,7 +3189,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                                     })
                                                 }
                                                 if (isMyPost || canModerate) {
-                                                    DropdownMenuItem(text = { Text(AttaLocale.tr("حذف المنشور"), color = Color(0xFFFF8B8B)) }, onClick = {
+                                                    DropdownMenuItem(text = { Text(AttaLocale.tr("حذف المنشور"), color = Color(0xFFE41E3F)) }, onClick = {
                                                         postMenuExpanded = false; confirmPostDelete = postId
                                                     })
                                                 }
@@ -3181,7 +3207,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                                     })
                                                 }
                                                 if (!isMyPost && canModerate) {
-                                                    DropdownMenuItem(text = { Text(AttaLocale.tr("إيقاف حساب الناشر"), color = Color(0xFFFF8B8B)) }, onClick = {
+                                                    DropdownMenuItem(text = { Text(AttaLocale.tr("إيقاف حساب الناشر"), color = Color(0xFFE41E3F)) }, onClick = {
                                                         postMenuExpanded = false; confirmAccountUser = p.optString("author")
                                                     })
                                                 }
@@ -3310,11 +3336,11 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                                     }
                                                 }
                                             )
-                                            PremiumPostAction("message-circle", p.optInt("commentCount").toString(), Muted) {
+                                            PremiumPostAction("message-circle", "تعليق ${p.optInt("commentCount")}", Muted) {
                                                 showComments = !showComments
                                             }
                                             // أسهم «إعادة» في الموقع هي عنصر المشاركة الوحيد حصريًا.
-                                            PremiumPostAction("repeat", p.optInt("shareCount").toString(), GoldLight) {
+                                            PremiumPostAction("repeat", "مشاركة ${p.optInt("shareCount")}", Muted) {
                                                 task {
                                                     post("/api/post-share", JSONObject().put("postId", postId).put("text", ""))
                                                     if (tab != "الرئيسية") navigate("الرئيسية")
@@ -3325,7 +3351,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                             }
                                         }
                                         PremiumPostAction("bookmark",
-                                            if (p.optBoolean("savedByMe")) "محفوظ" else "حفظ", GoldLight) {
+                                            if (p.optBoolean("savedByMe")) "محفوظ" else "حفظ", Muted) {
                                             task { post("/api/post-save", JSONObject().put("postId", postId)); load(tab) }
                                         }
                                     }
@@ -3438,6 +3464,18 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                             item {
                                 CardBox {
                                     PremiumMenuEntry("settings", "الإعدادات") { navigate("الإعدادات") }
+                                }
+                            }
+                            item {
+                                // أقسام خرجت من التبويبات وتبقى قابلة للوصول من القائمة.
+                                CardBox {
+                                    PremiumMenuEntry("video", "ريلز") { navigate("ريلز") }
+                                    HorizontalDivider(color = Border.copy(alpha = .5f))
+                                    PremiumMenuEntry("book-text", "الأحاديث") { navigate("الأحاديث") }
+                                    HorizontalDivider(color = Border.copy(alpha = .5f))
+                                    PremiumMenuEntry("hand-heart", "الأذكار") { navigate("الأذكار") }
+                                    HorizontalDivider(color = Border.copy(alpha = .5f))
+                                    PremiumMenuEntry("trophy", "الرياضة") { navigate("الرياضة") }
                                 }
                             }
                             item {
@@ -3572,12 +3610,12 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                                 } }) { Text(AttaLocale.tr("إعادة تفعيل"), color = GoldLight) }
                                                 else {
                                                     TextButton(onClick = { confirmAccountAction = "suspend"; confirmAccountUser = username; error = "" }) { Text(AttaLocale.tr("تعطيل"), color = GoldLight) }
-                                                    TextButton(onClick = { confirmAccountAction = "ban"; confirmAccountUser = username; error = "" }) { Text(AttaLocale.tr("حظر"), color = Color(0xFFFF8B8B)) }
+                                                    TextButton(onClick = { confirmAccountAction = "ban"; confirmAccountUser = username; error = "" }) { Text(AttaLocale.tr("حظر"), color = Color(0xFFE41E3F)) }
                                                 }
                                                 if (adminRole == "super_admin") TextButton(onClick = {
                                                     confirmAccountAction = "delete_user"; confirmAccountUser = username
                                                     accountDeleteProgress = ""; error = ""
-                                                }) { Text(AttaLocale.tr("حذف نهائي"), color = Color(0xFFFF8B8B)) }
+                                                }) { Text(AttaLocale.tr("حذف نهائي"), color = Color(0xFFE41E3F)) }
                                                 if (adminRole == "super_admin") {
                                                     TextButton(onClick = { adminEditUser = username; adminEditUserName = u.optString("displayName") }) { Text(AttaLocale.tr("تعديل الاسم"), color = GoldLight) }
                                                     TextButton(onClick = { task {
@@ -3610,7 +3648,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                         if (adminRole == "super_admin" && target != adminSummary.optString("owner") && target != myUsername) TextButton(onClick = {
                                             confirmAccountAction = "delete_user"; confirmAccountUser = target
                                             accountDeleteProgress = ""
-                                        }) { Text(AttaLocale.tr("مراجعة وتنفيذ الحذف"), color = Color(0xFFFF8B8B)) }
+                                        }) { Text(AttaLocale.tr("مراجعة وتنفيذ الحذف"), color = Color(0xFFE41E3F)) }
                                         else Text(AttaLocale.tr("حساب المدير الرئيسي محمي دائمًا."), color = Muted)
                                     }
                                 }
@@ -3624,7 +3662,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                         val author = report.optString("targetUsername")
                                         if (author.isNotBlank()) TextButton(onClick = { openPublicProfile(author) }) { Text(AttaLocale.tr("مراجعة حساب الناشر"), color = GoldLight) }
                                         if (adminRole == "super_admin" && report.optString("targetType") == "post") TextButton(onClick = { confirmPostDelete = report.optString("targetId") }) {
-                                            Text(AttaLocale.tr("حذف المنشور المخالف"), color = Color(0xFFFF8B8B))
+                                            Text(AttaLocale.tr("حذف المنشور المخالف"), color = Color(0xFFE41E3F))
                                         }
                                         TextButton(enabled = !busy, onClick = { task {
                                             post("/api/admin/action", JSONObject().put("action", "resolve_report").put("reportId", report.optString("id")))
@@ -3643,7 +3681,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                         Text(p.optString("text"), color = White)
                                         if (adminRole == "super_admin") TextButton(onClick = { adminEditPost = p.optString("id"); adminEditPostText = p.optString("text") }) { Text(AttaLocale.tr("تعديل المنشور"), color = GoldLight) }
                                         if (adminRole == "super_admin") TextButton(onClick = { confirmPostDelete = p.optString("id") }) {
-                                            Text(AttaLocale.tr("حذف المنشور"), color = Color(0xFFFF8B8B))
+                                            Text(AttaLocale.tr("حذف المنشور"), color = Color(0xFFE41E3F))
                                         }
                                     }
                                 }
@@ -3817,7 +3855,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                             items(notifications, key = { it.optString("id").ifBlank { it.hashCode().toString() } }) { n ->
                                 val unread = !n.optBoolean("read", false)
                                 Column(Modifier.fillMaxWidth()
-                                    .background(if (unread) Color(0xFF171A19) else Panel,
+                                    .background(if (unread) Color(0xFFE7F3FF) else Panel,
                                         RoundedCornerShape(16.dp))
                                     .border(if (unread) 1.dp else .5.dp,
                                         if (unread) Gold.copy(alpha = .78f) else Border.copy(alpha = .5f),
@@ -3867,7 +3905,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                             }
                             items(groups) { g -> CardBox {
                                 Text(g.optString("name"), color = GoldLight, fontWeight = FontWeight.Bold)
-                                Text("الأعضاء: ${g.optJSONArray("members")?.length() ?: 0}", color = Color.LightGray)
+                                Text("الأعضاء: ${g.optJSONArray("members")?.length() ?: 0}", color = Muted)
                             } }
                         }
                         "يوتيوب" -> LazyColumn(Modifier.weight(1f).padding(8.dp), state = youtubeListState,
@@ -3906,8 +3944,8 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                             }, shape = RoundedCornerShape(18.dp),
                                                 border = BorderStroke(1.dp, if (selected) Gold else Border),
                                                 colors = ButtonDefaults.outlinedButtonColors(
-                                                    containerColor = if (selected) Color(0xFF3D2D13) else Panel,
-                                                    contentColor = if (selected) GoldLight else Muted),
+                                                    containerColor = if (selected) Gold else Panel,
+                                                    contentColor = if (selected) Color.White else Muted),
                                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
                                                 modifier = Modifier.height(34.dp)) {
                                                 Text(category, fontSize = 12.sp, maxLines = 1)
@@ -3967,7 +4005,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                 Text(v.optString("title"), color = GoldLight, fontWeight = FontWeight.SemiBold,
                                     fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.clickable(onClick = pickVideo))
-                                Text(v.optString("channel"), color = Color.LightGray, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(v.optString("channel"), color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 if (id.matches(Regex("[A-Za-z0-9_-]{11}"))) {
                                     IconButton(modifier = Modifier.size(48.dp)
                                         .semantics { contentDescription = "اختيار مشاركة كمنشور أو في الريلز" },
@@ -4116,7 +4154,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                             (tab != "الرسائل" || chatWith.isBlank()),
                         enter = expandVertically() + fadeIn(),
                         exit = shrinkVertically() + fadeOut()
-                    ) { PremiumBottomNav(tab, ::navigate) }
+                    ) { PremiumBottomNav(tab, ::navigate, unreadNotifications = notifications.count { !it.optBoolean("read", false) }) }
                 }
 
             }
@@ -4148,12 +4186,12 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                 FloatingVideoContainer(expandedYoutube, youtubePipMode,
                     if (compactYoutubeLayout) 0.dp else 47.dp) { hostModifier, onMiniDrag ->
                     val currentMiniDrag by rememberUpdatedState(onMiniDrag)
-                    Column(hostModifier.clip(if (youtubePipMode) RectangleShape else RoundedCornerShape(10.dp)).background(Black)
+                    Column(hostModifier.clip(if (youtubePipMode) RectangleShape else RoundedCornerShape(10.dp)).background(Color.Black)
                         .then(if (youtubePipMode) Modifier else Modifier.border(.7.dp,Border,RoundedCornerShape(10.dp)))) {
                         if (!youtubePipMode) {
                             Row(Modifier.fillMaxWidth().height(28.dp).padding(horizontal = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
-                                Text(AttaLocale.tr("يوتيوب"), color = GoldLight, fontSize = 10.sp,
+                                Text(AttaLocale.tr("يوتيوب"), color = Color.White, fontSize = 10.sp,
                                     modifier = Modifier.weight(1f).clickable { navigate("يوتيوب") })
                                 if (onMiniDrag != null) Box(Modifier.size(width = 42.dp, height = 28.dp)
                                     .pointerInput(Unit) {
@@ -4162,7 +4200,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                             currentMiniDrag?.invoke(dragAmount.x, dragAmount.y)
                                         }
                                     }, contentAlignment = Alignment.Center) {
-                                    Text("⠿", color = GoldLight, fontSize = 18.sp, lineHeight = 20.sp)
+                                    Text("⠿", color = Color.White, fontSize = 18.sp, lineHeight = 20.sp)
                                 }
                                 IconButton(onClick = { youtubePlayRequested = false; activeYoutubePostId = "" }, modifier = Modifier.size(28.dp)) {
                                     SiteIcon("x", size = 16.dp)
@@ -4178,13 +4216,13 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                 activeYoutubePostVideoId.isNotBlank() && !youtubePipMode) {
                 val landscapePost = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
                 BackHandler { activeYoutubePostId = ""; activeYoutubePostVideoId = "" }
-                Column(Modifier.fillMaxSize().background(Black).safeDrawingPadding()) {
+                Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
                     if (!landscapePost) Row(Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { activeYoutubePostId = ""; activeYoutubePostVideoId = "" }) {
                             SiteIcon("x", tint = Color.White, size = 25.dp)
                         }
-                        Text(AttaLocale.tr("فيديو المنشور"), color = GoldLight, fontSize = 16.sp,
+                        Text(AttaLocale.tr("فيديو المنشور"), color = Color.White, fontSize = 16.sp,
                             fontWeight = FontWeight.Bold)
                     }
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -4222,11 +4260,11 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
 }
 
 
-/** عنوان ذهبي مميز للمالك فقط؛ ويمنح الخادم الصلاحيات لا العلامات المحلية. */
+/** عنوان مميز للمالك فقط؛ ويمنح الخادم الصلاحيات لا العلامات المحلية. */
 @Composable
 private fun AdminOwnerHero(accountName: String, avatarUrl: String, username: String) {
     Column(Modifier.fillMaxWidth()
-        .background(Brush.linearGradient(listOf(Color(0xFF17150E), Color(0xFF090D10))),
+        .background(Brush.linearGradient(listOf(Color(0xFFE7F3FF), Panel)),
             RoundedCornerShape(20.dp))
         .border(1.dp, Gold.copy(alpha = .68f), RoundedCornerShape(20.dp))
         .padding(17.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -4242,7 +4280,7 @@ private fun AdminOwnerHero(accountName: String, avatarUrl: String, username: Str
                 Text(AttaLocale.tr("لوحة القيادة"), color = GoldLight,
                     fontWeight = FontWeight.ExtraBold, fontSize = 23.sp)
                 Text(AttaLocale.tr("تواصل العطا • الإدارة الرئيسية"),
-                    color = Color(0xFFD6C8A4), fontSize = 12.sp)
+                    color = Muted, fontSize = 12.sp)
             }
         }
         HorizontalDivider(color = Gold.copy(alpha = .28f))
@@ -4260,7 +4298,7 @@ private fun AdminOwnerHero(accountName: String, avatarUrl: String, username: Str
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(AttaLocale.tr("👑 المدير الرئيسي"), color = GoldLight,
                     fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                Text(AttaLocale.tr("وصول معتمد"), color = Color(0xFFDBCBA9), fontSize = 10.sp)
+                Text(AttaLocale.tr("وصول معتمد"), color = Muted, fontSize = 10.sp)
             }
         }
     }
@@ -4287,29 +4325,29 @@ private fun AdminStatisticsPanel(summary: JSONObject) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             pair.forEach { (label, key) ->
                 Column(Modifier.weight(1f).padding(vertical = 4.dp)
-                    .background(Color(0xFF11171A), RoundedCornerShape(14.dp))
+                    .background(Panel, RoundedCornerShape(14.dp))
                     .border(.8.dp, Gold.copy(alpha = .25f), RoundedCornerShape(14.dp))
                     .padding(horizontal = 12.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(counts.optInt(key).toString(), color = GoldLight,
                         fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-                    Text(label, color = Color(0xFFBFC4C6), fontSize = 12.sp, maxLines = 2)
+                    Text(label, color = Muted, fontSize = 12.sp, maxLines = 2)
                 }
             }
         }
     }
     Text(AttaLocale.tr("آخر ٧ أيام • بتوقيت الرياض"), color = GoldLight, fontSize = 13.sp)
-    Text(AttaLocale.tr("ذهبي: مستخدمون جدد   •   أزرق: منشورات"), color = Muted, fontSize = 11.sp)
+    Text(AttaLocale.tr("أزرق: مستخدمون جدد   •   أزرق فاتح: منشورات"), color = Muted, fontSize = 11.sp)
     val daily = summary.arr("daily")
     val maximum = daily.maxOfOrNull { maxOf(it.optInt("users"), it.optInt("posts")) }?.coerceAtLeast(1) ?: 1
     daily.forEach { day ->
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(day.optString("date").takeLast(5), color = Muted, fontSize = 11.sp, modifier = Modifier.width(46.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Box(Modifier.fillMaxWidth().height(6.dp).background(Color(0xFF242A2D), RoundedCornerShape(4.dp))) {
-                    if (day.optInt("users") > 0) Box(Modifier.fillMaxWidth(day.optInt("users").toFloat() / maximum).height(6.dp).background(GoldLight, RoundedCornerShape(4.dp)))
+                Box(Modifier.fillMaxWidth().height(6.dp).background(Color(0xFFE4E6EB), RoundedCornerShape(4.dp))) {
+                    if (day.optInt("users") > 0) Box(Modifier.fillMaxWidth(day.optInt("users").toFloat() / maximum).height(6.dp).background(Gold, RoundedCornerShape(4.dp)))
                 }
-                Box(Modifier.fillMaxWidth().height(6.dp).background(Color(0xFF242A2D), RoundedCornerShape(4.dp))) {
+                Box(Modifier.fillMaxWidth().height(6.dp).background(Color(0xFFE4E6EB), RoundedCornerShape(4.dp))) {
                     if (day.optInt("posts") > 0) Box(Modifier.fillMaxWidth(day.optInt("posts").toFloat() / maximum).height(6.dp).background(Color(0xFF6DB8E7), RoundedCornerShape(4.dp)))
                 }
             }

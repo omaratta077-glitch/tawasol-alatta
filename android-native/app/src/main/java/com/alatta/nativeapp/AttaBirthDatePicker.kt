@@ -4,6 +4,7 @@ import android.app.DatePickerDialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,7 +36,8 @@ internal fun AttaBirthDatePicker(value: String, onChange: (String) -> Unit) {
     val initial = try { LocalDate.parse(value) } catch (_: Exception) { today.minusYears(20) }
     OutlinedButton(
         modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
-        border = BorderStroke(1.dp, Color(0xFFE6B94E)),
+        border = BorderStroke(1.dp, Color(0xFFCED0D4)),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Color(0xFF050505)),
         onClick = {
             DatePickerDialog(context, { _, year, month, day ->
                 val picked = LocalDate.of(year, month + 1, day)
@@ -49,7 +51,7 @@ internal fun AttaBirthDatePicker(value: String, onChange: (String) -> Unit) {
     ) {
         Text(if (value.isBlank()) "تاريخ الميلاد"
              else "تاريخ الميلاد: ${value.substring(8, 10)}/${value.substring(5, 7)}/${value.substring(0, 4)}",
-             color = if (value.isBlank()) Color(0xFFD0C7B6) else Color(0xFFE6B94E),
+             color = if (value.isBlank()) Color(0xFF65676B) else Color(0xFF050505),
              fontSize = 14.sp, textAlign = TextAlign.Center)
     }
 }

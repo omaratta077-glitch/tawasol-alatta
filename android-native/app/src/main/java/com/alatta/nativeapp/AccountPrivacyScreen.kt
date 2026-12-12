@@ -25,24 +25,24 @@ internal fun AccountPrivacyScreen(
     var reason by remember { mutableStateOf("") }
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(AttaLocale.tr("الخصوصية وحقوق الحساب"), color = PremiumGoldLight, style = MaterialTheme.typography.titleLarge)
+        Text(AttaLocale.tr("الخصوصية وحقوق الحساب"), color = PremiumGold, style = MaterialTheme.typography.titleLarge)
         LegalLinks { document = it }
         Text(AttaLocale.tr("نسخة السياسة: ${AttaPrivacy.VERSION}"), color = PremiumMuted)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(AttaLocale.tr("إشعارات الرسائل والمكالمات والتفاعلات"), Modifier.weight(1f), color = Color.White)
+            Text(AttaLocale.tr("إشعارات الرسائل والمكالمات والتفاعلات"), Modifier.weight(1f), color = Color(0xFF050505))
             Switch(notifications, onCheckedChange = { if (!busy) onNotifications(it) }, enabled = !busy)
         }
         Text(AttaLocale.tr("المزود على هذا الهاتف: $provider. تُرسل الإشعارات عند وصول نشاط جديد؛ يمكنك إيقافها هنا أو من إعدادات النظام."), color = PremiumMuted)
         HorizontalDivider()
-        Text(AttaLocale.tr("حذف الحساب والبيانات"), color = PremiumGoldLight)
-        Text(AttaLocale.tr("يمكنك إرسال طلب حذف حسابك والمنشورات والوسائط والرسائل والروابط المرتبطة به. تراجعه الإدارة للتحقق من الملكية وتنفّذ الحذف من الآلية نفسها. إرسال الطلب لا يحذف الحساب فورًا."), color = Color.White)
+        Text(AttaLocale.tr("حذف الحساب والبيانات"), color = PremiumGold)
+        Text(AttaLocale.tr("يمكنك إرسال طلب حذف حسابك والمنشورات والوسائط والرسائل والروابط المرتبطة به. تراجعه الإدارة للتحقق من الملكية وتنفّذ الحذف من الآلية نفسها. إرسال الطلب لا يحذف الحساب فورًا."), color = Color(0xFF050505))
         if (deletionRequest?.optString("status") == "pending") {
-            Text("طلبك قيد المعالجة • ${deletionRequest.optString("id").take(8)}", color = PremiumGoldLight)
+            Text("طلبك قيد المعالجة • ${deletionRequest.optString("id").take(8)}", color = PremiumGold)
             OutlinedButton(onClick = onCancelDeletion, enabled = !busy) { Text(AttaLocale.tr("إلغاء طلب الحذف")) }
         } else Button(onClick = { confirmation = ""; reason = ""; deleteDialog = true }, enabled = !busy) { Text(AttaLocale.tr("طلب حذف حسابي")) }
         TextButton(onClick = onRefresh, enabled = !busy) { Text(AttaLocale.tr("تحديث حالة الطلب")) }
         HorizontalDivider()
-        TextButton(onClick = { withdrawDialog = true }, enabled = !busy) { Text(AttaLocale.tr("سحب الموافقة وتسجيل الخروج"), color = PremiumGoldLight) }
+        TextButton(onClick = { withdrawDialog = true }, enabled = !busy) { Text(AttaLocale.tr("سحب الموافقة وتسجيل الخروج"), color = PremiumGold) }
     }
     document?.let { LegalDocument(it) { document = null } }
     if (deleteDialog) AlertDialog(onDismissRequest = { if (!busy) deleteDialog = false },

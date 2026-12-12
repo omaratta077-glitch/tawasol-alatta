@@ -18,13 +18,13 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipRect
 
 /**
- * تأثير اللمعة الذهبية المشترك، بتنسيق يحاكي «attaGoldShine» في الموقع:
+ * تأثير لمعة زرقاء خفيفة مشترك (الاسم التاريخي attaGoldShine باقٍ حتى لا تنكسر الاستدعاءات)، بتنسيق يحاكي «attaGoldShine» في الموقع:
  * ::after بعرض 24% وارتفاع 180%، مع top:-40% وleft:-28%.
- * تدرّج خطي من شفاف إلى أبيض .48 ثم شفاف،
+ * تدرّج خطي من شفاف إلى أزرق فيسبوك بشفافية .16 ثم شفاف، آمن على الأزرار البيضاء والرمادية والزرقاء،
  * وميل skewX(-22deg)، ليعبر الزر كله خلال 55% من دورة مدتها 4.6 ثانية،
  * ثم يبقى الشريط خارج الزر حتى تبدأ الدورة التالية.
  *
- * يُرسم التأثير على الأزرار الذهبية الأساسية الموجودة فقط. يمنع التنفيذ المشترك
+ * يُرسم التأثير على الأزرار الأساسية الموجودة فقط. يمنع التنفيذ المشترك
  * إنشاء مؤقتات منفصلة لكل شاشة أو إضافة عروض Android جديدة.
  * لا تنشئ الأزرار المعطلة حركة متكررة بلا نهاية.
  */
@@ -70,7 +70,7 @@ internal fun Modifier.attaGoldShine(enabled: Boolean = true): Modifier =
                 drawPath(
                     path,
                     Brush.horizontalGradient(
-                        colors = listOf(Color.Transparent, Color.White.copy(alpha = .48f), Color.Transparent),
+                        colors = listOf(Color.Transparent, Color(0xFF1877F2).copy(alpha = .16f), Color.Transparent),
                         startX = left + minOf(topShift, bottomShift),
                         endX = left + maxOf(topShift, bottomShift) + band
                     )

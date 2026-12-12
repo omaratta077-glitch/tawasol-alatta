@@ -61,8 +61,8 @@ import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val prayerTeal = Color(0xFF24190E)
-private val prayerSoft = Color(0xFFDEC98C)
+private val prayerTint = Color(0xFFE7F3FF)
+private val prayerSoft = Color(0xFF65676B)
 private val prayerShape = RoundedCornerShape(22.dp)
 private val arabic = Locale("ar")
 
@@ -73,15 +73,15 @@ private fun PrayerCard(
     goldStyle: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    // صباحًا ومساءً: الأسود والذهبي فقط، دون تغيير محتوى الذكر أو واجهات الصلاة الأخرى.
-    val panelColor = if (goldStyle) Color(0xFF090A0A) else PremiumPanel
-    val borderColor = if (goldStyle) PremiumGold else PremiumBorder.copy(alpha = .55f)
+    // بطاقات بيضاء بحدود رمادية فاتحة على طراز فيسبوك، دون تغيير محتوى الذكر أو واجهات الصلاة الأخرى.
+    val panelColor = Color.White
+    val borderColor = PremiumBorder
     Column(modifier.fillMaxWidth().clip(prayerShape).background(panelColor)
         .border(1.dp, borderColor, prayerShape).padding(innerPadding),
         verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
 }
 
-/** زخرفة مطابقة لفكرة الإطار والخطوط الذهبية بالصورة، في الهيدر فقط. */
+/** زخرفة إطار وخطوط زرقاء في الهيدر فقط. */
 @Composable
 private fun AzkarHeaderPlaque(modifier: Modifier = Modifier, label: String = "الأذكار", inCard: Boolean = false) {
     @Composable fun Ornament() {
@@ -90,11 +90,11 @@ private fun AzkarHeaderPlaque(modifier: Modifier = Modifier, label: String = "ا
             val cx = size.width / 2f
             val thickness = 1.25.dp.toPx()
             drawLine(PremiumGold, Offset(0f, cy), Offset(size.width, cy), thickness)
-            drawCircle(PremiumGoldLight, radius = 3.2.dp.toPx(),
+            drawCircle(PremiumGold, radius = 3.2.dp.toPx(),
                 center = Offset(cx, cy), style = Stroke(thickness))
-            drawLine(PremiumGoldLight, Offset(cx, cy - 5.dp.toPx()),
+            drawLine(PremiumGold, Offset(cx, cy - 5.dp.toPx()),
                 Offset(cx + 4.dp.toPx(), cy), thickness)
-            drawLine(PremiumGoldLight, Offset(cx, cy + 5.dp.toPx()),
+            drawLine(PremiumGold, Offset(cx, cy + 5.dp.toPx()),
                 Offset(cx - 4.dp.toPx(), cy), thickness)
         }
     }
@@ -104,11 +104,11 @@ private fun AzkarHeaderPlaque(modifier: Modifier = Modifier, label: String = "ا
         Ornament()
         Box(Modifier.widthIn(max = if (inCard) 230.dp else 300.dp)
             .clip(RoundedCornerShape(50))
-            .background(Color(0xFF090A0A))
-            .border(1.dp, PremiumGoldLight, RoundedCornerShape(50))
+            .background(Color.White)
+            .border(1.dp, PremiumBorder, RoundedCornerShape(50))
             .padding(horizontal = if (inCard) 12.dp else 18.dp, vertical = 5.dp),
             contentAlignment = Alignment.Center) {
-            Text(label, color = PremiumGoldLight, fontWeight = FontWeight.Bold,
+            Text(label, color = PremiumGold, fontWeight = FontWeight.Bold,
                 fontSize = if (inCard) 15.sp else 18.sp,
                 lineHeight = if (inCard) 20.sp else 23.sp,
                 textAlign = TextAlign.Center,
@@ -128,34 +128,34 @@ private fun AzkarHomeLantern() {
         val h = size.height
         val stroke = Stroke(2.dp.toPx())
         val center = w / 2f
-        val gold = PremiumGoldLight
+        val accent = PremiumGold
         drawCircle(
             brush = Brush.radialGradient(
-                listOf(Color(0x77F2BE44), Color(0x10E6B94E), Color.Transparent),
+                listOf(Color(0x331877F2), Color(0x141877F2), Color.Transparent),
                 center = Offset(center, h * .58f), radius = w * .70f
             ),
             radius = w * .70f, center = Offset(center, h * .58f)
         )
-        drawLine(gold, Offset(center, 0f), Offset(center, h * .12f), stroke.width)
-        drawCircle(gold, radius = w * .045f, center = Offset(center, h * .13f), style = stroke)
+        drawLine(accent, Offset(center, 0f), Offset(center, h * .12f), stroke.width)
+        drawCircle(accent, radius = w * .045f, center = Offset(center, h * .13f), style = stroke)
         drawPath(Path().apply {
             moveTo(w * .25f, h * .31f)
             quadraticBezierTo(center, h * .07f, w * .75f, h * .31f)
             lineTo(w * .75f, h * .80f)
             lineTo(w * .25f, h * .80f)
             close()
-        }, gold, style = stroke)
+        }, accent, style = stroke)
         drawRect(
-            brush = Brush.verticalGradient(listOf(Color(0x55F8C951), Color(0x22C78D26))),
+            brush = Brush.verticalGradient(listOf(Color(0x331877F2), Color(0x141877F2))),
             topLeft = Offset(w * .29f, h * .34f),
             size = Size(w * .42f, h * .44f)
         )
         for (i in 1..3) {
             val x = w * (0.25f + i * .125f)
-            drawLine(gold.copy(alpha = .75f), Offset(x, h * .34f), Offset(x, h * .78f), stroke.width * .65f)
+            drawLine(accent.copy(alpha = .75f), Offset(x, h * .34f), Offset(x, h * .78f), stroke.width * .65f)
         }
-        drawLine(gold, Offset(w * .19f, h * .82f), Offset(w * .81f, h * .82f), stroke.width * 2f)
-        drawLine(gold, Offset(w * .12f, h * .89f), Offset(w * .88f, h * .89f), stroke.width * 2f)
+        drawLine(accent, Offset(w * .19f, h * .82f), Offset(w * .81f, h * .82f), stroke.width * 2f)
+        drawLine(accent, Offset(w * .12f, h * .89f), Offset(w * .88f, h * .89f), stroke.width * 2f)
     }
 }
 
@@ -163,14 +163,14 @@ private fun AzkarHomeLantern() {
 private fun AzkarHomeAction(label: String, icon: String, onClick: () -> Unit) {
     val shape = RoundedCornerShape(28.dp)
     Row(Modifier.fillMaxWidth().height(54.dp).clip(shape)
-        .background(Brush.horizontalGradient(listOf(Color(0xFF11100D), Color(0xFF08090A))))
-        .border(1.3.dp, PremiumGoldLight, shape)
+        .background(Brush.horizontalGradient(listOf(Color.White, Color(0xFFF0F2F5))))
+        .border(1.3.dp, PremiumBorder, shape)
         .clickable(onClick = onClick).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center) {
-        SiteIcon(icon, tint = PremiumGoldLight, size = 20.dp)
+        SiteIcon(icon, tint = PremiumGold, size = 20.dp)
         Spacer(Modifier.width(7.dp))
-        Text(label, color = PremiumGoldLight, fontSize = 14.sp,
+        Text(label, color = PremiumGold, fontSize = 14.sp,
             fontWeight = FontWeight.Bold, maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
@@ -250,46 +250,46 @@ internal fun AzkarPrayerScreen(modifier: Modifier = Modifier, onSharePost: (Stri
         }
         AlertDialog(
             onDismissRequest = { shareChoice = null },
-            containerColor = PremiumBackground,
-            titleContentColor = PremiumGoldLight,
-            textContentColor = PremiumMuted,
+            containerColor = Color.White,
+            titleContentColor = Color(0xFF050505),
+            textContentColor = Color(0xFF050505),
             shape = RoundedCornerShape(22.dp),
             title = { Text(AttaLocale.tr("مشاركة الأذكار"), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                    Text(selectedEntry.title, color = PremiumGoldLight,
+                    Text(selectedEntry.title, color = PremiumGold,
                         textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     OutlinedButton(onClick = { sharePost(false) },
                         modifier = Modifier.fillMaxWidth(),
                         border = androidx.compose.foundation.BorderStroke(1.dp, PremiumGold),
                         shape = RoundedCornerShape(14.dp)) {
-                        SiteIcon("share", tint = PremiumGoldLight, size = 20.dp)
+                        SiteIcon("share", tint = PremiumGold, size = 20.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text(AttaLocale.tr("مشاركة الذكر كمنشور"), color = PremiumGoldLight)
+                        Text(AttaLocale.tr("مشاركة الذكر كمنشور"), color = PremiumGold)
                     }
                     OutlinedButton(onClick = { sharePost(true) },
                         modifier = Modifier.fillMaxWidth(),
                         border = androidx.compose.foundation.BorderStroke(1.dp, PremiumGold),
                         shape = RoundedCornerShape(14.dp)) {
                         Text(AttaLocale.tr("مشاركة ${selectedGroup.title} كاملة كمنشور"),
-                            color = PremiumGoldLight, maxLines = 2)
+                            color = PremiumGold, maxLines = 2)
                     }
                     Button(onClick = {
                         shareChoice = null
                         onShareImagePost(selectedGroup, selectedEntry)
                     }, modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = PremiumGold, contentColor = Color.Black),
+                            containerColor = PremiumGold, contentColor = Color.White),
                         shape = RoundedCornerShape(14.dp)) {
-                        SiteIcon("image", tint = Color.Black, size = 20.dp)
+                        SiteIcon("image", tint = Color.White, size = 20.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text(AttaLocale.tr("نشر الذكر بصورة ذهبية داخل العطا"))
+                        Text(AttaLocale.tr("نشر الذكر بصورة داخل العطا"))
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { shareChoice = null }) {
-                    Text(AttaLocale.tr("إلغاء"), color = PremiumGoldLight)
+                    Text(AttaLocale.tr("إلغاء"), color = PremiumGold)
                 }
             }
         )
@@ -437,24 +437,24 @@ internal fun AzkarPrayerScreen(modifier: Modifier = Modifier, onSharePost: (Stri
         if (finished != null) {
             AlertDialog(
                 onDismissRequest = { completionGroup = null },
-                title = { Text(AttaLocale.tr("✦ مبارك إتمام ${finished.title} ✦"), color = PremiumGoldLight, textAlign = TextAlign.Center) },
+                title = { Text(AttaLocale.tr("✦ مبارك إتمام ${finished.title} ✦"), color = PremiumGold, textAlign = TextAlign.Center) },
                 text = {
                     Column(horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(AttaLocale.tr("شهادة إتمام الأذكار"), color = PremiumGoldLight, fontSize = 21.sp,
+                        Text(AttaLocale.tr("شهادة إتمام الأذكار"), color = PremiumGold, fontSize = 21.sp,
                             fontWeight = FontWeight.Bold)
                         Text(AttaLocale.tr("أكملت ${finished.entries.size} ذكرًا ودعاءً، بمجموع ${finished.entries.sumOf { it.target }} تكرارًا مسجلًا."),
-                            color = Color.White, textAlign = TextAlign.Center)
-                        Text(AttaLocale.tr("نسأل الله أن يتقبل منك ويضاعف أجرك."), color = PremiumGoldLight,
+                            color = Color(0xFF050505), textAlign = TextAlign.Center)
+                        Text(AttaLocale.tr("نسأل الله أن يتقبل منك ويضاعف أجرك."), color = PremiumGold,
                             textAlign = TextAlign.Center)
                         Text(AttaLocale.tr("الأجور المعيّنة لا تُجمع حسابيًا؛ لأنها مرتبطة بشروط الأحاديث والنية والقبول. راجع فضل كل ذكر ومصدره في بطاقته."),
-                            fontSize = 12.sp, color = Color.White, textAlign = TextAlign.Center)
+                            fontSize = 12.sp, color = Color(0xFF050505), textAlign = TextAlign.Center)
                     }
                 },
                 confirmButton = { TextButton(onClick = { completionGroup = null }) {
-                    Text(AttaLocale.tr("الحمد لله"), color = PremiumGoldLight)
+                    Text(AttaLocale.tr("الحمد لله"), color = PremiumGold)
                 } },
-                containerColor = PremiumBackground
+                containerColor = Color.White
             )
         }
     }
@@ -477,31 +477,31 @@ internal fun AzkarPrayerScreen(modifier: Modifier = Modifier, onSharePost: (Stri
                 Spacer(Modifier.width(7.dp))
                 AzkarHeaderPlaque(Modifier.weight(1f))
                 IconButton(onClick = { page = "home" }) {
-                    SiteIcon("arrow-left", tint = PremiumGoldLight, size = 22.dp)
+                    SiteIcon("arrow-left", tint = PremiumGold, size = 22.dp)
                 }
             } else {
                 if (page != "home") IconButton(onClick = { page = "home" }) {
                     SiteIcon("arrow-left", size = 22.dp)
                 }
                 Text(when (page) { "times" -> "مواقيت الصلاة"; "settings" -> "إعدادات الأذان"; else -> "الأذكار والعبادات" },
-                    Modifier.weight(1f), color = PremiumGoldLight,
+                    Modifier.weight(1f), color = PremiumGold,
                     fontWeight = FontWeight.Bold, fontSize = 19.sp,
                     maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
         if (group != null) Spacer(Modifier.fillMaxWidth().padding(horizontal = 14.dp)
             .height(1.dp).background(PremiumGold.copy(alpha = .35f)))
-        if (message.isNotBlank()) Row(Modifier.fillMaxWidth().background(prayerTeal).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(message, Modifier.weight(1f), color = Color.White, fontSize = 13.sp)
+        if (message.isNotBlank()) Row(Modifier.fillMaxWidth().background(prayerTint).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(message, Modifier.weight(1f), color = Color(0xFF050505), fontSize = 13.sp)
             IconButton(onClick = { message = "" }, modifier = Modifier.size(32.dp)) { SiteIcon("x", size = 18.dp) }
         }
         if (playing) Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(AttaLocale.tr("صوت الأذان يعمل الآن"), Modifier.weight(1f), color = prayerSoft)
-            TextButton(onClick = { context.stopService(Intent(context, AdhanPlaybackService::class.java)) }) { Text(AttaLocale.tr("إيقاف الأذان"), color = PremiumGoldLight) }
+            TextButton(onClick = { context.stopService(Intent(context, AdhanPlaybackService::class.java)) }) { Text(AttaLocale.tr("إيقاف الأذان"), color = PremiumGold) }
         }
         if (group != null) {
             val entries = group.entries
-            val goldStyle = true // كل أقسام الأذكار بنفس التنسيق الذهبي، دون تغيير البيانات أو العدادات
+            val goldStyle = true // كل أقسام الأذكار بنفس التنسيق الأبيض/الأزرق، دون تغيير البيانات أو العدادات
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 7.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -515,7 +515,7 @@ internal fun AzkarPrayerScreen(modifier: Modifier = Modifier, onSharePost: (Stri
                             Box(Modifier.size(27.dp).clip(CircleShape).background(PremiumPanel)
                                 .border(1.dp, PremiumGold, CircleShape),
                                 contentAlignment = Alignment.Center) {
-                                Text("+", color = PremiumGoldLight, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text("+", color = PremiumGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             }
                         }
                         Box(Modifier.size(44.dp).clickable {
@@ -526,7 +526,7 @@ internal fun AzkarPrayerScreen(modifier: Modifier = Modifier, onSharePost: (Stri
                             Box(Modifier.size(27.dp).clip(CircleShape).background(PremiumPanel)
                                 .border(1.dp, PremiumGold, CircleShape),
                                 contentAlignment = Alignment.Center) {
-                                Text("−", color = PremiumGoldLight, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text("−", color = PremiumGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             }
                         }
                         Text(AttaLocale.tr("${entries.size} ذكرًا ودعاءً • التقدّم محفوظ لليوم"), Modifier.weight(1f),
@@ -547,17 +547,17 @@ internal fun AzkarPrayerScreen(modifier: Modifier = Modifier, onSharePost: (Stri
                                 )
                                 if (count >= entry.target) {
                                     SiteIcon("check", modifier = Modifier.align(Alignment.CenterEnd),
-                                        tint = PremiumGoldLight, size = 22.dp)
+                                        tint = PremiumGold, size = 22.dp)
                                 }
                             }
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("${index + 1} • ${entry.title}",
                                     Modifier.wrapContentWidth().clip(RoundedCornerShape(12.dp))
-                                        .background(prayerTeal.copy(alpha = .55f))
+                                        .background(prayerTint.copy(alpha = .55f))
                                         .border(1.dp, PremiumBorder, RoundedCornerShape(12.dp))
                                         .padding(horizontal = 12.dp, vertical = 9.dp),
-                                    color = PremiumGoldLight, fontWeight = FontWeight.Bold)
+                                    color = PremiumGold, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.weight(1f))
                                 if (count >= entry.target) SiteIcon("check", tint = prayerSoft, size = 22.dp)
                             }
@@ -565,32 +565,32 @@ internal fun AzkarPrayerScreen(modifier: Modifier = Modifier, onSharePost: (Stri
                         // الاستعاذة تُعرض مستقلة قبل الآيتين دون تعديل النص القرآني المخزّن.
                         if (entry.id == "kursi" || entry.id == "baqarah-ending") {
                             Text(AttaLocale.tr("أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ"),
-                                color = PremiumGoldLight, fontSize = (fontSize * 0.83f).sp,
+                                color = PremiumGold, fontSize = (fontSize * 0.83f).sp,
                                 lineHeight = (fontSize * 1.35f).sp,
                                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                         }
-                        Text(entry.text, color = Color.White, fontSize = fontSize.sp,
+                        Text(entry.text, color = Color(0xFF050505), fontSize = fontSize.sp,
                             lineHeight = (fontSize * 1.75f).sp, textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth())
                         val virtue = entry.verifiedVirtue()
                         if (virtue.isNotBlank()) Text(AttaLocale.tr("فضل الذكر: $virtue"),
-                            color = PremiumGoldLight, fontSize = 12.sp)
+                            color = PremiumGold, fontSize = 12.sp)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = { shareChoice = group to entry }) {
-                                SiteIcon("share", tint = if (goldStyle) PremiumGoldLight else PremiumGold, size = 21.dp)
+                                SiteIcon("share", tint = if (goldStyle) PremiumGold else PremiumGold, size = 21.dp)
                             }
                             Box(Modifier.size(108.dp).clip(CircleShape)
-                                .background(if (goldStyle) Color(0xFF11100D) else prayerTeal)
+                                .background(prayerTint)
                                 .then(if (goldStyle) Modifier.border(1.dp, PremiumGold, CircleShape) else Modifier)
                                 .clickable(enabled = count < entry.target) {
                                 val nextCount = (count + 1).coerceAtMost(entry.target)
                                 counts[key] = nextCount; local.edit().putInt(key, nextCount).apply()
                             }.semantics { contentDescription = "تكرار ${entry.title}: $count من ${entry.target}" }, contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator(progress = { count.toFloat() / entry.target }, modifier = Modifier.fillMaxSize().padding(5.dp), color = PremiumGold, trackColor = Color.White.copy(alpha = .10f), strokeWidth = 3.dp)
+                                CircularProgressIndicator(progress = { count.toFloat() / entry.target }, modifier = Modifier.fillMaxSize().padding(5.dp), color = PremiumGold, trackColor = Color(0xFFE4E6EB), strokeWidth = 3.dp)
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     // 100 / 100 يظل داخل الدائرة، حتى عند تفعيل خط هاتف كبير.
                                     Text("$count / ${entry.target}",
-                                        color = PremiumGoldLight,
+                                        color = PremiumGold,
                                         fontSize = when {
                                             entry.target >= 100 -> 14.sp
                                             entry.target >= 10 -> 16.sp
@@ -601,12 +601,12 @@ internal fun AzkarPrayerScreen(modifier: Modifier = Modifier, onSharePost: (Stri
                                         softWrap = false,
                                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp))
                                     Text(if (count >= entry.target) "اكتمل الذكر" else "اضغط للتكرار",
-                                        color = Color.White, fontSize = 10.sp,
+                                        color = Color(0xFF050505), fontSize = 10.sp,
                                         maxLines = 1, textAlign = TextAlign.Center)
                                 }
                             }
                             TextButton(onClick = { counts[key] = 0; local.edit().putInt(key, 0).apply() }) {
-                                SiteIcon("repeat", tint = if (goldStyle) PremiumGoldLight else PremiumGold, size = 21.dp)
+                                SiteIcon("repeat", tint = if (goldStyle) PremiumGold else PremiumGold, size = 21.dp)
                             }
                         }
                     }
@@ -615,29 +615,29 @@ internal fun AzkarPrayerScreen(modifier: Modifier = Modifier, onSharePost: (Stri
         } else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (page == "home" || page == "times") {
                 item {
-                    val goldHome = true // البيت ومواقيت الصلاة يشتركان في الخلفية الذهبية
+                    val goldHome = true // البيت ومواقيت الصلاة يشتركان في البطاقة البيضاء
                     val summaryShape = RoundedCornerShape(28.dp)
                     Box(Modifier.fillMaxWidth().clip(summaryShape)
-                        .background(Color(0xFF0B0B0A))
-                        .border(1.6.dp, PremiumGoldLight, summaryShape)) {
+                        .background(Color.White)
+                        .border(1.6.dp, PremiumBorder, summaryShape)) {
                         // أصل مرئي مخزّن داخل APK: مصحف وفانوس ونافذة مضيئة، يعمل بلا إنترنت.
                         Image(painter = painterResource(R.drawable.azkar_prayer_backdrop),
                             contentDescription = null,
                             // اعرض الرسم المتجهي كاملًا داخل البطاقة دون الاقتصاص من المصحف أو الفانوس.
                             contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
                             modifier = Modifier.matchParentSize())
-                        Column(Modifier.fillMaxWidth().padding(16.dp),
+                        Column(Modifier.fillMaxWidth().background(Color.White.copy(alpha = .92f)).padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                             PrayerSymbol("mosque", if (goldHome) 32.dp else 48.dp,
-                                if (goldHome) PremiumGoldLight else PremiumGold)
+                                if (goldHome) PremiumGold else PremiumGold)
                             Column(Modifier.weight(1f)) {
-                                if (goldHome) Text(AttaLocale.tr("موقعي الحالي"), color = PremiumGoldLight,
+                                if (goldHome) Text(AttaLocale.tr("موقعي الحالي"), color = PremiumGold,
                                     fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                 Text(if (settings.confirmedPlace) settings.place.name else "اختر مدينتك",
                                     Modifier.clickable { chooseCity = true },
-                                    color = if (goldHome) PremiumGoldLight else prayerSoft, fontSize = 14.sp)
+                                    color = if (goldHome) PremiumGold else prayerSoft, fontSize = 14.sp)
                             }
                         }
                         if (goldHome) Spacer(Modifier.fillMaxWidth().height(1.dp)
@@ -647,18 +647,18 @@ internal fun AzkarPrayerScreen(modifier: Modifier = Modifier, onSharePost: (Stri
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Text(if (settings.confirmedPlace && next != null)
                                     "الصلاة القادمة • ${next.title}" else "مواقيت الصلاة والأذان",
-                                    color = Color.White, fontSize = if (goldHome) 18.sp else 17.sp,
+                                    color = Color(0xFF050505), fontSize = if (goldHome) 18.sp else 17.sp,
                                     fontWeight = if (goldHome) FontWeight.Bold else FontWeight.Normal)
                                 if (settings.confirmedPlace && next != null) {
-                                    Text(formatPrayerTime(next.at, zone), color = PremiumGoldLight,
+                                    Text(formatPrayerTime(next.at, zone), color = PremiumGold,
                                         fontSize = if (goldHome) 36.sp else 39.sp,
                                         fontWeight = FontWeight.Bold)
                                     val remaining = ((next.at - now).coerceAtLeast(0) / 1000)
                                     Text(String.format(arabic, "المتبقي %02d:%02d:%02d",
                                         remaining / 3600, remaining / 60 % 60, remaining % 60),
-                                        color = Color.White, fontSize = 15.sp)
+                                        color = Color(0xFF050505), fontSize = 15.sp)
                                 } else Text(AttaLocale.tr("حدد المدينة لعرض المواقيت الصحيحة"),
-                                    color = PremiumGoldLight, fontSize = 16.sp)
+                                    color = PremiumGold, fontSize = 16.sp)
                             }
                             // تبقى صورة المصحف والفانوس في الجانب المقابل للنص الحي.
                             Spacer(Modifier.width(106.dp))
@@ -667,17 +667,17 @@ internal fun AzkarPrayerScreen(modifier: Modifier = Modifier, onSharePost: (Stri
                             " • " + runCatching {
                                 HijrahDate.from(date).format(DateTimeFormatter.ofPattern("d MMMM yyyy", arabic)) + " هـ"
                             }.getOrDefault(""),
-                            color = if (goldHome) PremiumGoldLight else prayerSoft, fontSize = 12.sp)
+                            color = if (goldHome) PremiumGold else prayerSoft, fontSize = 12.sp)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(if (active) "الأذان مفعّل" else "الأذان متوقف",
-                                Modifier.weight(1f), color = Color.White, fontSize = 14.sp)
+                                Modifier.weight(1f), color = Color(0xFF050505), fontSize = 14.sp)
                             Switch(active,
                                 colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color(0xFF141007),
-                                    checkedTrackColor = PremiumGoldLight,
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = PremiumGold,
                                     checkedBorderColor = PremiumGold,
                                     uncheckedThumbColor = PremiumMuted,
-                                    uncheckedTrackColor = Color(0xFF101112),
+                                    uncheckedTrackColor = Color(0xFFE4E6EB),
                                     uncheckedBorderColor = PremiumBorder
                                 ),
                                 onCheckedChange = {
@@ -688,7 +688,7 @@ internal fun AzkarPrayerScreen(modifier: Modifier = Modifier, onSharePost: (Stri
                         }
                     }
                 }
-                if (calculated.isFailure && settings.confirmedPlace) item { Text(AttaLocale.tr("تعذر حساب المواقيت؛ راجع الموقع وطريقة الحساب."), color = Color(0xFFFFB4AB)) }
+                if (calculated.isFailure && settings.confirmedPlace) item { Text(AttaLocale.tr("تعذر حساب المواقيت؛ راجع الموقع وطريقة الحساب."), color = Color(0xFFB3261E)) }
             }
             if (page == "home") {
                 item {
@@ -712,26 +712,26 @@ internal fun AzkarPrayerScreen(modifier: Modifier = Modifier, onSharePost: (Stri
                             val tileShape = RoundedCornerShape(24.dp)
                             Column(Modifier.weight(1f).heightIn(min = 165.dp).clip(tileShape)
                                 .background(if (featured)
-                                    Brush.verticalGradient(listOf(Color(0xFFFFDE77), Color(0xFFE3A52D)))
-                                else Brush.verticalGradient(listOf(Color(0xFF141413), Color(0xFF07090A))))
-                                .border(1.3.dp, PremiumGoldLight, tileShape)
+                                    Brush.verticalGradient(listOf(Color(0xFF1877F2), Color(0xFF166FE5)))
+                                else Brush.verticalGradient(listOf(Color.White, Color(0xFFF0F2F5))))
+                                .border(1.3.dp, PremiumBorder, tileShape)
                                 .attaGoldShine(featured)
                                 .clickable { page = category.id }
                                 .padding(horizontal = 8.dp, vertical = 15.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                 Box(Modifier.size(65.dp).clip(CircleShape)
-                                    .background(if (featured) Color(0xFF15110D) else Color(0xFF17140F))
+                                    .background(if (featured) Color(0x33FFFFFF) else Color(0xFFE7F3FF))
                                     .border(1.1.dp, PremiumGold, CircleShape),
                                     contentAlignment = Alignment.Center) {
-                                    PrayerSymbol(category.symbol, 34.dp, PremiumGoldLight)
+                                    PrayerSymbol(category.symbol, 34.dp, PremiumGold)
                                 }
                                 Text(category.title,
-                                    color = if (featured) Color(0xFF100F0A) else PremiumGoldLight,
+                                    color = if (featured) Color.White else PremiumGold,
                                     fontWeight = FontWeight.Bold, fontSize = 17.sp,
                                     maxLines = 2, textAlign = TextAlign.Center)
                                 Text(category.subtitle,
-                                    color = if (featured) Color(0xFF3C2C13) else PremiumMuted,
+                                    color = if (featured) Color.White else PremiumMuted,
                                     fontSize = 12.sp, textAlign = TextAlign.Center,
                                     maxLines = 3)
                             }
@@ -741,18 +741,18 @@ internal fun AzkarPrayerScreen(modifier: Modifier = Modifier, onSharePost: (Stri
                 }
             }
             if (page == "times") {
-                item { TextButton(onClick = { chooseCity = true }) { Text(AttaLocale.tr("تغيير المدينة • ${settings.place.zone}"), color = PremiumGoldLight) } }
+                item { TextButton(onClick = { chooseCity = true }) { Text(AttaLocale.tr("تغيير المدينة • ${settings.place.zone}"), color = PremiumGold) } }
                 items(prayerNames.keys.toList(), key = { it }) { id ->
                     val moment = moments.firstOrNull { it.id == id }
                     PrayerCard {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            PrayerSymbol(if (id in setOf("fajr", "maghrib", "isha")) "moon" else "sun", 26.dp, PremiumGoldLight)
-                            Text(prayerNames.getValue(id), Modifier.weight(1f).padding(start = 10.dp), color = Color.White, fontSize = 17.sp)
-                            Text(if (settings.confirmedPlace && moment != null) formatPrayerTime(moment.at, zone) else "—", color = PremiumGoldLight, fontSize = 18.sp)
+                            PrayerSymbol(if (id in setOf("fajr", "maghrib", "isha")) "moon" else "sun", 26.dp, PremiumGold)
+                            Text(prayerNames.getValue(id), Modifier.weight(1f).padding(start = 10.dp), color = Color(0xFF050505), fontSize = 17.sp)
+                            Text(if (settings.confirmedPlace && moment != null) formatPrayerTime(moment.at, zone) else "—", color = PremiumGold, fontSize = 18.sp)
                             if (id != "sunrise") Checkbox(id in settings.prayers,
                                 colors = CheckboxDefaults.colors(
-                                    checkedColor = PremiumGold, uncheckedColor = PremiumGoldLight,
-                                    checkmarkColor = Color(0xFF0B0A08)),
+                                    checkedColor = PremiumGold, uncheckedColor = PremiumGold,
+                                    checkmarkColor = Color.White),
                                 onCheckedChange = { checked ->
                                     save(settings.copy(prayers =
                                         if (checked) settings.prayers + id else settings.prayers - id))
@@ -764,76 +764,76 @@ internal fun AzkarPrayerScreen(modifier: Modifier = Modifier, onSharePost: (Stri
                 item {
                     Button(onClick = { page = "settings" }, modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = PremiumGold,
-                            contentColor = Color(0xFF0A0907))) {
+                            contentColor = Color.White)) {
                         Text(AttaLocale.tr("ضبط الأذان وطريقة الحساب"), fontWeight = FontWeight.Bold)
                     }
                 }
             }
             if (page == "settings") {
                 item { PrayerCard {
-                    Text(AttaLocale.tr("الموقع والحساب"), color = PremiumGoldLight, fontWeight = FontWeight.Bold)
+                    Text(AttaLocale.tr("الموقع والحساب"), color = PremiumGold, fontWeight = FontWeight.Bold)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(AttaLocale.tr("تحديد موقعي تلقائيًا"), Modifier.weight(1f), color = Color.White)
+                        Text(AttaLocale.tr("تحديد موقعي تلقائيًا"), Modifier.weight(1f), color = Color(0xFF050505))
                         Switch(settings.automaticLocation, enabled = !locating, onCheckedChange = {
                             if (it) automaticLocation() else { locationJob?.cancel(); save(settings.copy(automaticLocation = false)) }
                         })
                     }
                     Text(AttaLocale.tr("بإذنك، يُحدَّد موقعك أثناء استخدام التطبيق ويُحفظ محليًا لحساب المواقيت. يتحدث عند فتح التطبيق، ولا يُرسل إلى خادم العطا. يعمل الموقع التقريبي أيضًا."), color = PremiumMuted, fontSize = 12.sp)
-                    TextButton(onClick = { automaticLocation() }, enabled = !locating) { Text(if (locating) "جارٍ تحديد الموقع…" else "تحديد موقعي الآن", color = PremiumGoldLight) }
+                    TextButton(onClick = { automaticLocation() }, enabled = !locating) { Text(if (locating) "جارٍ تحديد الموقع…" else "تحديد موقعي الآن", color = PremiumGold) }
 
-                    TextButton(onClick = { chooseCity = true }) { Text(if (settings.confirmedPlace) "المدينة: ${settings.place.name}" else "اختيار المدينة", color = Color.White) }
+                    TextButton(onClick = { chooseCity = true }) { Text(if (settings.confirmedPlace) "المدينة: ${settings.place.name}" else "اختيار المدينة", color = Color(0xFF050505)) }
                     Text(AttaLocale.tr("${settings.place.zone} • تتبع المنطقة الزمنية والتوقيت الصيفي تلقائيًا"), color = PremiumMuted, fontSize = 12.sp)
-                    TextButton(onClick = { chooseMethod = true }) { Text(AttaLocale.tr("طريقة الحساب: ${prayerMethods[settings.method]}"), color = Color.White) }
+                    TextButton(onClick = { chooseMethod = true }) { Text(AttaLocale.tr("طريقة الحساب: ${prayerMethods[settings.method]}"), color = Color(0xFF050505)) }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(AttaLocale.tr("حساب العصر الحنفي"), Modifier.weight(1f), color = Color.White)
+                        Text(AttaLocale.tr("حساب العصر الحنفي"), Modifier.weight(1f), color = Color(0xFF050505))
                         Switch(settings.hanafi, onCheckedChange = { save(settings.copy(hanafi = it)) })
                     }
                     Text(AttaLocale.tr("الحساب الافتراضي للعصر: الشافعي/المالكي/الحنبلي. أم القرى تضيف 30 دقيقة للعشاء في رمضان حسب التقويم الهجري المحسوب."), color = PremiumMuted, fontSize = 12.sp)
                 } }
                 item { PrayerCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(AttaLocale.tr("تفعيل الأذان"), Modifier.weight(1f), color = PremiumGoldLight, fontWeight = FontWeight.Bold)
+                        Text(AttaLocale.tr("تفعيل الأذان"), Modifier.weight(1f), color = PremiumGold, fontWeight = FontWeight.Bold)
                         Switch(active, onCheckedChange = { if (it) enableAdhan() else { enableAfterLocation = false; save(settings.copy(enabled = false)) } })
                     }
                     Text(AttaLocale.tr("اختر الصلوات من صفحة المواقيت. يعمل الأذان محليًا دون إنترنت وبمستوى صوت المنبّه الذي تحدده في الهاتف."), color = PremiumMuted, fontSize = 13.sp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(AttaLocale.tr("عرض الأذان فوق شاشة القفل"), Modifier.weight(1f), color = Color.White)
+                        Text(AttaLocale.tr("عرض الأذان فوق شاشة القفل"), Modifier.weight(1f), color = Color(0xFF050505))
                         Switch(settings.lockScreen, onCheckedChange = { save(settings.copy(lockScreen = it)) })
                     }
                     Text(AttaLocale.tr("يظهر عند موعد الصلاة حتى والشاشة مطفّية، حسب أذونات الهاتف. زر الإيقاف متاح على شاشة الأذان وفي التنبيه."), color = PremiumMuted, fontSize = 12.sp)
                     if (settings.lockScreen && Build.VERSION.SDK_INT >= 34 && !AdhanScheduler.fullScreenAllowed(context)) TextButton(onClick = {
                         runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}"))) }
                             .onFailure { message = "افتح إعدادات التطبيق واسمح بتنبيهات ملء الشاشة للأذان" }
-                    }) { Text(AttaLocale.tr("السماح بالظهور على شاشة القفل"), color = PremiumGoldLight) }
+                    }) { Text(AttaLocale.tr("السماح بالظهور على شاشة القفل"), color = PremiumGold) }
 
                     TextButton(onClick = {
                         context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
-                    }) { Text(AttaLocale.tr("إعدادات التنبيهات في أندرويد"), color = PremiumGoldLight) }
-                    if (Build.VERSION.SDK_INT >= 31 && !AdhanScheduler.exactAllowed(context)) TextButton(onClick = { startAction("enable") }) { Text(AttaLocale.tr("السماح بالمنبّهات والتذكيرات"), color = PremiumGoldLight) }
+                    }) { Text(AttaLocale.tr("إعدادات التنبيهات في أندرويد"), color = PremiumGold) }
+                    if (Build.VERSION.SDK_INT >= 31 && !AdhanScheduler.exactAllowed(context)) TextButton(onClick = { startAction("enable") }) { Text(AttaLocale.tr("السماح بالمنبّهات والتذكيرات"), color = PremiumGold) }
                     Text(AttaLocale.tr("على بعض الهواتف، راجع تشغيل التطبيق في الخلفية إذا تأخر الأذان. لا يغيّر التطبيق وضع عدم الإزعاج أو مستوى صوتك."), color = PremiumMuted, fontSize = 12.sp)
-                    TextButton(onClick = { page = "times" }) { Text(AttaLocale.tr("اختيار الصلوات"), color = PremiumGoldLight) }
+                    TextButton(onClick = { page = "times" }) { Text(AttaLocale.tr("اختيار الصلوات"), color = PremiumGold) }
                 } }
                 item { PrayerCard {
-                    Text(AttaLocale.tr("صوت الأذان"), color = PremiumGoldLight, fontWeight = FontWeight.Bold)
+                    Text(AttaLocale.tr("صوت الأذان"), color = PremiumGold, fontWeight = FontWeight.Bold)
                     Text(when { settings.soundUri.isNotBlank() -> "ملف صوتي اخترته من الهاتف"
                         settings.voiceName.isNotBlank() -> "${settings.voiceName} • محفوظ دون إنترنت"
-                        else -> "صوت الأذان المضمّن • متاح دون إنترنت" }, color = Color.White)
+                        else -> "صوت الأذان المضمّن • متاح دون إنترنت" }, color = Color(0xFF050505))
                     AdhanVoiceSelector(settings, onSelect = { voice -> save(settings.copy(soundUri = "", voiceId = voice.id, voiceName = voice.name, voiceSha256 = voice.sha256)) }, onMessage = { message = it })
                     PrayerAudioPicker(settings.soundUri, onPick = { save(settings.copy(soundUri = it, voiceId = "", voiceName = "", voiceSha256 = "")) }, onMessage = { message = it })
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { if (playing) context.stopService(Intent(context, AdhanPlaybackService::class.java)) else startAction("preview") }) { Text(if (playing) "إيقاف الصوت" else "تجربة الأذان") }
-                        TextButton(onClick = { save(settings.copy(soundUri = "", voiceId = "", voiceName = "", voiceSha256 = "")) }) { Text(AttaLocale.tr("الصوت الافتراضي"), color = PremiumGoldLight) }
+                        TextButton(onClick = { save(settings.copy(soundUri = "", voiceId = "", voiceName = "", voiceSha256 = "")) }) { Text(AttaLocale.tr("الصوت الافتراضي"), color = PremiumGold) }
                     }
                 } }
                 item { PrayerCard {
-                    Text(AttaLocale.tr("تعديل الدقائق"), color = PremiumGoldLight, fontWeight = FontWeight.Bold)
+                    Text(AttaLocale.tr("تعديل الدقائق"), color = PremiumGold, fontWeight = FontWeight.Bold)
                     Text(AttaLocale.tr("للمطابقة مع تقويم مسجدك؛ لا تغيّر القيم إلا عند الحاجة."), color = PremiumMuted, fontSize = 12.sp)
                     alarmPrayerIds.forEach { id ->
                         val offset = settings.offsets[id] ?: 0
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(prayerNames.getValue(id), Modifier.weight(1f), color = Color.White)
+                            Text(prayerNames.getValue(id), Modifier.weight(1f), color = Color(0xFF050505))
                             IconButton(onClick = { save(settings.copy(offsets = settings.offsets + (id to (offset - 1).coerceAtLeast(-30)))) }) { Text("−", color = PremiumGold, fontSize = 23.sp) }
-                            Text(AttaLocale.tr("$offset د"), color = Color.White, modifier = Modifier.width(49.dp), textAlign = TextAlign.Center)
+                            Text(AttaLocale.tr("$offset د"), color = Color(0xFF050505), modifier = Modifier.width(49.dp), textAlign = TextAlign.Center)
                             IconButton(onClick = { save(settings.copy(offsets = settings.offsets + (id to (offset + 1).coerceAtMost(30)))) }) { Text("+", color = PremiumGold, fontSize = 23.sp) }
                         }
                     }
@@ -874,7 +874,7 @@ private fun PrayerAudioPicker(uri: String, onPick: (String) -> Unit, onMessage: 
             onPick(chosen.toString())
         }.onFailure { onMessage("تعذر الاحتفاظ بإذن الملف. اختر ملف صوت من مساحة الهاتف؛ الصوت الافتراضي متاح.") }
     }
-    TextButton(onClick = { picker.launch(arrayOf("audio/*")) }) { Text(AttaLocale.tr("اختيار صوت من الهاتف"), color = PremiumGoldLight) }
+    TextButton(onClick = { picker.launch(arrayOf("audio/*")) }) { Text(AttaLocale.tr("اختيار صوت من الهاتف"), color = PremiumGold) }
 }
 
 @Composable
@@ -907,7 +907,7 @@ private fun PrayerCustomCityDialog(initial: PrayerPlace, onDismiss: () -> Unit, 
             OutlinedTextField(lon, { lon = it }, label = { Text(AttaLocale.tr("خط الطول • 46.6753")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
             OutlinedTextField(zone, { zone = it.trim() }, label = { Text(AttaLocale.tr("المنطقة الزمنية • Asia/Riyadh")) }, singleLine = true)
             Text(AttaLocale.tr("استخدم إحداثيات المدينة والمنطقة الزمنية الصحيحة لضبط التوقيت الصيفي تلقائيًا. لا نطلب إذن موقع الهاتف."), color = PremiumMuted, fontSize = 12.sp)
-            if (error.isNotBlank()) Text(error, color = Color(0xFFFFB4AB))
+            if (error.isNotBlank()) Text(error, color = Color(0xFFB3261E))
         }
     }, confirmButton = { TextButton(onClick = {
         runCatching { PrayerPlace(name.trim(), lat.toDouble(), lon.toDouble(), zone, initial.method).validate() }

@@ -71,7 +71,7 @@ internal fun YacineCatalogProbeDialog(channels: List<FootballChannel>, owner: St
     Dialog(onDismissRequest = { if (!bindBusy) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize().safeDrawingPadding(), color = PremiumBackground) {
             Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(AttaLocale.tr("تجربة قائمة ياسين من الهاتف"), color = PremiumGoldLight, fontSize = 19.sp)
+                Text(AttaLocale.tr("تجربة قائمة ياسين من الهاتف"), color = PremiumGold, fontSize = 19.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(enabled = !bindBusy, onClick = onDismiss) { Text(AttaLocale.tr("إغلاق")) }
                     TextButton(enabled = result != null && !busy, onClick = {
@@ -95,8 +95,8 @@ internal fun YacineCatalogProbeDialog(channels: List<FootballChannel>, owner: St
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                     Text(AttaLocale.tr("جارٍ طلب القائمة…"), color = PremiumMuted, fontSize = 13.sp)
                 }
-                if (section.isNotBlank()) Text(section, color = PremiumGoldLight, fontSize = 15.sp)
-                if (bindMessage.isNotBlank()) Text(bindMessage, color = PremiumGoldLight, fontSize = 13.sp)
+                if (section.isNotBlank()) Text(section, color = PremiumGold, fontSize = 15.sp)
+                if (bindMessage.isNotBlank()) Text(bindMessage, color = PremiumGold, fontSize = 13.sp)
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     item {
                         Text(AttaLocale.tr("الردود المرمّزة تستخدم إعداد القراءة المحلي. نسخ النتيجة يضم الرد وتوقيته حتى 16 ألف حرف، دون الإعداد."),
@@ -110,25 +110,25 @@ internal fun YacineCatalogProbeDialog(channels: List<FootballChannel>, owner: St
                                 Text(if (kind == YacineCatalogProbe.Kind.CHANNELS && current.state == YacineCatalogProbe.State.LIST)
                                     "وصلت قائمة قابلة للقراءة. يمكنك نسخ الرقم أو ربط قناة محفوظة." else current.message,
                                     color = if (current.state in setOf(YacineCatalogProbe.State.LIST,
-                                    YacineCatalogProbe.State.EMPTY)) PremiumGoldLight else Color(0xFFFFB4A9), fontSize = 14.sp)
+                                    YacineCatalogProbe.State.EMPTY)) PremiumGold else Color(0xFFB3261E), fontSize = 14.sp)
                                 Text("GET " + current.sourceBase.ifBlank { YacineCatalogProbe.BASE } + current.path,
                                     color = PremiumMuted, fontSize = 12.sp)
                                 if (current.attempts.isNotEmpty()) {
                                     Text(AttaLocale.tr("تفاصيل محاولة كل خادم (لا تُغيّر القنوات):"),
-                                        color = PremiumGoldLight, fontSize = 13.sp)
+                                        color = PremiumGold, fontSize = 13.sp)
                                     current.attempts.forEachIndexed { index, attempt ->
                                         Text("${index + 1}. ${attempt.summary()}",
                                             color = if (attempt.state in setOf(YacineCatalogProbe.State.LIST,
-                                                YacineCatalogProbe.State.EMPTY)) PremiumGoldLight
-                                                else Color(0xFFFFB4A9),
+                                                YacineCatalogProbe.State.EMPTY)) PremiumGold
+                                                else Color(0xFFB3261E),
                                             fontSize = 12.sp)
                                     }
                                 }
-                                current.code?.let { Text("HTTP " + it, color = Color.White, fontSize = 13.sp) }
+                                current.code?.let { Text("HTTP " + it, color = Color(0xFF050505), fontSize = 13.sp) }
                                 if (current.responseDecoded) Text(AttaLocale.tr("تم فك ترميز الرد إلى JSON."),
-                                    color = PremiumGoldLight, fontSize = 12.sp)
+                                    color = PremiumGold, fontSize = 12.sp)
                                 if (current.serverMessage.isNotBlank()) Text(AttaLocale.tr("رسالة الجهة المجيبة: ") + current.serverMessage,
-                                    color = Color.White, fontSize = 13.sp)
+                                    color = Color(0xFF050505), fontSize = 13.sp)
                                 Text(AttaLocale.tr("نوع الرد: ") + current.contentType.ifBlank { "غير محدد" } +
                                     " • المقروء: " + current.bytes + " بايت • " + current.elapsedMs + " ms",
                                     color = PremiumMuted, fontSize = 12.sp)
@@ -146,9 +146,9 @@ internal fun YacineCatalogProbeDialog(channels: List<FootballChannel>, owner: St
                         }
                         items(current.entries, key = { it.id }) { entry ->
                             FootballPanel {
-                                Text(entry.name, color = Color.White, fontSize = 15.sp)
+                                Text(entry.name, color = Color(0xFF050505), fontSize = 15.sp)
                                 Text((if (kind == YacineCatalogProbe.Kind.CATEGORIES) "رقم القسم: " else "رقم القناة: ") + entry.id,
-                                    color = PremiumGoldLight, fontSize = 13.sp)
+                                    color = PremiumGold, fontSize = 13.sp)
                                 if (kind == YacineCatalogProbe.Kind.CATEGORIES) {
                                     TextButton(enabled = !busy, onClick = { load(YacineCatalogProbe.Kind.CHANNELS, entry) }) {
                                         Text(AttaLocale.tr("جلب قنوات القسم"))

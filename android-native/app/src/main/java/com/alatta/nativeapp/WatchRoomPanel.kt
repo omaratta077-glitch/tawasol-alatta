@@ -91,7 +91,7 @@ internal fun WatchRoomPanel(token: String, channels: List<FootballChannel>, call
         if (WatchRoomController.status.isNotBlank()) Text(WatchRoomController.status, color = PremiumMuted, fontSize = 11.sp)
     } else if (expanded) FootballPanel {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(AttaLocale.tr("غرفة المشاهدة • ${room?.members?.size ?: 1}/6"), color = PremiumGoldLight, modifier = Modifier.weight(1f), fontSize = 13.sp)
+            Text(AttaLocale.tr("غرفة المشاهدة • ${room?.members?.size ?: 1}/6"), color = PremiumGold, modifier = Modifier.weight(1f), fontSize = 13.sp)
             TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "تصغير" else "إظهار") }
         }
         Text(WatchRoomController.status, color = PremiumMuted, fontSize = 11.sp)
@@ -100,7 +100,7 @@ internal fun WatchRoomPanel(token: String, channels: List<FootballChannel>, call
                 WatchVideoStage(room, WatchRoomController.engine, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
             room?.let { state ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(state.code, color = PremiumGoldLight, modifier = Modifier.weight(1f), fontSize = 20.sp)
+                    Text(state.code, color = PremiumGold, modifier = Modifier.weight(1f), fontSize = 20.sp)
                     TextButton(onClick = { clipboard.setText(AnnotatedString(state.code)) }) { Text(AttaLocale.tr("نسخ الكود")) }
                     IconButton(onClick = { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "انضم لغرفة المشاهدة في العطا. الكود: ${state.code}")
@@ -125,7 +125,7 @@ internal fun WatchRoomPanel(token: String, channels: List<FootballChannel>, call
                 Text(AttaLocale.tr("صوت الأصحاب"), color = PremiumMuted, fontSize = 11.sp)
                 Slider(WatchRoomController.volume, onValueChange = { WatchRoomController.adjustVolume(it) }, modifier = Modifier.weight(1f))
             }
-        } else TextButton(onClick = { WatchRoomController.stop(context) }) { Text(AttaLocale.tr("مغادرة"), color = Color(0xFFFF9090)) }
+        } else TextButton(onClick = { WatchRoomController.stop(context) }) { Text(AttaLocale.tr("مغادرة"), color = Color(0xFFB3261E)) }
     }
     if (dialog) AlertDialog(onDismissRequest = { dialog = false }, title = { Text(AttaLocale.tr("مشاهدة مع الأصحاب")) }, text = {
         Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -146,7 +146,7 @@ internal fun WatchRoomPanel(token: String, channels: List<FootballChannel>, call
                     if (pasted == null) error = "انسخ كود الغرفة أو رسالة دعوتها أولًا" else { code = pasted; error = "" }
                 }) { Text(AttaLocale.tr("لصق")) } })
             OutlinedButton(enabled = !callInProgress, onClick = { join("join") }, modifier = Modifier.fillMaxWidth()) { Text(AttaLocale.tr("دخول الغرفة")) }
-            if (error.isNotBlank()) Text(error, color = Color(0xFFFF9090), fontSize = 12.sp)
+            if (error.isNotBlank()) Text(error, color = Color(0xFFB3261E), fontSize = 12.sp)
         }
     }, confirmButton = { TextButton(onClick = { dialog = false }) { Text(AttaLocale.tr("رجوع")) } })
     pipFailure?.let { YtvPlayerErrorDialog(it, onDismiss = { pipFailure = null }) }
@@ -157,7 +157,7 @@ private fun WatchAction(icon: String, label: String, enabled: Boolean, action: (
     IconButton(enabled = enabled, onClick = action, modifier = Modifier.semantics { contentDescription = label }) {
         SiteIcon(if (icon == "phone-off") "phone" else icon, size = 21.dp,
             modifier = if (icon == "phone-off") Modifier.rotate(135f) else Modifier,
-            tint = if (icon == "phone-off") Color(0xFFFF8080) else PremiumGoldLight)
+            tint = if (icon == "phone-off") Color(0xFFB3261E) else PremiumGold)
     }
 }
 
@@ -171,7 +171,7 @@ internal fun WatchVideoStage(room: WatchRoom, engine: WatchRoomEngine?, modifier
                 Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp)).background(Color(0xFF15191C)), contentAlignment = Alignment.Center) {
                     if (engine != null && member.cameraOn && !(member.peerId == room.myPeerId && WatchRoomController.cameraOff))
                         WatchVideoTile(member.peerId, engine)
-                    else Text(member.name.take(1), color = PremiumGoldLight, fontSize = 24.sp)
+                    else Text(member.name.take(1), color = Color.White, fontSize = 24.sp)
                     Text(member.name + if (!member.micOn) " • صامت" else "", color = Color.White, fontSize = 10.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color.Black.copy(alpha = .65f)).padding(3.dp))
@@ -194,13 +194,13 @@ internal fun WatchRoomCallBubble(onReturn: () -> Unit) {
     val person = room?.members?.firstOrNull { it.peerId != room.myPeerId } ?: room?.members?.firstOrNull()
     FloatingCallBubble { host ->
         Box(host.shadow(8.dp, CircleShape).clip(CircleShape).background(Color(0xFF191C20))
-            .border(2.dp, PremiumGoldLight, CircleShape).semantics { contentDescription = "العودة لمكالمة غرفة المشاهدة؛ اسحب لتحريكها" }
+            .border(2.dp, PremiumGold, CircleShape).semantics { contentDescription = "العودة لمكالمة غرفة المشاهدة؛ اسحب لتحريكها" }
             .clickable { WatchRoomController.expanded = true; onReturn() }, contentAlignment = Alignment.Center) {
             if (!person?.avatar.isNullOrBlank()) ProfileMediaImage(media(person!!.avatar), person.name,
                 Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            else Text(person?.name?.take(1) ?: "ع", color = PremiumGoldLight, fontSize = 27.sp)
-            Box(Modifier.align(Alignment.BottomCenter).size(22.dp).clip(CircleShape).background(PremiumGoldLight), contentAlignment = Alignment.Center) {
-                SiteIcon(if (WatchRoomController.muted) "mic-off" else "video", size = 13.dp, tint = Color.Black)
+            else Text(person?.name?.take(1) ?: "ع", color = Color.White, fontSize = 27.sp)
+            Box(Modifier.align(Alignment.BottomCenter).size(22.dp).clip(CircleShape).background(PremiumGold), contentAlignment = Alignment.Center) {
+                SiteIcon(if (WatchRoomController.muted) "mic-off" else "video", size = 13.dp, tint = Color.White)
             }
         }
     }

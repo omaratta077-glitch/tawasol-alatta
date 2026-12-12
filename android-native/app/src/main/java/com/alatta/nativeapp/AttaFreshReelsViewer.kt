@@ -450,9 +450,9 @@ internal fun AttaFreshReelsViewer(
                 confirmButton={
                     TextButton(onClick={shareMenu=false}){Text(AttaLocale.tr("إلغاء"))}
                 },
-                containerColor=Color(0xFF101315),
-                titleContentColor=Color(0xFFF6D776),
-                textContentColor=Color.White
+                containerColor=Color.White,
+                titleContentColor=Color(0xFF050505),
+                textContentColor=Color(0xFF050505)
             )
         }
         if(sheet!=null && loadInteractions!=null && sendComment!=null)key(id,sheet){

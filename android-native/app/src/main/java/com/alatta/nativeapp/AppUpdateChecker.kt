@@ -49,13 +49,13 @@ private const val RELEASES_URL = "https://github.com/omaratta077-glitch/tawasol-
 private const val UPDATE_PREFS = "alatta_apk_updater"
 private const val SAVED_DOWNLOAD_ID = "id"
 private const val SAVED_DOWNLOAD_VERSION = "version"
-private val UpdateGold = Color(0xFFE6B94E)
-private val UpdateGoldLight = Color(0xFFF6D776)
-private val UpdatePanel = Color(0xFF0D1012)
-private val UpdateTrack = Color(0xFF423923)
-private val UpdateSeparator = Color(0xFF4F4127)
-private val UpdateWhite = Color(0xFFF3F4F6)
-private val UpdateError = Color(0xFFFFB4AB)
+private val UpdateBlue = Color(0xFF1877F2)
+private val UpdateBlueText = Color(0xFF1877F2)
+private val UpdateCard = Color(0xFFFFFFFF)
+private val UpdateTrack = Color(0xFFE4E6EB)
+private val UpdateSeparator = Color(0xFFE4E6EB)
+private val UpdateText = Color(0xFF050505)
+private val UpdateError = Color(0xFFB3261E)
 
 internal data class AvailableAppUpdate(val version: String, val apkUrl: String)
 private enum class UpdateStage { OFFER, DOWNLOADING, READY, PERMISSION, FAILED }
@@ -280,14 +280,14 @@ internal fun AppUpdatePrompt(manualCheckRequest: Int = 0) {
         Dialog(onDismissRequest = { checkStatus = "" }) {
             Surface(
                 modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(21.dp),
-                color = UpdatePanel, border = BorderStroke(1.dp, UpdateGold)
+                color = UpdateCard, border = BorderStroke(1.dp, Color(0xFFCED0D4))
             ) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(AttaLocale.tr("فحص تحديث تواصل العطا"), color = UpdateGoldLight,
+                    Text(AttaLocale.tr("فحص تحديث تواصل العطا"), color = UpdateBlueText,
                         fontWeight = FontWeight.Bold, fontSize = 19.sp)
-                    Text(checkStatus, color = UpdateWhite, fontSize = 14.sp)
+                    Text(checkStatus, color = UpdateText, fontSize = 14.sp)
                     TextButton(onClick = { checkStatus = "" }) {
-                        Text(AttaLocale.tr("حسنًا"), color = UpdateGoldLight)
+                        Text(AttaLocale.tr("حسنًا"), color = UpdateBlueText)
                     }
                 }
             }
@@ -308,14 +308,14 @@ internal fun AppUpdatePrompt(manualCheckRequest: Int = 0) {
             UpdateStage.FAILED -> "إعادة المحاولة"
         }
 
-        // نافذة مخصصة داكنة وذهبية؛ لأن AlertDialog الافتراضي في Material 3 يستخدم ألوان النظام.
+        // نافذة مخصصة بيضاء وزرقاء على طراز فيسبوك؛ لأن AlertDialog الافتراضي في Material 3 يستخدم ألوان النظام.
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             Dialog(onDismissRequest = { update = null }) {
                 Surface(
                     modifier = Modifier.fillMaxWidth().widthIn(max = 440.dp),
                     shape = RoundedCornerShape(28.dp),
-                    color = UpdatePanel,
-                    border = BorderStroke(1.dp, UpdateGold.copy(alpha = 0.88f)),
+                    color = UpdateCard,
+                    border = BorderStroke(1.dp, Color(0xFFCED0D4)),
                     tonalElevation = 0.dp,
                     shadowElevation = 18.dp
                 ) {
@@ -323,7 +323,7 @@ internal fun AppUpdatePrompt(manualCheckRequest: Int = 0) {
                         modifier = Modifier
                             .background(
                                 Brush.verticalGradient(
-                                    listOf(Color(0xFF18191A), UpdatePanel, Color(0xFF08090B))
+                                    listOf(Color.White, UpdateCard, Color(0xFFF0F2F5))
                                 )
                             )
                             .padding(top = 24.dp)
@@ -340,12 +340,12 @@ internal fun AppUpdatePrompt(manualCheckRequest: Int = 0) {
                                 modifier = Modifier
                                     .size(68.dp)
                                     .clip(CircleShape)
-                                    .border(1.dp, UpdateGold, CircleShape)
+                                    .border(1.dp, UpdateBlue, CircleShape)
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "تحديث جديد لـ AL-ATTA Media",
-                                    color = Color.White,
+                                    color = UpdateText,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 20.sp,
                                     lineHeight = 28.sp
@@ -353,7 +353,7 @@ internal fun AppUpdatePrompt(manualCheckRequest: Int = 0) {
                                 Spacer(Modifier.height(5.dp))
                                 Text(
                                     text = "الإصدار ${release.version} متاح الآن",
-                                    color = UpdateGoldLight,
+                                    color = UpdateBlueText,
                                     fontSize = 14.sp
                                 )
                             }
@@ -368,7 +368,7 @@ internal fun AppUpdatePrompt(manualCheckRequest: Int = 0) {
                         }
                         Text(
                             text = message,
-                            color = if (stage == UpdateStage.FAILED) UpdateError else UpdateWhite,
+                            color = if (stage == UpdateStage.FAILED) UpdateError else UpdateText,
                             fontSize = 14.sp,
                             lineHeight = 22.sp,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp)
@@ -378,7 +378,7 @@ internal fun AppUpdatePrompt(manualCheckRequest: Int = 0) {
                             LinearProgressIndicator(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp)
                                     .height(6.dp).clip(RoundedCornerShape(6.dp)),
-                                color = UpdateGold,
+                                color = UpdateBlue,
                                 trackColor = UpdateTrack
                             )
                         } else {
@@ -386,7 +386,7 @@ internal fun AppUpdatePrompt(manualCheckRequest: Int = 0) {
                                 progress = { (progress ?: 0).coerceIn(0, 100) / 100f },
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp)
                                     .height(6.dp).clip(RoundedCornerShape(6.dp)),
-                                color = UpdateGold,
+                                color = UpdateBlue,
                                 trackColor = UpdateTrack
                             )
                         }
@@ -402,10 +402,10 @@ internal fun AppUpdatePrompt(manualCheckRequest: Int = 0) {
                                 enabled = stage != UpdateStage.DOWNLOADING,
                                 shape = RoundedCornerShape(16.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = UpdateGold,
-                                    contentColor = Color(0xFF12100C),
-                                    disabledContainerColor = Color(0xFF514528),
-                                    disabledContentColor = Color(0xFFCEC2A9)
+                                    containerColor = UpdateBlue,
+                                    contentColor = Color.White,
+                                    disabledContainerColor = Color(0xFFE4E6EB),
+                                    disabledContentColor = Color(0xFF65676B)
                                 ),
                                 onClick = {
                                     when (stage) {
@@ -447,7 +447,7 @@ internal fun AppUpdatePrompt(manualCheckRequest: Int = 0) {
                                 onClick = { update = null },
                                 modifier = Modifier.heightIn(min = 48.dp)
                             ) {
-                                Text(AttaLocale.tr("لاحقًا"), color = UpdateGoldLight, fontSize = 15.sp)
+                                Text(AttaLocale.tr("لاحقًا"), color = UpdateBlueText, fontSize = 15.sp)
                             }
                         }
                     }

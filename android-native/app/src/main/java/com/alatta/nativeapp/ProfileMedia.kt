@@ -87,8 +87,8 @@ internal fun ProfileMediaImage(
                 modifier = modifier, contentScale = contentScale,
                 onError = { inlineFailed = true })
         } else {
-            Box(modifier.background(Color(0xFF282119)), contentAlignment = Alignment.Center) {
-                Text("الصورة غير متاحة", color = Color(0xFFE6B94E), fontSize = 11.sp)
+            Box(modifier.background(Color(0xFFE4E6EB)), contentAlignment = Alignment.Center) {
+                Text("الصورة غير متاحة", color = Color(0xFF65676B), fontSize = 11.sp)
             }
         }
     } else if (resolved.isNotBlank()) {
@@ -98,14 +98,14 @@ internal fun ProfileMediaImage(
                 modifier = Modifier.fillMaxSize(), contentScale = contentScale,
                 onSuccess = { hasError = false }, onError = { hasError = true })
             if (hasError) {
-                Box(Modifier.fillMaxSize().background(Color(0xFF282119)),
+                Box(Modifier.fillMaxSize().background(Color(0xFFE4E6EB)),
                     contentAlignment = Alignment.Center) {
-                    Text("تعذر تحميل الصورة", color = Color(0xFFE6B94E), fontSize = 11.sp)
+                    Text("تعذر تحميل الصورة", color = Color(0xFF65676B), fontSize = 11.sp)
                 }
             }
         }
     } else {
-        Box(modifier.background(Color(0xFF282119)))
+        Box(modifier.background(Color(0xFFE4E6EB)))
     }
 }
 

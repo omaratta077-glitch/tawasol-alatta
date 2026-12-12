@@ -98,8 +98,8 @@ internal fun SocialVideoPostEmbed(link: SocialVideoLink, modifier: Modifier = Mo
             Column(Modifier.clickable { opened = true }.padding(23.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("▶", color = PremiumGoldLight, fontSize = 42.sp)
-                Text("فيديو ${link.provider}", color = PremiumGoldLight,
+                Text("▶", color = Color.White, fontSize = 42.sp)
+                Text("فيديو ${link.provider}", color = Color.White,
                     fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Text("اضغط للتشغيل داخل العطا • يتطلب منشورًا عامًا يسمح بالتضمين",
                     color = Color.White, fontSize = 11.sp)

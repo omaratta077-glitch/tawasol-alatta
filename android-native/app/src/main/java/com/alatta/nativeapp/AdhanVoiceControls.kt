@@ -40,7 +40,7 @@ internal fun AdhanVoiceSelector(settings: PrayerSettings, onSelect: (AdhanVoice)
         catch (_: Exception) { error = "تعذر تحديث تسجيلات الإدارة. الأصوات المحفوظة والقائمة الأساسية متاحة." }
         finally { loading = false }
     } }
-    TextButton(onClick = { open = true }) { Text(AttaLocale.tr("اختيار المؤذن • الحرمين وكبار القراء"), color = PremiumGoldLight) }
+    TextButton(onClick = { open = true }) { Text(AttaLocale.tr("اختيار المؤذن • الحرمين وكبار القراء"), color = PremiumGold) }
     if (open) {
         LaunchedEffect(Unit) {
             voices = withContext(Dispatchers.IO) { AdhanVoices.catalog(context) }
@@ -51,7 +51,7 @@ internal fun AdhanVoiceSelector(settings: PrayerSettings, onSelect: (AdhanVoice)
                 Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(AttaLocale.tr("اختر تسجيلًا لتنزيله مرة واحدة، ثم يعمل الأذان به دون إنترنت. يمكنك تجربة الصوت بعد الاختيار."), fontSize = 13.sp)
                     if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    if (error.isNotBlank()) Text(error, color = Color(0xFFD3A846), fontSize = 12.sp)
+                    if (error.isNotBlank()) Text(error, color = Color(0xFFB3261E), fontSize = 12.sp)
                     voices.forEach { voice ->
                         val selected = settings.soundUri.isBlank() && settings.voiceId == voice.id
                         val cached = AdhanVoices.downloaded(context, voice)
@@ -122,7 +122,7 @@ internal fun AdminAdhanVoicesPanel(token: String) {
         if (uri != null) { picked = uri; uploaded = null; message = "تم اختيار التسجيل" }
     }
     suspend fun load() { voices = AdhanVoices.refresh(context).filter { it.id.startsWith("admin-") } }
-    OutlinedButton(onClick = { open = true }) { Text(AttaLocale.tr("إدارة أصوات المؤذنين"), color = PremiumGoldLight) }
+    OutlinedButton(onClick = { open = true }) { Text(AttaLocale.tr("إدارة أصوات المؤذنين"), color = PremiumGold) }
     if (open) {
         LaunchedEffect(Unit) { try { load() } catch (e: CancellationException) { throw e } catch (_: Exception) { message = "تعذر تحميل القائمة؛ أعد فتحها عند عودة الاتصال" } }
         AlertDialog(onDismissRequest = { if (!busy) open = false }, title = { Text(AttaLocale.tr("إدارة أصوات المؤذنين")) }, text = {

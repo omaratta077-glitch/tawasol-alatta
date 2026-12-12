@@ -40,20 +40,23 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-// واجهة مستوحاة من تطبيقات المراسلة، بألوان العطا الأسود والذهبي.
+// واجهة ماسنجر بيضاء/زرقاء مثل موقع تواصل العطا (Facebook-style).
 // تظل محادثات Cloudflare الحالية مصدر الحقيقة؛ بلا بيانات وهمية.
 internal data class ChatPreview(val user: JSONObject, val lastMessage: JSONObject?) {
     val username: String get() = user.optString("username")
     val timestamp: Long get() = lastMessage?.optLong("ts", 0L) ?: 0L
 }
 
-private val ChatBackground = Color(0xFF050709)
-private val ChatPanel = Color(0xFF11161A)
-private val ChatDivider = Color(0xFF252A2C)
-private val ChatText = Color(0xFFF8F8F8)
-private val ChatSecondary = Color(0xFFAEB6BC)
-private val ChatGold = Color(0xFFE6B94E)
-private val ChatGoldBright = Color(0xFFF6D776)
+// لوحة الموقع: أبيض/أزرق فيسبوك — لا ذهبي ولا أسود.
+private val ChatBackground = Color(0xFFFFFFFF) // خلفية المحادثة بيضاء مثل ماسنجر
+private val ChatSurface = Color(0xFFFFFFFF) // ترويسة/حوارات/شريط إرسال
+private val ChatPanel = Color(0xFFF0F2F5) // كبسولات/بحث/أزرار دائرية رمادية فاتحة
+private val ChatDivider = Color(0xFFE4E6EB)
+private val ChatText = Color(0xFF050505)
+private val ChatSecondary = Color(0xFF65676B)
+private val ChatBlue = Color(0xFF1877F2) // فقاعاتي والأزرار/الأيقونات الأساسية
+private val ChatBubbleOther = Color(0xFFE4E6EB) // فقاعات الطرف الآخر
+private val ChatDanger = Color(0xFFE41E3F)
 
 private fun contactName(person: JSONObject): String {
     val candidate = listOf("fullName", "displayName", "name", "title")
@@ -107,14 +110,14 @@ private fun chatLastText(message: JSONObject?, myUsername: String): String {
 private fun ChatAvatar(person: JSONObject, size: Int = 55, showRing: Boolean = false, onClick: (() -> Unit)? = null) {
     val name = contactName(person)
     val avatar = media(person.optString("avatar"))
-    val ring = if (showRing) ChatGold else Color(0xFF48443A)
+    val ring = if (showRing) ChatBlue else Color(0xFFCED0D4)
     Box(Modifier.size(size.dp)
         .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
         .border(if (showRing) 2.dp else .7.dp, ring, CircleShape)
         .padding(if (showRing) 3.dp else 1.dp).clip(CircleShape)
-        .background(Brush.linearGradient(listOf(Color(0xFF6D5124), Color(0xFF241A0D)))), contentAlignment = Alignment.Center) {
+        .background(Brush.linearGradient(listOf(Color(0xFFE4E6EB), Color(0xFFF0F2F5)))), contentAlignment = Alignment.Center) {
         if (avatar.isNotBlank()) ProfileMediaImage(avatar, name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else Text(name.take(1).uppercase(), color = ChatGoldBright, fontWeight = FontWeight.Bold,
+        else Text(name.take(1).uppercase(), color = ChatBlue, fontWeight = FontWeight.Bold,
             fontSize = (size * .38f).sp)
     }
 }
@@ -123,17 +126,17 @@ private fun ChatAvatar(person: JSONObject, size: Int = 55, showRing: Boolean = f
 private fun ChatCircleAction(icon: String, description: String, onClick: () -> Unit) {
     Box(Modifier.size(40.dp).clip(CircleShape).background(ChatPanel).clickable(onClick = onClick),
         contentAlignment = Alignment.Center) {
-        SiteIcon(icon, size = 23.dp, tint = ChatGoldBright)
+        SiteIcon(icon, size = 23.dp, tint = ChatBlue)
     }
 }
 
 @Composable
 private fun ChatSegment(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(Modifier.clip(RoundedCornerShape(18.dp))
-        .background(if (selected) ChatGold else ChatPanel)
+        .background(if (selected) ChatBlue else ChatPanel)
         .clickable(onClick = onClick)
         .padding(horizontal = 12.dp, vertical = 7.dp)) {
-        Text(label, color = if (selected) Color(0xFF060707) else ChatSecondary,
+        Text(label, color = if (selected) Color.White else ChatSecondary,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, fontSize = 12.sp)
     }
 }
@@ -158,8 +161,9 @@ internal fun MessengerInbox(
     deletePeer?.let { peer ->
         AlertDialog(onDismissRequest = { deletePeer = null }, title = { Text(AttaLocale.tr("حذف المحادثة")) },
             text = { Text(AttaLocale.tr("حذف محادثة ${contactName(peer.user)} من حسابك؟ ستبقى لدى الطرف الآخر.")) },
-            confirmButton = { TextButton(onClick = { deletePeer = null; onDeleteConversation(peer.username) }) { Text(AttaLocale.tr("حذف"), color = Color.Red) } },
-            dismissButton = { TextButton(onClick = { deletePeer = null }) { Text(AttaLocale.tr("إلغاء")) } }, containerColor = ChatPanel)
+            confirmButton = { TextButton(onClick = { deletePeer = null; onDeleteConversation(peer.username) }) { Text(AttaLocale.tr("حذف"), color = ChatDanger) } },
+            dismissButton = { TextButton(onClick = { deletePeer = null }) { Text(AttaLocale.tr("إلغاء"), color = ChatBlue) } },
+            containerColor = ChatSurface, titleContentColor = ChatText, textContentColor = ChatSecondary)
     }
     var query by remember { mutableStateOf("") }
     var segment by remember { mutableStateOf("الكل") }
@@ -167,7 +171,7 @@ internal fun MessengerInbox(
     if (showNewChat) {
         AlertDialog(
             onDismissRequest = { showNewChat = false },
-            title = { Text(AttaLocale.tr("رسالة جديدة"), color = ChatGoldBright) },
+            title = { Text(AttaLocale.tr("رسالة جديدة"), color = ChatText) },
             text = {
                 if (contacts.isEmpty()) Text(AttaLocale.tr("أضف أصدقاء من تبويب الأصدقاء أولًا"), color = ChatSecondary)
                 else LazyColumn(Modifier.heightIn(max = 380.dp)) {
@@ -184,9 +188,9 @@ internal fun MessengerInbox(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showNewChat = false }) { Text(AttaLocale.tr("إغلاق"), color = ChatGold) }
+                TextButton(onClick = { showNewChat = false }) { Text(AttaLocale.tr("إغلاق"), color = ChatBlue) }
             },
-            containerColor = ChatPanel
+            containerColor = ChatSurface, titleContentColor = ChatText, textContentColor = ChatSecondary
         )
     }
     val previews = remember(contacts, inbox, hiddenPeers) {
@@ -232,7 +236,7 @@ internal fun MessengerInbox(
                 BasicTextField(
                     value = query, onValueChange = { query = it },
                     modifier = Modifier.weight(1f), singleLine = true,
-                    cursorBrush = SolidColor(ChatGold),
+                    cursorBrush = SolidColor(ChatBlue),
                     textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.sp, color = ChatText),
                     decorationBox = { innerField ->
                         Box(contentAlignment = Alignment.CenterStart) {
@@ -256,12 +260,12 @@ internal fun MessengerInbox(
             }
         }
         HorizontalDivider(color = ChatDivider, modifier = Modifier.padding(top = 3.dp))
-        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = ChatGold)
+        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = ChatBlue)
         if (visible.isEmpty()) {
             Column(Modifier.fillMaxWidth().weight(1f).padding(22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center) {
-                SiteIcon("message-circle", size = 48.dp, tint = ChatGold)
+                SiteIcon("message-circle", size = 48.dp, tint = ChatBlue)
                 Spacer(Modifier.height(15.dp))
                 Text(if (query.isNotBlank()) "لا توجد نتائج" else if (segment == "محادثات") "لا توجد محادثات بعد" else "أضف أصدقاء لبدء الدردشة",
                     color = ChatText, fontWeight = FontWeight.Bold, fontSize = 17.sp)
@@ -287,7 +291,7 @@ internal fun MessengerInbox(
                         Column(horizontalAlignment = Alignment.End) {
                             Text(shortTime(preview.timestamp), color = ChatSecondary, fontSize = 10.sp)
                             Spacer(Modifier.height(7.dp))
-                            SiteIcon("chevron-left", tint = ChatGold, size = 16.dp)
+                            SiteIcon("chevron-left", tint = ChatBlue, size = 16.dp)
                         }
                     }
                 }
@@ -308,17 +312,17 @@ private fun ChatAudioInline(url: String, mine: Boolean) {
     var playing by remember(url) { mutableStateOf(false) }
     DisposableEffect(player) { onDispose { player.release() } }
     Row(Modifier.clip(RoundedCornerShape(12.dp))
-        .background(if (mine) Color(0x33FFFFFF) else Color(0xFF293136))
+        .background(if (mine) Color(0x33FFFFFF) else ChatSurface)
         .clickable {
             if (player.isPlaying) { player.pause(); playing = false }
             else { if (player.playbackState == androidx.media3.common.Player.STATE_ENDED) player.seekTo(0); player.play(); playing = true }
         }.padding(horizontal = 13.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         SiteIcon(if (playing) "square" else "play", size = 23.dp,
-            tint = if (mine) Color(0xFF211A0A) else ChatGoldBright)
+            tint = if (mine) Color.White else ChatBlue)
         Spacer(Modifier.width(10.dp))
         Text(if (playing) "إيقاف الصوت" else "تشغيل المقطع الصوتي",
-            color = if (mine) Color(0xFF211A0A) else ChatText, fontSize = 12.sp)
+            color = if (mine) Color.White else ChatText, fontSize = 12.sp)
     }
 }
 
@@ -326,7 +330,7 @@ private fun ChatAudioInline(url: String, mine: Boolean) {
 private fun ChatPdfDocument(url: String, mine: Boolean) {
     val context = LocalContext.current
     Row(Modifier.clip(RoundedCornerShape(12.dp))
-        .background(if (mine) Color(0x33FFFFFF) else Color(0xFF293136))
+        .background(if (mine) Color(0x33FFFFFF) else ChatSurface)
         .clickable {
             runCatching {
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
@@ -335,9 +339,9 @@ private fun ChatPdfDocument(url: String, mine: Boolean) {
             }
         }.padding(horizontal = 13.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        SiteIcon("paperclip", size = 21.dp, tint = if (mine) Color.Black else ChatGoldBright)
+        SiteIcon("paperclip", size = 21.dp, tint = if (mine) Color.White else ChatBlue)
         Spacer(Modifier.width(9.dp))
-        Text(AttaLocale.tr("فتح ملف PDF"), color = if (mine) Color.Black else ChatText, fontSize = 12.sp)
+        Text(AttaLocale.tr("فتح ملف PDF"), color = if (mine) Color.White else ChatText, fontSize = 12.sp)
     }
 }
 
@@ -357,23 +361,22 @@ private fun ChatBubble(message: JSONObject, mine: Boolean, onCall: (String) -> U
         Column(Modifier.widthIn(max = 300.dp)
             .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp,
                 bottomStart = if (mine) 5.dp else 18.dp, bottomEnd = if (mine) 18.dp else 5.dp))
-            .background(if (mine) Brush.linearGradient(listOf(ChatGoldBright, ChatGold))
-                else Brush.linearGradient(listOf(Color(0xFF22292D), Color(0xFF151B1F))))
+            .background(if (mine) ChatBlue else ChatBubbleOther)
             .padding(horizontal = 12.dp, vertical = 9.dp)) {
             if (mediaType == "call-event") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SiteIcon(if (message.optString("callType") == "video") "video" else "phone",
-                        size = 21.dp, tint = if (mine) Color(0xFF17130B) else ChatGoldBright)
+                        size = 21.dp, tint = if (mine) Color.White else ChatBlue)
                     Spacer(Modifier.width(9.dp))
                     Text(callSummary(message, mine),
-                        color = if (mine) Color(0xFF17130B) else ChatText,
+                        color = if (mine) Color.White else ChatText,
                         fontWeight = FontWeight.Medium, fontSize = 13.sp)
                 }
-            } else if (body.isNotBlank()) Text(body, color = if (mine) Color(0xFF17130B) else ChatText,
+            } else if (body.isNotBlank()) Text(body, color = if (mine) Color.White else ChatText,
                 fontSize = 14.sp, lineHeight = 21.sp)
             if (body.contains("الكود") || body.contains("كود الغرفة") || body.contains("room code", ignoreCase = true))
                 watchRoomInviteCode(body)?.let { code -> TextButton(onClick = { onCopyCode(code) }) {
-                    Text(AttaLocale.tr("نسخ كود الغرفة • $code"), color = if (mine) Color(0xFF17130B) else ChatGoldBright, fontSize = 12.sp)
+                    Text(AttaLocale.tr("نسخ كود الغرفة • $code"), color = if (mine) Color.White else ChatBlue, fontSize = 12.sp)
                 } }
             if (mediaUrl.isNotBlank()) {
                 Spacer(Modifier.height(if (body.isNotBlank()) 7.dp else 0.dp))
@@ -386,14 +389,14 @@ private fun ChatBubble(message: JSONObject, mine: Boolean, onCall: (String) -> U
                         if (videoExpanded) {
                             NativeVideo(mediaUrl)
                             TextButton(onClick = { videoExpanded = false }) {
-                                Text(AttaLocale.tr("إيقاف الفيديو"), color = if (mine) Color.Black else ChatGoldBright)
+                                Text(AttaLocale.tr("إيقاف الفيديو"), color = if (mine) Color.White else ChatBlue)
                             }
                         } else {
                             Box(Modifier.width(235.dp).height(136.dp)
-                                .background(Color(0xFF141C20))
+                                .background(ChatSurface)
                                 .clickable { videoExpanded = true }, contentAlignment = Alignment.Center) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    SiteIcon("play", size = 38.dp, tint = ChatGold)
+                                    SiteIcon("play", size = 38.dp, tint = ChatBlue)
                                     Spacer(Modifier.height(7.dp))
                                     Text(AttaLocale.tr("تشغيل الفيديو"), color = ChatText, fontSize = 12.sp)
                                 }
@@ -405,15 +408,15 @@ private fun ChatBubble(message: JSONObject, mine: Boolean, onCall: (String) -> U
                 } else if (mediaType == "file") {
                     ChatPdfDocument(mediaUrl, mine)
                 } else {
-                    Text(AttaLocale.tr("📎 مرفق (${mediaType})"), color = if (mine) Color.Black else ChatGoldBright)
+                    Text(AttaLocale.tr("📎 مرفق (${mediaType})"), color = if (mine) Color.White else ChatBlue)
                 }
             }
             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(prettyTime(message.optLong("ts")),
-                    color = if (mine) Color(0xFF685124) else ChatSecondary, fontSize = 10.sp)
+                    color = if (mine) Color.White.copy(alpha = 0.8f) else ChatSecondary, fontSize = 10.sp)
                 if (mine) Text(if (message.optBoolean("read")) "✓✓" else if (message.optLong("deliveredAt") > 0L) "✓✓" else "✓",
-                    color = Color(0xFF685124), fontSize = 11.sp)
+                    color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp)
             }
         }
     }
@@ -449,23 +452,24 @@ internal fun MessengerThread(
             text = { Column {
                 if (item.optString("text").isNotBlank()) TextButton(onClick = {
                     clipboard.setText(AnnotatedString(item.optString("text"))); deleteMessage = null
-                }) { Text(AttaLocale.tr("نسخ"), color = ChatGoldBright) }
+                }) { Text(AttaLocale.tr("نسخ"), color = ChatBlue) }
                 watchRoomInviteCode(item.optString("text"))?.let { code -> TextButton(onClick = {
                     clipboard.setText(AnnotatedString(code)); deleteMessage = null
-                }) { Text(AttaLocale.tr("نسخ كود الغرفة"), color = ChatGoldBright) } }
-                TextButton(onClick = { deleteMessage = null; onDeleteMessage(item.optString("id"), "me") }) { Text(AttaLocale.tr("حذف لديّ"), color = ChatGoldBright) }
-                if (mine) TextButton(onClick = { deleteMessage = null; onDeleteMessage(item.optString("id"), "everyone") }) { Text(AttaLocale.tr("حذف لدى الطرفين"), color = Color.Red) }
-            } }, confirmButton = { TextButton(onClick = { deleteMessage = null }) { Text(AttaLocale.tr("إلغاء")) } }, containerColor = ChatPanel)
+                }) { Text(AttaLocale.tr("نسخ كود الغرفة"), color = ChatBlue) } }
+                TextButton(onClick = { deleteMessage = null; onDeleteMessage(item.optString("id"), "me") }) { Text(AttaLocale.tr("حذف لديّ"), color = ChatBlue) }
+                if (mine) TextButton(onClick = { deleteMessage = null; onDeleteMessage(item.optString("id"), "everyone") }) { Text(AttaLocale.tr("حذف لدى الطرفين"), color = ChatDanger) }
+            } }, confirmButton = { TextButton(onClick = { deleteMessage = null }) { Text(AttaLocale.tr("إلغاء"), color = ChatBlue) } },
+            containerColor = ChatSurface, titleContentColor = ChatText, textContentColor = ChatSecondary)
     }
     val listState = rememberLazyListState()
     var showAttachments by remember(fallbackUsername) { mutableStateOf(false) }
     if (showAttachments) {
         ModalBottomSheet(onDismissRequest = { showAttachments = false },
-            containerColor = ChatPanel, contentColor = ChatText,
-            dragHandle = { BottomSheetDefaults.DragHandle(color = ChatGold) }) {
+            containerColor = ChatSurface, contentColor = ChatText,
+            dragHandle = { BottomSheetDefaults.DragHandle(color = Color(0xFFCED0D4)) }) {
             Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 30.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text(AttaLocale.tr("إرفاق بالمحادثة"), color = ChatGoldBright, fontSize = 19.sp,
+                Text(AttaLocale.tr("إرفاق بالمحادثة"), color = ChatText, fontSize = 19.sp,
                     fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp))
                 listOf(
                     Triple("image", "صورة من المعرض", onPickImage),
@@ -474,14 +478,14 @@ internal fun MessengerThread(
                     Triple("paperclip", "ملف PDF", onPickDocument)
                 ).forEach { (icon, label, callback) ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFF1D2529)).clickable {
+                        .background(ChatPanel).clickable {
                             showAttachments = false
                             callback()
                         }.padding(horizontal = 15.dp, vertical = 13.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(38.dp).background(Color(0xFF3A3020), CircleShape),
+                        Box(Modifier.size(38.dp).background(ChatBubbleOther, CircleShape),
                             contentAlignment = Alignment.Center) {
-                            SiteIcon(icon, size = 21.dp, tint = ChatGoldBright)
+                            SiteIcon(icon, size = 21.dp, tint = ChatBlue)
                         }
                         Spacer(Modifier.width(13.dp))
                         Text(label, fontSize = 14.sp, color = ChatText)
@@ -501,11 +505,11 @@ internal fun MessengerThread(
     val name = contactName(person).takeIf { it != "مستخدم" } ?: "محادثة خاصة"
     Column(Modifier.fillMaxSize().background(ChatBackground).imePadding()) {
         Row(Modifier.fillMaxWidth().height(71.dp)
-            .background(ChatPanel).padding(horizontal = 11.dp),
+            .background(ChatSurface).padding(horizontal = 11.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(36.dp).clip(CircleShape).clickable(onClick = onBack),
                 contentAlignment = Alignment.Center) {
-                SiteIcon("chevron-left", tint = ChatGold, size = 26.dp)
+                SiteIcon("chevron-left", tint = ChatBlue, size = 26.dp)
             }
             Spacer(Modifier.width(4.dp))
             ChatAvatar(person, size = 43, onClick = onProfile)
@@ -526,7 +530,7 @@ internal fun MessengerThread(
                 verticalArrangement = Arrangement.Center) {
                 ChatAvatar(person, size = 78, showRing = true, onClick = onProfile)
                 Spacer(Modifier.height(12.dp))
-                Text(name, color = ChatGoldBright, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                Text(name, color = ChatText, fontWeight = FontWeight.Bold, fontSize = 19.sp)
                 Text(AttaLocale.tr("ابدأ المحادثة برسالة لطيفة ✨"), color = ChatSecondary,
                     fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
             }
@@ -545,7 +549,7 @@ internal fun MessengerThread(
         // أبقِ زري الإضافة والإرسال خارج حقل النص عمدًا.
         Row(
             modifier = Modifier.fillMaxWidth()
-                .background(ChatPanel)
+                .background(ChatSurface)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -553,30 +557,28 @@ internal fun MessengerThread(
             Box(
                 modifier = Modifier.size(52.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF332919))
-                    .border(1.dp, ChatGold.copy(alpha = 0.55f), CircleShape)
+                    .background(ChatPanel, CircleShape)
                     .clickable(enabled = !sending) { showAttachments = true },
                 contentAlignment = Alignment.Center
             ) {
-                SiteIcon("plus", size = 28.dp, tint = ChatGoldBright)
+                SiteIcon("plus", size = 28.dp, tint = ChatBlue)
             }
 
             // يتجنب BasicTextField الهوامش الرأسية الكبيرة المدمجة في TextField.
-            // أبقِ الأحرف المدخلة بيضاء على خلفية سوداء حتى أثناء التركيز.
+            // كبسولة إدخال رمادية فاتحة (#F0F2F5) بنص أساسي مثل ماسنجر.
             BasicTextField(
                 value = chatText,
                 onValueChange = onTextChange,
                 modifier = Modifier.weight(1f)
                     .heightIn(min = 52.dp, max = 122.dp)
-                    .border(1.5.dp, ChatGold, RoundedCornerShape(27.dp))
-                    .background(ChatBackground, RoundedCornerShape(27.dp))
+                    .background(ChatPanel, RoundedCornerShape(27.dp))
                     .padding(horizontal = 16.dp, vertical = 13.dp),
                 textStyle = TextStyle(
                     color = ChatText,
                     fontSize = 16.sp,
                     textAlign = TextAlign.Start
                 ),
-                cursorBrush = SolidColor(ChatGoldBright),
+                cursorBrush = SolidColor(ChatBlue),
                 maxLines = 4,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(
@@ -596,15 +598,13 @@ internal fun MessengerThread(
             Box(
                 modifier = Modifier.size(52.dp)
                     .clip(CircleShape)
-                    .background(if (canSend) ChatGold else Color(0xFF332919))
-                    .border(1.dp, ChatGold.copy(alpha = 0.5f), CircleShape)
-                    .attaGoldShine(canSend)
+                    .background(if (canSend) ChatBlue else ChatBubbleOther, CircleShape)
                     .clickable(enabled = canSend, onClick = onSend),
                 contentAlignment = Alignment.Center
             ) {
                 SiteIcon(
                     "send", size = 26.dp,
-                    tint = if (canSend) ChatBackground else ChatGoldBright
+                    tint = if (canSend) Color.White else ChatSecondary
                 )
             }
         }

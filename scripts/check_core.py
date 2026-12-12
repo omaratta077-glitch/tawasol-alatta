@@ -94,7 +94,7 @@ check("YouTube player persists across tabs and enters visible PiP",
       'detectDragGestures' in main and 'FloatingVideoContainer(' in main and
       'MiniPlayerTouchHost(context)' in fresh_player and '.absoluteOffset' in read(android+"FloatingVideoHost.kt") and
       'if (destination != "الرئيسية") activeYoutubePostId = ""' not in main)
-check("Four additional screens and scrollable navigation", all(x in main for x in ['QuranReaderScreen(', 'KnowledgeScreen(tab', 'FootballScreen(']) and all(x in read(android+"PremiumChrome.kt") for x in ['"القرآن"', '"الأحاديث"', '"الأذكار"', '"الرياضة"', '.horizontalScroll(scroll)']) and (ROOT/(android+"AlattaKnowledgeScreens.kt")).is_file())
+check("Facebook-style tabs and menu reachability", all(x in main for x in ['QuranReaderScreen(', 'KnowledgeScreen(tab', 'FootballScreen(', 'navigate("ريلز")', 'navigate("الأحاديث")', 'navigate("الأذكار")', 'navigate("الرياضة")']) and all(x in read(android+"PremiumChrome.kt") for x in ['"الرئيسية"', '"الأصدقاء"', '"يوتيوب"', '"القرآن"', '"الإشعارات"', '"القائمة"']) and '.horizontalScroll(scroll)' not in read(android+"PremiumChrome.kt") and (ROOT/(android+"AlattaKnowledgeScreens.kt")).is_file())
 check("Quran-first categories and click-to-play preview", all(x in main for x in [
     'var youtubeCategory by remember { mutableStateOf("قرآن") }',
     '"أحاديث" -> "الشيخ سمير مصطفى دروس ومحاضرات"',
@@ -181,7 +181,7 @@ check("One full Quran reader with selectable verses and system back",
       'visible = chromeVisible && tab != "القرآن" &&' in main and
       'chromeVisible = tab != "القرآن"' in main and
       '(tab != "الرسائل" || chatWith.isBlank())' in main and
-      'PremiumBottomNav(tab, ::navigate)' in main and
+      'PremiumBottomNav(tab, ::navigate, unreadNotifications =' in main and
       'AnimatedVisibility(' in main and
       all(text in quran_reader.read_text(encoding="utf-8") for text in [
           'mushaf/index.json', '/mushaf/', 'jumpToSegment', 'ar.muyassar',

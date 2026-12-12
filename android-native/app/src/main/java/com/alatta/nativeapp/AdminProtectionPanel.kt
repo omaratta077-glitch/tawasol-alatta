@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,20 +27,20 @@ internal fun AdminProtectionPanel(
     var status by remember { mutableStateOf("") }
     var plan by remember { mutableStateOf<JSONObject?>(null) }
     var phrase by remember { mutableStateOf("") }
-    val gold = Color(0xFFF6D776)
+    val accent = PremiumGold
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        Text(AttaLocale.tr("كلمة مرور حذف الحسابات"), color = gold, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-        Text(if (configured) "🔒 حذف الحسابات فقط يتطلب كتابة كلمة المرور كل مرة" else "🔒 اضبط كلمة مرور حذف الحسابات أولًا", color = gold, fontSize = 13.sp)
-        Text(AttaLocale.tr("حساب المدير الرئيسي محمي دائمًا. المشرفون لا يملكون صلاحية الحذف."), color = Color.LightGray, fontSize = 12.sp)
+        Text(AttaLocale.tr("كلمة مرور حذف الحسابات"), color = accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        Text(if (configured) "🔒 حذف الحسابات فقط يتطلب كتابة كلمة المرور كل مرة" else "🔒 اضبط كلمة مرور حذف الحسابات أولًا", color = accent, fontSize = 13.sp)
+        Text(AttaLocale.tr("حساب المدير الرئيسي محمي دائمًا. المشرفون لا يملكون صلاحية الحذف."), color = PremiumMuted, fontSize = 12.sp)
         TextButton(onClick = { showSetup = !showSetup; password = ""; confirmation = "" }) {
             SiteIcon("shield", size = 20.dp)
-            Text(if (configured) " تغيير كلمة الحماية" else " إعداد كلمة الحماية", color = gold)
+            Text(if (configured) " تغيير كلمة الحماية" else " إعداد كلمة الحماية", color = accent)
         }
         if (showSetup) {
-            Text(AttaLocale.tr("تُحفظ كلمة الحماية في حساب المدير على الخادم. اختر كلمة مختلفة عن كلمة الدخول (10 أحرف على الأقل)."), color = Color.LightGray, fontSize = 12.sp)
+            Text(AttaLocale.tr("تُحفظ كلمة الحماية في حساب المدير على الخادم. اختر كلمة مختلفة عن كلمة الدخول (10 أحرف على الأقل)."), color = PremiumMuted, fontSize = 12.sp)
             if (configured) {
                 PremiumAuthTextField(currentPassword, { currentPassword = it.take(128) }, "كلمة حماية الحسابات الحالية", password = true)
-                TextButton(onClick = { useEmail = !useEmail; code = "" }) { Text(AttaLocale.tr("نسيت كلمة الحماية؟ تأكيد بالبريد"), color = gold) }
+                TextButton(onClick = { useEmail = !useEmail; code = "" }) { Text(AttaLocale.tr("نسيت كلمة الحماية؟ تأكيد بالبريد"), color = accent) }
             }
             if (!configured || useEmail) {
             Button(enabled = !busy, onClick = { runTask {
@@ -62,18 +61,18 @@ internal fun AdminProtectionPanel(
             }) { Text(AttaLocale.tr("حفظ كلمة الحماية")) }
         }
         HorizontalDivider()
-        Text(AttaLocale.tr("الحذف الجماعي"), color = gold, fontWeight = FontWeight.Bold)
-        Text(AttaLocale.tr("حذف الحسابات يتطلب كلمة الحماية. حذف المنشورات يحتاج تأكيدًا فقط."), color = Color.LightGray, fontSize = 12.sp)
+        Text(AttaLocale.tr("الحذف الجماعي"), color = accent, fontWeight = FontWeight.Bold)
+        Text(AttaLocale.tr("حذف الحسابات يتطلب كلمة الحماية. حذف المنشورات يحتاج تأكيدًا فقط."), color = PremiumMuted, fontSize = 12.sp)
         listOf("accounts" to "حذف الحسابات عدا المدير", "posts" to "حذف كل المنشورات").forEach { (kind, label) ->
             OutlinedButton(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = { runTask {
                 plan = request("/api/admin/reset/plan", JSONObject().put("scope", kind)); phrase = ""
                 val scope = plan?.optJSONObject("scope") ?: JSONObject()
                 status = if (plan?.optBoolean("resuming") == true) "توجد عملية حذف قيد الاستكمال" else
                     "حسابات: ${scope.optInt("accountsToDelete")} • منشورات: ${scope.optInt("postsToDelete")} • حساب المدير محفوظ"
-            } }) { Text(label, color = gold) }
+            } }) { Text(label, color = accent) }
         }
         plan?.let { current ->
-            Text("اكتب: ${current.optString("confirmation")}", color = gold, fontSize = 12.sp)
+            Text("اكتب: ${current.optString("confirmation")}", color = accent, fontSize = 12.sp)
             PremiumAuthTextField(phrase, { phrase = it }, "عبارة التأكيد")
             Button(enabled = !busy && phrase == current.optString("confirmation"), onClick = {
                 val perform: (String) -> Unit = { secret -> runTask {
@@ -88,6 +87,6 @@ internal fun AdminProtectionPanel(
                 if (current.optJSONObject("scope")?.optString("kind") == "accounts") protect(perform) else perform("")
             }) { Text(AttaLocale.tr("تنفيذ الحذف")) }
         }
-        if (status.isNotBlank()) Text(status, color = gold, fontSize = 12.sp)
+        if (status.isNotBlank()) Text(status, color = accent, fontSize = 12.sp)
     }
 }

@@ -1,16 +1,12 @@
 package com.alatta.nativeapp
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -24,31 +20,43 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
-import androidx.compose.ui.layout.ContentScale
-import org.json.JSONObject
 
 // تُنتج متجهات Android مباشرةً من cloudflare-site/public/icons.js.
 // لا يستخدم هذا الملف رموزًا نصية بديلة أو إيموجي يختلف حسب المنصة.
-internal val PremiumGold = Color(0xFFE6B94E)
-internal val PremiumGoldLight = Color(0xFFF6D776)
-internal val PremiumBackground = Color(0xFF040506)
-internal val PremiumPanel = Color(0xFF090D0F)
-internal val PremiumBorder = Color(0xFF6B5429)
-internal val PremiumMuted = Color(0xFFB6BBC0)
+//
+// أسماء الثوابت تاريخية ومحفوظة لتوافق كل الاستدعاءات في الملفات الأخرى،
+// لكن القيم الآن هي ألوان واجهة الموقع البيضاء/الزرقاء (أسلوب فيسبوك).
+internal val PremiumGold = Color(0xFF1877F2) // الأزرق الأساسي
+// PremiumGoldLight كان نصًا/أيقونة على أسطح داكنة؛ الآن هو لون النص الأساسي
+// #050505 الآمن التباين على الأبيض والأسطح الفاتحة. لا يُستخدم على أسطح
+// داكنة: مواضع الفيديو/الريلز تستخدم الأبيض أو الأزرق صراحةً (انظر
+// PremiumReactionAction بالوضع العمودي).
+internal val PremiumGoldLight = Color(0xFF050505)
+internal val PremiumBackground = Color(0xFFF0F2F5)
+internal val PremiumPanel = Color(0xFFFFFFFF)
+internal val PremiumBorder = Color(0xFFCED0D4)
+internal val PremiumMuted = Color(0xFF65676B)
+
+// ألوان مساعدة خاصة بهذا الملف: خلفية الأزرار الدائرية وشارة الإشعارات.
+private val PremiumCircleButton = Color(0xFFE4E6EB)
+private val PremiumBadgeRed = Color(0xFFE41E3F)
 
 @Composable
-internal fun SiteIcon(name: String, modifier: Modifier = Modifier, tint: Color = PremiumGold, size: Dp = 24.dp) {
+internal fun SiteIcon(
+    name: String,
+    modifier: Modifier = Modifier,
+    tint: Color = PremiumGold,
+    size: Dp = 24.dp,
+    contentDescription: String = name
+) {
     val resId = when (name) {
         "book-open" -> R.drawable.atta_ic_book_open
         "book-text" -> R.drawable.atta_ic_book_text
@@ -104,71 +112,62 @@ internal fun SiteIcon(name: String, modifier: Modifier = Modifier, tint: Color =
         "check" -> R.drawable.atta_ic_check
         else -> R.drawable.atta_ic_ellipsis
     }
-    Icon(painter = painterResource(resId), contentDescription = name, tint = tint, modifier = modifier.size(size))
+    Icon(painter = painterResource(resId), contentDescription = contentDescription, tint = tint, modifier = modifier.size(size))
 }
 
+// هيدر أبيض مثل الموقع: اسم AL-ATTA فقط بالأزرق العريض بدون صورة شعار،
+// وأزرار دائرية رمادية. لا جرس هنا؛ الجرس وشارة الإشعارات في شريط
+// التبويبات السفلي (PremiumBottomNav) مثل الموقع. باراميترا current و
+// unreadNotifications محفوظان لتوافق استدعاء MainActivity الحالي؛ الشارة
+// نفسها تُعرض من PremiumBottomNav عند تمرير العدد إليه.
+@Suppress("UNUSED_PARAMETER")
 @Composable
 internal fun PremiumHeader(
     current: String,
     unreadNotifications: Int = 0,
     onNavigate: (String) -> Unit
 ) {
-    Row(
-        Modifier.fillMaxWidth().height(62.dp)
-            .background(Brush.verticalGradient(listOf(Color(0xFF0B0F11), PremiumBackground)))
-            .border(BorderStroke(0.5.dp, PremiumBorder.copy(alpha = .75f)))
-            .padding(horizontal = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        // يكون العنصر الفرعي الأول على اليمين في RTL. وأيقونة العلامة
-        // أكبر قليلًا فقط من أيقونات الإشعارات.
+    Column(Modifier.fillMaxWidth().background(PremiumPanel)) {
         Row(
-            Modifier.widthIn(min = 111.dp).clickable { onNavigate("الرئيسية") },
+            Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Image(painterResource(R.drawable.logo_premium), "شعار العطا", Modifier.size(34.dp).clip(CircleShape).attaGoldShine())
-            Text("AL-ATTA", color = PremiumGoldLight, fontWeight = FontWeight.Bold,
-                fontSize = 12.sp, maxLines = 1, softWrap = false)
-        }
-        // اجمع أزرار التنقل الأربعة بإحكام على اليسار في RTL.
-        // احتفظ بمساحة لمس 38dp؛ وقلل الفجوة بين الأزرار فقط.
-        Spacer(Modifier.weight(1f))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            PremiumTopItem("search", "استكشاف", current, onNavigate)
-            PremiumTopItem("message-circle", "الرسائل", current, onNavigate)
-            PremiumTopItem("users", "الأصدقاء", current, onNavigate)
-            Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
-                PremiumTopItem("bell", "الإشعارات", current, onNavigate)
-                if (unreadNotifications > 0) {
-                    Box(Modifier.align(Alignment.BottomStart).offset(x = (-1).dp, y = 2.dp)
-                        .sizeIn(minWidth = 15.dp, minHeight = 15.dp)
-                        .background(PremiumGold, CircleShape)
-                        .padding(horizontal = 3.dp), contentAlignment = Alignment.Center) {
-                        Text(unreadNotifications.coerceAtMost(99).toString(),
-                            fontSize = 9.sp, lineHeight = 10.sp, color = PremiumBackground,
-                            fontWeight = FontWeight.Bold)
-                    }
-                }
+            // يكون العنصر الفرعي الأول على اليمين في RTL: الاسم فقط،
+            // أزرق عريض مثل كلمة فيسبوك، بدون صورة شعار.
+            Text(
+                "AL-ATTA",
+                color = PremiumGold,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 27.sp,
+                letterSpacing = (-0.5).sp,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.clickable { onNavigate("الرئيسية") }
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // زر + يذهب إلى "الرئيسية" حيث يوجد إنشاء المنشور.
+                PremiumTopItem("plus", "الرئيسية", "إنشاء منشور", onNavigate)
+                PremiumTopItem("search", "استكشاف", "بحث", onNavigate)
+                PremiumTopItem("message-circle", "الرسائل", "الرسائل", onNavigate)
             }
         }
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(PremiumBorder))
     }
 }
 
 @Composable
-private fun PremiumTopItem(name: String, destination: String, current: String, go: (String) -> Unit) {
-    val glow = rememberInfiniteTransition(label = "top-icon-glow")
-    val intensity by glow.animateFloat(initialValue = .08f, targetValue = .24f,
-        animationSpec = infiniteRepeatable(tween(1300), repeatMode = RepeatMode.Reverse), label = "gold-glow")
-    Box(Modifier.size(38.dp)
-        .background(if (current == destination) PremiumGold.copy(alpha = intensity) else Color.Transparent,
-            RoundedCornerShape(10.dp))
-        .clickable { go(destination) }, contentAlignment = Alignment.Center) {
-        SiteIcon(name, tint = if (current == destination) PremiumGoldLight else PremiumGold, size = 23.dp)
+private fun PremiumTopItem(name: String, destination: String, description: String, go: (String) -> Unit) {
+    Box(
+        Modifier.size(40.dp).clip(CircleShape)
+            .background(PremiumCircleButton)
+            .clickable { go(destination) },
+        contentAlignment = Alignment.Center
+    ) {
+        SiteIcon(name, tint = PremiumGoldLight, size = 22.dp, contentDescription = description)
     }
 }
 
@@ -176,77 +175,87 @@ private fun PremiumTopItem(name: String, destination: String, current: String, g
 internal fun PremiumSearchBar(onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 7.dp)
-            .height(40.dp).border(.8.dp, PremiumBorder.copy(alpha = .8f), RoundedCornerShape(22.dp))
-            .background(PremiumPanel, RoundedCornerShape(22.dp))
+            .height(40.dp)
+            .background(PremiumBackground, RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(20.dp))
             .clickable(onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        SiteIcon("search", size = 20.dp, tint = PremiumGold)
+        SiteIcon("search", size = 20.dp, tint = PremiumMuted)
         Text(AttaLocale.tr("ابحث عن الأشخاص أو المنشورات..."), color = PremiumMuted, fontSize = 12.sp,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
-// Keep the destinations in one testable list. Do not expose the deleted TV trial.
+// Keep the destinations in one testable list, in the website's tab order.
+// Do not expose the deleted TV trial. Sports is reached from the menu,
+// not from the tab bar. The YouTube destination is labelled "فيديو".
 internal val premiumBottomNavDestinations = listOf(
     Triple("الرئيسية", "home", "الرئيسية"),
-    Triple("ريلز", "video", "ريلز"),
-    Triple("الملف", "user-round", "الملف"),
+    Triple("الأصدقاء", "users", "الأصدقاء"),
+    Triple("يوتيوب", "play-circle", "فيديو"),
     Triple("القرآن", "book-open", "القرآن"),
-    Triple("الأحاديث", "book-text", "الأحاديث"),
-    Triple("الأذكار", "hand-heart", "الأذكار"),
-    Triple("الرياضة", "trophy", "الرياضة"),
-    Triple("يوتيوب", "play-circle", "يوتيوب"),
-    Triple("القائمة", "ellipsis", "المزيد")
+    Triple("الإشعارات", "bell", "الإشعارات"),
+    Triple("القائمة", "menu", "القائمة")
 )
 
 // Safety for old deep links or a previously remembered destination.
 internal fun resolvedNativeDestination(destination: String) =
     if (destination == "العطا TV") "الرياضة" else destination
 
+// شريط تبويبات أبيض مثل الموقع: أيقونات فقط بدون تسميات مرئية (التسمية
+// وصف للأيقونة)، ستة تبويبات بعرض متساوٍ بدون تمرير أفقي، والنشط أزرق
+// مع خط أزرق أسفله. باراميتر unreadNotifications بعد go حتى لا ينكسر
+// الاستدعاء الموضعي الحالي PremiumBottomNav(tab, ::navigate)؛ مرّره
+// بالاسم لعرض الشارة الحمراء على تبويب الإشعارات. قيمة current غير
+// الموجودة في التبويبات (مثل "ريلز" فوق الريلز) تعني ببساطة لا تبويب نشطًا.
 @Composable
-internal fun PremiumBottomNav(current: String, go: (String) -> Unit) {
-    // الشريط الأصلي فقط: الرياضة هي موضع القنوات والبث المباشر.
-    val destinations = premiumBottomNavDestinations
-    val scroll = rememberScrollState()
-    Row(
-        Modifier.fillMaxWidth().height(74.dp)
-            .background(PremiumBackground)
-            .border(0.8.dp, PremiumBorder, RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
-            .horizontalScroll(scroll)
-            .padding(horizontal = 5.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(3.dp)
-    ) {
-        destinations.forEach { (name, icon, label) ->
-            val selected = current == name
-            Column(
-                Modifier.width(66.dp).fillMaxHeight()
-                    .background(
-                        if (selected) Brush.verticalGradient(
-                            listOf(Color(0xFF65451C), Color(0xFF2D230F), Color(0xFF1B170F)))
-                        else Brush.verticalGradient(
-                            listOf(Color(0xFF171A1D), Color(0xFF171A1D))),
-                        RoundedCornerShape(13.dp)
-                    )
-                    .clip(RoundedCornerShape(13.dp))
-                    .border(if (selected) 1.dp else .5.dp,
-                        if (selected) PremiumGoldLight else PremiumBorder.copy(alpha = .30f),
-                        RoundedCornerShape(13.dp))
-                    .attaGoldShine(selected)
-                    .clickable { go(name) },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                SiteIcon(icon,
-                    tint = if (name == "ريلز") Color.White else if (selected) PremiumGoldLight else PremiumMuted,
-                    size = 23.dp)
-                Spacer(Modifier.height(4.dp))
-                Text(AttaLocale.tr(label), color = if (selected) PremiumGoldLight else PremiumMuted,
-                    fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (selected) Box(Modifier.padding(top = 3.dp).width(20.dp).height(2.dp)
-                    .background(PremiumGold, CircleShape))
+internal fun PremiumBottomNav(current: String, go: (String) -> Unit, unreadNotifications: Int = 0) {
+    Column(Modifier.fillMaxWidth().background(PremiumPanel)) {
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(PremiumBorder))
+        Row(
+            Modifier.fillMaxWidth().height(50.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            premiumBottomNavDestinations.forEach { (name, icon, label) ->
+                val selected = current == name
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().clickable { go(name) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        SiteIcon(
+                            icon,
+                            tint = if (selected) PremiumGold else PremiumMuted,
+                            size = 25.dp,
+                            contentDescription = label
+                        )
+                        if (name == "الإشعارات" && unreadNotifications > 0) {
+                            Box(
+                                Modifier.align(Alignment.TopEnd)
+                                    .offset(x = 12.dp, y = (-7).dp)
+                                    .sizeIn(minWidth = 18.dp, minHeight = 18.dp)
+                                    .background(PremiumBadgeRed, CircleShape)
+                                    .padding(horizontal = 5.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    if (unreadNotifications > 99) "99+" else unreadNotifications.toString(),
+                                    fontSize = 11.sp, lineHeight = 12.sp, color = Color.White,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                    if (selected) {
+                        Box(
+                            Modifier.align(Alignment.BottomCenter)
+                                .fillMaxWidth(0.9f).height(3.dp)
+                                .background(PremiumGold)
+                        )
+                    }
+                }
             }
         }
     }
@@ -256,8 +265,9 @@ internal fun PremiumBottomNav(current: String, go: (String) -> Unit) {
 internal fun PremiumOutlineAction(icon: String, text: String, onClick: () -> Unit) {
     Row(
         Modifier.height(37.dp)
-            .border(.8.dp, PremiumBorder.copy(alpha = .85f), RoundedCornerShape(9.dp))
-            .background(PremiumPanel, RoundedCornerShape(9.dp))
+            .border(.8.dp, PremiumBorder, RoundedCornerShape(8.dp))
+            .background(PremiumPanel, RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -269,7 +279,7 @@ internal fun PremiumOutlineAction(icon: String, text: String, onClick: () -> Uni
 }
 
 @Composable
-internal fun PremiumPostAction(icon: String, label: String, color: Color = PremiumGoldLight, onClick: () -> Unit) {
+internal fun PremiumPostAction(icon: String, label: String, color: Color = PremiumMuted, onClick: () -> Unit) {
     Row(
         Modifier.height(42.dp).clickable(onClick = onClick).padding(horizontal = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -281,8 +291,10 @@ internal fun PremiumPostAction(icon: String, label: String, color: Color = Premi
 }
 
 
-// اضغط لتبديل الإعجاب العادي المميز بالذهبي. واضغط مطولًا لإظهار
+// اضغط لتبديل الإعجاب (الأزرق عند التفعيل). واضغط مطولًا لإظهار
 // التفاعلات المتقدمة. لا يُرسم صف التفاعلات أسفل كل منشور.
+// الوضع العمودي فوق الريلز/الفيديو استثناء داكن شفاف بنص أبيض؛
+// الوضع الأفقي على بطاقة بيضاء: رمادي، والأزرق عند التفعيل.
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun PremiumReactionAction(
@@ -317,12 +329,20 @@ internal fun PremiumReactionAction(
                 Text(reactionGlyph, fontSize = 21.sp)
             } else {
                 SiteIcon(if (liked) "heart-filled" else "heart", size = 23.dp,
-                    tint = if (vertical || liked) PremiumGoldLight else PremiumMuted)
+                    tint = when {
+                        liked -> PremiumGold
+                        vertical -> Color.White
+                        else -> PremiumMuted
+                    })
             }
         }
         @Composable fun ReactionCount() {
             Text(count.coerceAtLeast(0).toString(),
-                color = if (vertical || selectedReaction.isNotBlank() || liked) PremiumGoldLight else PremiumMuted,
+                color = when {
+                    vertical -> Color.White
+                    selectedReaction.isNotBlank() || liked -> PremiumGold
+                    else -> PremiumMuted
+                },
                 fontSize = if (vertical) 13.sp else 12.sp,
                 fontWeight = if (vertical) FontWeight.SemiBold else FontWeight.Normal,
                 modifier = Modifier.sizeIn(minWidth = 36.dp, minHeight = if (vertical) 20.dp else 44.dp)
@@ -332,7 +352,7 @@ internal fun PremiumReactionAction(
         }
         if (vertical) Column(reactionModifier
             .background(Color(0xAA080808), RoundedCornerShape(24.dp))
-            .border(1.dp, PremiumGold, RoundedCornerShape(24.dp)).padding(vertical = 8.dp),
+            .border(1.dp, Color.White.copy(alpha = .35f), RoundedCornerShape(24.dp)).padding(vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             ReactionSymbol(); ReactionCount()
         } else Row(reactionModifier, verticalAlignment = Alignment.CenterVertically,
@@ -391,8 +411,13 @@ internal fun PremiumMenuEntry(icon: String, label: String, danger: Boolean = fal
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        SiteIcon(icon, size = 22.dp, tint = if (danger) Color(0xFFFF8989) else PremiumGoldLight)
-        Text(AttaLocale.tr(label), color = if (danger) Color(0xFFFF8989) else Color.White,
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).background(PremiumCircleButton),
+            contentAlignment = Alignment.Center
+        ) {
+            SiteIcon(icon, size = 22.dp, tint = if (danger) PremiumBadgeRed else PremiumGoldLight)
+        }
+        Text(AttaLocale.tr(label), color = if (danger) PremiumBadgeRed else PremiumGoldLight,
             fontSize = 15.sp, fontWeight = FontWeight.Medium)
     }
 }
@@ -404,16 +429,16 @@ internal fun StoryRing(label: String, url: String, isAdd: Boolean, diameter: Int
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(Modifier.size(diameter.dp)
-            .border(1.7.dp, PremiumGoldLight, CircleShape)
+            .border(2.dp, PremiumGold, CircleShape)
             .padding(3.dp)
             .clip(CircleShape)
-            .background(Color(0xFF191307)), contentAlignment = Alignment.Center) {
+            .background(PremiumBackground), contentAlignment = Alignment.Center) {
             if (isAdd) SiteIcon("plus", size = 28.dp)
             else if (url.endsWith(".mp4", ignoreCase = true)) SiteIcon("video", size = 26.dp)
             else if (url.isNotBlank()) ProfileMediaImage(url, label, Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
-            else Image(painterResource(R.drawable.logo_premium), label, Modifier.fillMaxSize().clip(CircleShape).attaGoldShine())
+            else Image(painterResource(R.drawable.logo_premium), label, Modifier.fillMaxSize().clip(CircleShape))
         }
         Spacer(Modifier.height(5.dp))
-        Text(label, color = Color.White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, color = PremiumGoldLight, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

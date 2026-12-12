@@ -107,11 +107,11 @@ internal fun AttaExpandableVideo(url: String, posterUrl: String? = null, onOpen:
         }
         if (needsFrame && preview == null) TextButton(onClick = { retry++ },
             modifier = Modifier.align(Alignment.BottomCenter)) {
-            Text(if (loading) "جارٍ تحميل صورة الفيديو…" else "إعادة تحميل صورة الفيديو", color = Color(0xFFE6B94E), fontSize = 11.sp)
+            Text(if (loading) "جارٍ تحميل صورة الفيديو…" else "إعادة تحميل صورة الفيديو", color = Color.White, fontSize = 11.sp)
         }
         Surface(color = Color(0xBB101418), shape = RoundedCornerShape(50),
-            border = androidx.compose.foundation.BorderStroke(2.dp, Color(0xFFE6B94E))) {
-            SiteIcon("play", size = 35.dp, tint = Color(0xFFE6B94E), modifier = Modifier.padding(13.dp))
+            border = androidx.compose.foundation.BorderStroke(2.dp, Color.White)) {
+            SiteIcon("play", size = 35.dp, tint = Color.White, modifier = Modifier.padding(13.dp))
         }
     }
     if (expanded) AttaFreshReelsViewer(
@@ -574,7 +574,7 @@ internal fun AttaPostMediaViewer(
                     Box(Modifier.align(Alignment.Center).size(66.dp)
                         .clip(RoundedCornerShape(50))
                         .background(Color(0xA5000000))
-                        .border(1.2.dp, PremiumGoldLight, RoundedCornerShape(50))
+                        .border(1.2.dp, Color.White, RoundedCornerShape(50))
                         .clickable { toggleReelPlayback() }, contentAlignment = Alignment.Center) {
                         SiteIcon(if (if (youtubeId != null) youtubePlaying else playing) "pause" else "play",
                             size = 30.dp, tint = Color.White)
@@ -636,9 +636,9 @@ internal fun AttaPostMediaViewer(
                                     .background(Color(0xAA080808))
                                     .border(1.dp, PremiumGold, RoundedCornerShape(50)),
                                     contentAlignment = Alignment.Center) {
-                                    SiteIcon("message-circle", size = 23.dp, tint = PremiumGoldLight)
+                                    SiteIcon("message-circle", size = 23.dp, tint = Color.White)
                                 }
-                                Text(comments.toString(), color = PremiumGoldLight, fontSize = 13.sp,
+                                Text(comments.toString(), color = Color.White, fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold)
                             }
                         }
@@ -655,7 +655,7 @@ internal fun AttaPostMediaViewer(
                                         }
                                     }
                                 }, contentAlignment = Alignment.Center) {
-                                SiteIcon("send", size = 24.dp, tint = PremiumGoldLight)
+                                SiteIcon("send", size = 24.dp, tint = Color.White)
                             }
                         }
                     }
@@ -666,9 +666,9 @@ internal fun AttaPostMediaViewer(
                         .padding(horizontal = 12.dp, vertical = 7.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            CircularProgressIndicator(color = PremiumGoldLight,
+                            CircularProgressIndicator(color = Color.White,
                                 strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-                            Text(AttaLocale.tr("تحديث الريلز..."), color = PremiumGoldLight, fontSize = 12.sp)
+                            Text(AttaLocale.tr("تحديث الريلز..."), color = Color.White, fontSize = 12.sp)
                         }
                     }
                 }
@@ -780,7 +780,7 @@ internal fun AttaPostMediaViewer(
             else Box(Modifier.fillMaxWidth().height(24.dp)
                 .clickable { controls = true }, contentAlignment = Alignment.Center) {
                 Box(Modifier.width(38.dp).height(3.dp)
-                    .background(PremiumGoldLight, RoundedCornerShape(50)))
+                    .background(Color.White, RoundedCornerShape(50)))
             }
         }
         } // نهاية عمود الفيديو وشريط التنقل، قبل طبقة التعليقات المنفصلة.
@@ -840,18 +840,18 @@ internal fun PostInteractionsSheet(
         catch (_: Exception) { failure = "تعذّر تحميل البيانات" }
     }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState,
-        containerColor = Color(0xFF12161A)) {
+        containerColor = Color.White) {
         // قِس قائمة التمرير بعد حجز مساحة العنوان ومربع الكتابة؛
         // تقلّص لوحة المفاتيح القائمة بدلًا من دفع زر الإرسال خارج الشاشة.
         val bottomClearance = attaCommentBottomClearance()
         Column(Modifier.fillMaxWidth().fillMaxHeight(.85f).imePadding()
             .padding(horizontal = 16.dp, vertical = 12.dp).padding(bottom = bottomClearance)) {
-            Text(if (tab == "comments") "التعليقات" else "التفاعلات", color = Color(0xFFE6B94E))
-            failure?.let { Text(it, color = Color(0xFFFFB5B5)) }
+            Text(if (tab == "comments") "التعليقات" else "التفاعلات", color = Color(0xFF050505), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            failure?.let { Text(it, color = Color(0xFFB3261E)) }
             val records = payload?.optJSONArray("items")
                 ?: payload?.optJSONArray(if (tab == "comments") "comments" else "reactions")
                 ?: payload?.optJSONArray("users")
-            if (records == null && failure == null) CircularProgressIndicator(color = Color(0xFFE6B94E))
+            if (records == null && failure == null) CircularProgressIndicator(color = PremiumGold)
             if (records != null) LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
                 items(records.length()) { position ->
                     val item = records.optJSONObject(position)
@@ -862,8 +862,8 @@ internal fun PostInteractionsSheet(
                         Column(Modifier.fillMaxWidth()
                             .clickable { if (username.isNotBlank()) onOpenProfile(username) }
                             .padding(vertical = 9.dp)) {
-                            Text(displayName, color = Color(0xFFE6B94E))
-                            if (message.isNotBlank()) Text(message, color = Color.White)
+                            Text(displayName, color = Color(0xFF050505), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            if (message.isNotBlank()) Text(message, color = Color(0xFF050505))
                         }
                     }
                 }
@@ -872,10 +872,10 @@ internal fun PostInteractionsSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = content, onValueChange = { content = it },
-                    label = { Text(AttaLocale.tr("اكتب تعليقًا"), color = Color.LightGray) },
+                    label = { Text(AttaLocale.tr("اكتب تعليقًا"), color = Color(0xFF65676B)) },
                     modifier = Modifier.weight(1f), maxLines = 4,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                        focusedTextColor = Color(0xFF050505), unfocusedTextColor = Color(0xFF050505),
                         cursorColor = PremiumGold, focusedBorderColor = PremiumGold))
                 TextButton(onClick = {
                     if (content.isNotBlank() && !sending) scope.launch {
@@ -891,7 +891,7 @@ internal fun PostInteractionsSheet(
                     }
                 }, enabled = content.isNotBlank() && !sending,
                     modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
-                    Text(AttaLocale.tr("إرسال"), color = Color(0xFFE6B94E))
+                    Text(AttaLocale.tr("إرسال"), color = PremiumGold)
                 }
             }
         }

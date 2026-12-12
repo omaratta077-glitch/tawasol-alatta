@@ -31,7 +31,7 @@ internal fun callWindowCard(context: Context, call: PushCall, answer: () -> Unit
     fun shape(color: Int, radius: Int, outlined: Boolean = false) = GradientDrawable().apply {
         setColor(color)
         cornerRadius = dp(radius).toFloat()
-        if (outlined) setStroke(dp(1), 0xFFE0B84F.toInt())
+        if (outlined) setStroke(dp(1), 0xFF1877F2.toInt())
     }
     return LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL

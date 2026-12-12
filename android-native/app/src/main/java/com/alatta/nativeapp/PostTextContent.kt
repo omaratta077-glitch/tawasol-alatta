@@ -21,22 +21,22 @@ internal fun postTextPreview(text: String): String = text.take(320).let {
 }.lineSequence().take(6).joinToString("\n").trimEnd()
 
 /** معاينة موجز مدمجة؛ ويبقى النص الكامل الأصلي داخل قارئه الخاص. */
-@Composable internal fun PostTextContent(text: String, modifier: Modifier = Modifier, color: Color = Color.White) {
+@Composable internal fun PostTextContent(text: String, modifier: Modifier = Modifier, color: Color = Color(0xFF050505)) {
     var reading by remember(text) { mutableStateOf(false) }
     val long = needsPostReader(text)
     if (text.isNotBlank()) Column(modifier.then(if (long) Modifier.clickable { reading = true } else Modifier)) {
         Text(if (long) postTextPreview(text) else text, color = color,
             maxLines = if (long) 6 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
-        if (long) TextButton(onClick = { reading = true }) { Text("قراءة المنشور كاملًا", color = PremiumGoldLight) }
+        if (long) TextButton(onClick = { reading = true }) { Text("قراءة المنشور كاملًا", color = PremiumGold) }
     }
     if (reading) Dialog(onDismissRequest = { reading = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(PremiumBackground).safeDrawingPadding().padding(16.dp)) {
             Row(Modifier.fillMaxWidth()) {
-                Text("المنشور كاملًا", Modifier.weight(1f).padding(vertical = 12.dp), color = PremiumGoldLight, fontSize = 20.sp)
-                TextButton(onClick = { reading = false }) { Text("إغلاق", color = PremiumGoldLight) }
+                Text("المنشور كاملًا", Modifier.weight(1f).padding(vertical = 12.dp), color = PremiumGold, fontSize = 20.sp)
+                TextButton(onClick = { reading = false }) { Text("إغلاق", color = PremiumGold) }
             }
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                items(text.split("\n\n")) { paragraph -> Text(paragraph, color = Color.White, fontSize = 18.sp) }
+                items(text.split("\n\n")) { paragraph -> Text(paragraph, color = Color(0xFF050505), fontSize = 18.sp) }
             }
         }
     }

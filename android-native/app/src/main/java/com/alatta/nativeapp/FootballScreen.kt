@@ -258,37 +258,37 @@ internal fun FootballContent(catalog: FootballCatalog, query: String, favorites:
             listOf("القنوات", "فضائية", "البث المباشر", "المفضلة", "آخر مشاهدة").forEach { name ->
                 FilterChip(selected = tab == name, onClick = { tab = name }, label = { Text(name, fontSize = 12.sp) },
                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = PremiumGold,
-                        selectedLabelColor = Color.Black, labelColor = PremiumGoldLight))
+                        selectedLabelColor = Color.White, containerColor = Color(0xFFE4E6EB), labelColor = Color(0xFF050505)))
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             OutlinedButton(onClick = onWatch, enabled = watchEnabled,
                 modifier = Modifier.weight(1f).height(40.dp).semantics { contentDescription = "شاهد مع أصحابك" },
                 contentPadding = PaddingValues(horizontal = 7.dp, vertical = 4.dp), shape = RoundedCornerShape(12.dp)) {
-                SiteIcon("users", size = 16.dp, tint = PremiumGoldLight)
+                SiteIcon("users", size = 16.dp, tint = PremiumGold)
                 Spacer(Modifier.width(4.dp))
-                Text(AttaLocale.tr("شاهد مع أصحابك"), color = PremiumGoldLight, fontSize = 11.sp, lineHeight = 14.sp,
+                Text(AttaLocale.tr("شاهد مع أصحابك"), color = PremiumGold, fontSize = 11.sp, lineHeight = 14.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             IconButton(onClick = onBroadcast, modifier = Modifier.size(40.dp)
                 .background(PremiumPanel, RoundedCornerShape(12.dp)).semantics {
                     contentDescription = if (broadcastExpanded) "تصغير لوحة البث" else "فتح لوحة البث"
-                }) { SiteIcon("video", tint = PremiumGoldLight, size = 18.dp) }
+                }) { SiteIcon("video", tint = PremiumGold, size = 18.dp) }
             IconButton(enabled = !loading, onClick = onReload, modifier = Modifier.size(40.dp)
                 .background(PremiumPanel, RoundedCornerShape(12.dp)).semantics { contentDescription = "تحديث القنوات والمباريات" }) {
-                SiteIcon("repeat", tint = PremiumGoldLight, size = 18.dp)
+                SiteIcon("repeat", tint = PremiumGold, size = 18.dp)
             }
             if (isAdmin) IconButton(onClick = onManage, modifier = Modifier.size(40.dp)
                 .background(PremiumPanel, RoundedCornerShape(12.dp)).semantics { contentDescription = "إدارة القنوات والمباريات" }) {
-                SiteIcon("menu", tint = PremiumGoldLight, size = 18.dp)
+                SiteIcon("menu", tint = PremiumGold, size = 18.dp)
             }
         }
         if (isAdmin) {
             TextButton(onClick = { manualExpanded = !manualExpanded }, enabled = !loading) {
-                Text(AttaLocale.tr(if (manualExpanded) "إخفاء تجربة الرقم اليدوي" else "تجربة رقم قناة يدويًا"), color = PremiumGoldLight, fontSize = 12.sp)
+                Text(AttaLocale.tr(if (manualExpanded) "إخفاء تجربة الرقم اليدوي" else "تجربة رقم قناة يدويًا"), color = PremiumGold, fontSize = 12.sp)
             }
             if (manualExpanded) FootballPanel {
-                Text(AttaLocale.tr("تجربة مؤقتة: الرقم يذهب للمشغّل الذهبي مباشرة دون حفظ أو تغيير أرقام Cloudflare."),
+                Text(AttaLocale.tr("تجربة مؤقتة: الرقم يذهب للمشغّل مباشرة دون حفظ أو تغيير أرقام Cloudflare."),
                     color = PremiumMuted, fontSize = 12.sp)
                 OutlinedTextField(
                     value = manualChannelId,
@@ -305,7 +305,7 @@ internal fun FootballContent(catalog: FootballCatalog, query: String, favorites:
                 )
                 val validManualId = YtvPlayer.channelId(manualChannelId)
                 if (manualChannelId.isNotBlank() && validManualId == null) {
-                    Text(AttaLocale.tr("أدخل رقمًا صحيحًا في نطاق أرقام القنوات."), color = Color(0xFFFFB4A9), fontSize = 12.sp)
+                    Text(AttaLocale.tr("أدخل رقمًا صحيحًا في نطاق أرقام القنوات."), Color(0xFFB3261E), fontSize = 12.sp)
                 }
                 Button(onClick = { validManualId?.let(onPlayManualId) },
                     enabled = validManualId != null && !loading && !callInProgress,
@@ -315,14 +315,14 @@ internal fun FootballContent(catalog: FootballCatalog, query: String, favorites:
             }
         }
         if (reportAvailable) TextButton(onClick = onCopyReport) {
-            Text(AttaLocale.tr("نسخ تقرير ربط القناة"), color = PremiumGoldLight, fontSize = 12.sp)
+            Text(AttaLocale.tr("نسخ تقرير ربط القناة"), color = PremiumGold, fontSize = 12.sp)
         }
         if (!satelliteTab) livePanel()
         if (satelliteTab) {
             SatelliteCandidatePanel(query = query, modifier = Modifier.weight(1f))
         }
         if (!satelliteTab && loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = PremiumGold)
-        if (error.isNotBlank()) Text(error, color = Color(0xFFFFB4A9), fontSize = 12.sp)
+        if (error.isNotBlank()) Text(error, Color(0xFFB3261E), fontSize = 12.sp)
         if (satelliteTab) return@Column
         if (directTab) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(selected = !showSchedule, onClick = { showSchedule = false }, label = { Text(AttaLocale.tr("بث القنوات"), fontSize = 12.sp) })
@@ -344,17 +344,17 @@ internal fun FootballContent(catalog: FootballCatalog, query: String, favorites:
                     FootballPanel {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(match.league, Modifier.weight(1f), color = PremiumMuted, fontSize = 12.sp)
-                            Text(footballStatus(match.status), color = PremiumGoldLight, fontSize = 12.sp)
+                            Text(footballStatus(match.status), color = PremiumGold, fontSize = 12.sp)
                         }
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(match.home, Modifier.weight(1f), color = Color.White, fontSize = 15.sp)
+                            Text(match.home, Modifier.weight(1f), color = Color(0xFF050505), fontSize = 15.sp)
                             Text(if (match.homeScore != null && match.awayScore != null) "${match.homeScore} : ${match.awayScore}" else footballTime(match.startsAt),
-                                color = PremiumGoldLight, modifier = Modifier.padding(horizontal = 8.dp), fontSize = 17.sp)
-                            Text(match.away, Modifier.weight(1f), color = Color.White, fontSize = 15.sp)
+                                color = PremiumGold, modifier = Modifier.padding(horizontal = 8.dp), fontSize = 17.sp)
+                            Text(match.away, Modifier.weight(1f), color = Color(0xFF050505), fontSize = 15.sp)
                         }
                         if (day == 2) Text(footballDate(match.startsAt).toString(), color = PremiumMuted, fontSize = 12.sp)
                         if (channel != null) OutlinedButton(onClick = { playVisible(channel) }, enabled = channel.format != "ytv" || !callInProgress,
-                            modifier = Modifier.fillMaxWidth()) { Text(AttaLocale.tr("مشاهدة • ${channel.name}"), color = PremiumGoldLight) }
+                            modifier = Modifier.fillMaxWidth()) { Text(AttaLocale.tr("مشاهدة • ${channel.name}"), color = PremiumGold) }
                     }
                 }
             }
@@ -386,22 +386,22 @@ internal fun FootballChannelCard(channel: FootballChannel, favorite: Boolean, en
     }, color = PremiumPanel, shape = RoundedCornerShape(18.dp), border = BorderStroke(.7.dp, PremiumBorder)) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.fillMaxWidth().height(112.dp).background(
-                Brush.linearGradient(if (bein) listOf(Color(0xFF6D3495), Color(0xFF351154)) else listOf(Color(0xFF302A1E), Color(0xFF151511))), RoundedCornerShape(12.dp)),
+                Brush.linearGradient(if (bein) listOf(Color(0xFF6D3495), Color(0xFF351154)) else listOf(Color(0xFFE7F3FF), Color(0xFFF0F2F5))), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center) {
                 if (bein) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("beIN", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                     Text(channel.name.replace(Regex("(?i)^beIN\\s*"), "").replace(Regex("(?i)SPORTS(?=\\d)"), "SPORTS "),
                         color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                } else SiteIcon("play", size = 34.dp, tint = PremiumGoldLight)
+                } else SiteIcon("play", size = 34.dp, tint = PremiumGold)
                 IconButton(onClick = onFavorite, modifier = Modifier.align(Alignment.TopEnd).size(32.dp).semantics {
                     contentDescription = if (favorite) "إزالة ${channel.name} من المفضلة" else "إضافة ${channel.name} للمفضلة"
-                }) { SiteIcon("heart", size = 18.dp, tint = if (favorite) PremiumGold else Color.White) }
+                }) { SiteIcon("heart", size = 18.dp, tint = if (favorite) PremiumGold else if (bein) Color.White else Color(0xFF65676B)) }
             }
-            if (!bein) Text(channel.name, color = PremiumGoldLight, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (!bein) Text(channel.name, color = PremiumGold, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    SiteIcon("play", size = 16.dp, tint = PremiumGoldLight)
-                    Text(AttaLocale.tr("تشغيل"), color = PremiumGoldLight, fontSize = 12.sp)
+                    SiteIcon("play", size = 16.dp, tint = PremiumGold)
+                    Text(AttaLocale.tr("تشغيل"), color = PremiumGold, fontSize = 12.sp)
                 }
                 footballQuality(channel.category).takeIf { it.isNotBlank() }?.let { Text(it, color = PremiumMuted, fontSize = 11.sp) }
             }
@@ -420,7 +420,7 @@ internal fun SatelliteCandidatePanel(query: String, modifier: Modifier = Modifie
             terms.all { normalizeHadithSearch(candidate.name + " " + candidate.category).contains(it) }
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("القنوات الفضائية العربية والأوروبية", color = PremiumGoldLight, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text("القنوات الفضائية العربية والأوروبية", color = PremiumGold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         Text("المشاهدة من مشغّل الناشر الرسمي داخل العطا ميديا؛ توافر البث خاضع للبلد والسماح بالتضمين.",
             color = PremiumMuted, fontSize = 12.sp)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -432,13 +432,13 @@ internal fun SatelliteCandidatePanel(query: String, modifier: Modifier = Modifie
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
             items(entries, key = { it.id }) { candidate ->
                 FootballPanel {
-                    Text(candidate.name, color = PremiumGoldLight, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(candidate.name, color = PremiumGold, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Text("${candidate.region} • ${candidate.category}", color = PremiumMuted, fontSize = 12.sp)
                     Text(if (candidate.youtubeVideoId != null) "مشغّل YouTube الرسمي • يتطلب توافر البث"
                         else "صفحة البث الرسمية داخل التطبيق • قد يحتاج اختيار القناة",
                         color = PremiumMuted, fontSize = 11.sp)
                     OutlinedButton(onClick = { viewer = candidate }, modifier = Modifier.fillMaxWidth()) {
-                        Text("مشاهدة داخل العطا ميديا", color = PremiumGoldLight, fontSize = 12.sp)
+                        Text("مشاهدة داخل العطا ميديا", color = PremiumGold, fontSize = 12.sp)
                     }
                 }
             }

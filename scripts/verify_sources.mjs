@@ -61,14 +61,14 @@ assert.ok(shine.includes('durationMillis = 4600') && shine.includes('2.6f at 253
     shine.includes('2.6f at 4600') && shine.includes('CubicBezierEasing(.42f, 0f, .58f, 1f)'),
     'native gold sweep uses the website 4.6-second CSS ease-in-out with 55% travel');
 assert.ok(shine.includes('size.width * .24f') && shine.includes('size.height * 1.40f') &&
-    shine.includes('Color.White.copy(alpha = .48f)') && shine.includes('tan(-22 degrees)'),
-    'native shine strip matches website width, height, opacity and slant');
-assert.ok(auth.includes('.attaGoldShine(enabled)') && !auth.includes('button-glimmer'),
-    'auth shares the same effect instead of legacy 3-second shine');
+    shine.includes('Color(0xFF1877F2).copy(alpha = .16f)') && shine.includes('tan(-22 degrees)'),
+    'native blue shine strip keeps website width, height and slant on light surfaces');
+assert.ok(!auth.includes('button-glimmer'),
+    'auth uses flat Facebook buttons without legacy shine');
 assert.ok((native.match(/\.attaGoldShine\(enabled\)/g)||[]).length === 2 &&
-    chrome.includes('.attaGoldShine(selected)') &&
-    chat.includes('.attaGoldShine(canSend)'),
-    'publish, gold CTA, selected nav, and message send reuse the canonical shine');
+    !chrome.includes('.attaGoldShine(selected)') &&
+    !chat.includes('.attaGoldShine(canSend)'),
+    'primary CTAs keep the blue shine; flat Facebook nav and chat send do not');
 const hadithScreen=fs.readFileSync('android-native/app/src/main/java/com/alatta/nativeapp/HadithLibraryScreen.kt','utf8');
 const knowledge=fs.readFileSync('android-native/app/src/main/java/com/alatta/nativeapp/AlattaKnowledgeScreens.kt','utf8');
 assert.ok(hadithScreen.includes('onSharePost(sharedText)') &&
@@ -81,13 +81,19 @@ assert.ok(knowledge.includes('onShareHadithPost') &&
 const azkarScreen=fs.readFileSync('android-native/app/src/main/java/com/alatta/nativeapp/AzkarPrayerScreen.kt','utf8');
 const azkarCatalog=fs.readFileSync('android-native/app/src/main/java/com/alatta/nativeapp/AzkarCatalog.kt','utf8');
 const chromeUi=fs.readFileSync('android-native/app/src/main/java/com/alatta/nativeapp/PremiumChrome.kt','utf8');
-const navItems=chromeUi.split('internal val premiumBottomNavDestinations = listOf(',2)[1]?.split('val scroll =',1)[0] || '';
-assert.ok(navItems.includes('Triple("الرياضة", "trophy", "الرياضة")') &&
-  !navItems.includes('Triple("العطا TV"') &&
-  chromeUi.includes('val destinations = premiumBottomNavDestinations') &&
+const navItems=chromeUi.split('internal val premiumBottomNavDestinations = listOf(',2)[1]?.split('\n)',1)[0] || '';
+assert.ok(navItems.includes('Triple("الرئيسية", "home", "الرئيسية")') &&
+  navItems.includes('Triple("الأصدقاء", "users", "الأصدقاء")') &&
+  navItems.includes('Triple("يوتيوب", "play-circle", "فيديو")') &&
+  navItems.includes('Triple("القرآن", "book-open", "القرآن")') &&
+  navItems.includes('Triple("الإشعارات", "bell", "الإشعارات")') &&
+  navItems.includes('Triple("القائمة", "menu", "القائمة")') &&
+  !navItems.includes('Triple("العطا TV"') && !navItems.includes('Triple("الرياضة"') &&
+  native.includes('navigate("الرياضة")') &&
   native.includes('resolvedNativeDestination(destination)'),
-  'Only the Sports destination should be visible; removed TV tab must never reopen a blank screen');
-assert.ok(navItems.includes('Triple("ريلز", "video", "ريلز")') &&
+  'Facebook-style six tabs; Sports reachable from menu; removed TV tab must never reopen a blank screen');
+assert.ok(!navItems.includes('Triple("ريلز"') &&
+  native.includes('navigate("ريلز")') &&
   !navItems.includes('Triple("الرسائل"') &&
   chromeUi.includes('PremiumTopItem("message-circle", "الرسائل"') &&
   native.includes('"ريلز" -> {') && native.includes('uploadedPostReels(reelPosts, rejectedShortIds)') &&
@@ -217,7 +223,7 @@ assert.ok(azkarScreen.includes('ContentScale.FillBounds') &&
 const dhikrShare = fs.readFileSync('android-native/app/src/main/java/com/alatta/nativeapp/DhikrShare.kt','utf8');
 const filePathsXml = fs.readFileSync('android-native/app/src/main/res/xml/atta_update_file_paths.xml','utf8');
 assert.ok(azkarScreen.includes('onShareImagePost(selectedGroup, selectedEntry)') &&
-  azkarScreen.includes('نشر الذكر بصورة ذهبية داخل العطا') &&
+  azkarScreen.includes('نشر الذكر بصورة داخل العطا') &&
   azkarScreen.includes('مشاركة الذكر كمنشور') &&
   azkarScreen.includes('sharePost(true)') &&
   dhikrShare.includes('android.graphics.Bitmap.createBitmap') &&
@@ -227,7 +233,7 @@ assert.ok(azkarScreen.includes('onShareImagePost(selectedGroup, selectedEntry)')
   native.includes('onShareDhikrImagePost = { group, entry ->') &&
   native.includes('pickedMime = "image/png"') &&
   filePathsXml.includes('<cache-path name="dhikr_gold_cards" path="share_cards/" />'),
-  'Gold dhikr card is an actual PNG attached to the AL-ATTA post composer, never a system external share');
+  'Dhikr card is an actual PNG attached to the AL-ATTA post composer, never a system external share');
 assert.ok(azkarScreen.includes('AzkarHeaderPlaque(Modifier.weight(1f))') &&
   azkarScreen.includes('val goldStyle = true') &&
   azkarScreen.includes('azkar_prayer_backdrop') &&

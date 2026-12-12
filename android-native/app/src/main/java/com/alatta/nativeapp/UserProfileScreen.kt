@@ -21,10 +21,14 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import org.json.JSONObject
 
-private val profileGold = Color(0xFFE6B94E)
-private val profileBackground = Color(0xFF050709)
-private val profilePanel = Color(0xFF101519)
-private val profileMuted = Color(0xFFB6BBC0)
+// لوحة الموقع: أبيض/أزرق فيسبوك — لا ذهبي ولا أسود.
+private val profileBlue = Color(0xFF1877F2) // الزر الأساسي والروابط
+private val profileBackground = Color(0xFFF0F2F5) // خلفية الصفحة
+private val profilePanel = Color(0xFFFFFFFF) // بطاقات/أسطح بيضاء
+private val profileText = Color(0xFF050505)
+private val profileMuted = Color(0xFF65676B)
+private val profileGreyButton = Color(0xFFE4E6EB) // أزرار ثانوية بنص أساسي
+private val profileBorder = Color(0xFFCED0D4)
 
 @Composable
 internal fun PublicUserProfile(
@@ -53,19 +57,19 @@ internal fun PublicUserProfile(
     }
     var playing by remember(username) { mutableStateOf("") }
     Column(Modifier.fillMaxSize().background(profileBackground)) {
-        Row(Modifier.fillMaxWidth().height(55.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(55.dp).background(profilePanel).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
-                SiteIcon("chevron-left", size = 26.dp, tint = profileGold)
+                SiteIcon("chevron-left", size = 26.dp, tint = profileBlue)
             }
-            Text(AttaLocale.tr("الملف الشخصي"), Modifier.weight(1f), color = Color.White, fontSize = 19.sp,
+            Text(AttaLocale.tr("الملف الشخصي"), Modifier.weight(1f), color = profileText, fontSize = 19.sp,
                 fontWeight = FontWeight.Bold)
-            TextButton(onClick = { onReport("user", username) }) { Text(AttaLocale.tr("إبلاغ"), color = profileGold) }
+            TextButton(onClick = { onReport("user", username) }) { Text(AttaLocale.tr("إبلاغ"), color = profileBlue) }
         }
-        if (isLoading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = profileGold)
+        if (isLoading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = profileBlue)
         LazyColumn(Modifier.fillMaxSize()) {
             item {
                 ProfileTimelineHeader(user, profile?.optInt("friendCount", friendUsers.size) ?: friendUsers.size)
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                Column(Modifier.fillMaxWidth().background(profilePanel).padding(horizontal = 16.dp),
                     horizontalAlignment = Alignment.Start) {
                     Text(if (user.optBoolean("isOnline")) "● نشط الآن" else if (user.optLong("lastSeen") > 0L) "آخر ظهور: " + java.text.SimpleDateFormat("yyyy/MM/dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(user.optLong("lastSeen"))) else "غير متصل", color = profileMuted, fontSize = 12.sp)
                     if (filter == "حول") {
@@ -80,12 +84,12 @@ internal fun PublicUserProfile(
                     ).filter { it.second.isNotBlank() }
                     if (details.isNotEmpty()) {
                         Column(Modifier.fillMaxWidth().padding(bottom = 11.dp)
-                            .background(profilePanel, RoundedCornerShape(13.dp)).padding(12.dp),
+                            .background(profileBackground, RoundedCornerShape(13.dp)).padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text(AttaLocale.tr("معلومات عن المستخدم"), color = profileGold,
+                            Text(AttaLocale.tr("معلومات عن المستخدم"), color = profileText,
                                 fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             details.forEach { (label, value) ->
-                                Text("$label: $value", color = Color.White, fontSize = 13.sp)
+                                Text("$label: $value", color = profileText, fontSize = 13.sp)
                             }
                         }
                     }
@@ -95,84 +99,89 @@ internal fun PublicUserProfile(
                     val friendState = profile?.optString("friendState").orEmpty()
                     val blocked = profile?.optBoolean("blockRestricted",false) == true
                     val requestsAllowed = user.optBoolean("allowFriendRequests",true)
-                    if (!blocked) Row(Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
+                    // أزرار بعرض الشاشة مكدسة عموديًا مثل ملف فيسبوك: أساسي أزرق ثم رمادي.
+                    if (!blocked) Column(Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         when (friendState) {
                             "friends" -> {
-                                Text(AttaLocale.tr("✓ صديق"), color = profileGold,
-                                    fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                Text(AttaLocale.tr("✓ صديق"), color = profileBlue,
+                                    fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
                                 TextButton(onClick = { onFriendAction("remove") }) {
                                     Text(AttaLocale.tr("إلغاء الصداقة"), color = profileMuted, fontSize = 12.sp)
                                 }
                             }
                             "outgoing" -> {
-                                Text(AttaLocale.tr("تم إرسال طلب الصداقة"), color = profileGold,
-                                    fontSize = 13.sp, modifier = Modifier.weight(1f))
+                                Text(AttaLocale.tr("تم إرسال طلب الصداقة"), color = profileBlue,
+                                    fontSize = 13.sp, modifier = Modifier.fillMaxWidth())
                                 TextButton(onClick = { onFriendAction("cancel") }) {
                                     Text(AttaLocale.tr("إلغاء الطلب"), color = profileMuted)
                                 }
                             }
                             "incoming" -> {
                                 Button(onClick = { onFriendAction("accept") },
-                                    colors = ButtonDefaults.buttonColors(containerColor = profileGold,
-                                        contentColor = Color.Black)) { Text(AttaLocale.tr("قبول الصداقة")) }
-                                TextButton(onClick = { onFriendAction("decline") }) {
-                                    Text(AttaLocale.tr("رفض"), color = profileMuted)
-                                }
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = profileBlue,
+                                        contentColor = Color.White)) { Text(AttaLocale.tr("قبول الصداقة"), fontWeight = FontWeight.Bold) }
+                                Button(onClick = { onFriendAction("decline") },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = profileGreyButton,
+                                        contentColor = profileText)) { Text(AttaLocale.tr("رفض"), fontWeight = FontWeight.Bold) }
                             }
                             else -> if (requestsAllowed) {
                                 Button(onClick = { onFriendAction("request") },
-                                    colors = ButtonDefaults.buttonColors(containerColor = profileGold,
-                                        contentColor = Color.Black)) {
-                                    SiteIcon("user-plus", size = 18.dp, tint = Color.Black)
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = profileBlue,
+                                        contentColor = Color.White)) {
+                                    SiteIcon("user-plus", size = 18.dp, tint = Color.White)
                                     Spacer(Modifier.width(5.dp))
                                     Text(AttaLocale.tr("إضافة صديق"), fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
                     }
-                    if (!blocked && friendState == "friends") Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Button(onClick = onMessage, modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                            contentPadding = PaddingValues(horizontal = 3.dp, vertical = 8.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = profileGold,
-                                contentColor = Color.Black)) {
-                            Text(AttaLocale.tr("محادثة"), fontSize = 13.sp, maxLines = 1, softWrap = false)
+                    if (!blocked && friendState == "friends") Column(Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = onMessage, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = profileBlue,
+                                contentColor = Color.White)) {
+                            Text(AttaLocale.tr("محادثة"), fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
-                        OutlinedButton(onClick = onVoiceCall, modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                            contentPadding = PaddingValues(horizontal = 3.dp, vertical = 8.dp)) {
-                            SiteIcon("phone", size = 20.dp, tint = profileGold)
-                            Spacer(Modifier.width(3.dp))
-                            Text(AttaLocale.tr("صوتي"), color = profileGold, fontSize = 12.sp, maxLines = 1, softWrap = false)
+                        Button(onClick = onVoiceCall, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = profileGreyButton,
+                                contentColor = profileText)) {
+                            SiteIcon("phone", size = 20.dp, tint = profileText)
+                            Spacer(Modifier.width(5.dp))
+                            Text(AttaLocale.tr("صوتي"), color = profileText, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
-                        OutlinedButton(onClick = onVideoCall, modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                            contentPadding = PaddingValues(horizontal = 3.dp, vertical = 8.dp)) {
-                            SiteIcon("video", size = 20.dp, tint = profileGold)
-                            Spacer(Modifier.width(3.dp))
-                            Text(AttaLocale.tr("مرئي"), color = profileGold, fontSize = 12.sp, maxLines = 1, softWrap = false)
+                        Button(onClick = onVideoCall, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = profileGreyButton,
+                                contentColor = profileText)) {
+                            SiteIcon("video", size = 20.dp, tint = profileText)
+                            Spacer(Modifier.width(5.dp))
+                            Text(AttaLocale.tr("مرئي"), color = profileText, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 14.dp),
+                Row(Modifier.fillMaxWidth().background(profilePanel).padding(vertical = 12.dp, horizontal = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("المنشورات", "حول", "الأصدقاء", "الصور", "الفيديوهات").forEach { option ->
                         Box(Modifier.clip(RoundedCornerShape(14.dp))
-                            .background(if (filter == option) profileGold else profilePanel)
+                            .background(if (filter == option) profileBlue else profileGreyButton)
                             .clickable { filter = option }.padding(horizontal = 13.dp, vertical = 9.dp)) {
                             Text(option, fontSize = 12.sp,
-                                color = if (filter == option) Color.Black else profileMuted)
+                                color = if (filter == option) Color.White else profileText)
                         }
                     }
                 }
                 if (friendUsers.isNotEmpty() && filter in listOf("المنشورات", "الأصدقاء")) {
-                    Text(AttaLocale.tr("أصدقاء المستخدم"), color = profileGold, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 17.dp, vertical = 6.dp))
-                    LazyRow(Modifier.fillMaxWidth().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text(AttaLocale.tr("أصدقاء المستخدم"), color = profileText, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.fillMaxWidth().background(profilePanel).padding(horizontal = 17.dp, vertical = 6.dp))
+                    LazyRow(Modifier.fillMaxWidth().background(profilePanel).padding(horizontal = 14.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         items(friendUsers.take(30), key = { it.optString("username") }) { friend ->
                             val friendName = friend.optString("username")
                             Column(Modifier.width(92.dp).clickable { onOpenFriend(friendName) }) {
                                 ProfileMediaImage(friend.optString("avatar"), "صورة الصديق", Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(12.dp)))
-                                Text(friend.optString("fullName").ifBlank { friend.optString("displayName").ifBlank { friendName } }, color = Color.White, fontSize = 12.sp, maxLines = 2)
+                                Text(friend.optString("fullName").ifBlank { friend.optString("displayName").ifBlank { friendName } }, color = profileText, fontSize = 12.sp, maxLines = 2)
                             }
                         }
                     }
@@ -186,10 +195,11 @@ internal fun PublicUserProfile(
             }
             items(posts, key = { it.optString("id").ifBlank { it.hashCode().toString() } }) { post ->
                 Column(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 5.dp)
-                    .clip(RoundedCornerShape(15.dp)).background(profilePanel).padding(13.dp)) {
+                    .clip(RoundedCornerShape(15.dp)).background(profilePanel)
+                    .border(1.dp, profileBorder, RoundedCornerShape(15.dp)).padding(13.dp)) {
                     PostTextContent(post.optString("text"), modifier = Modifier.padding(bottom = 10.dp))
                     MushafPostActions(post.optString("text"))
-                    TextButton(onClick = { onReport("post", post.optString("id")) }) { Text(AttaLocale.tr("إبلاغ عن المنشور أو تعليقاته"), color = profileGold) }
+                    TextButton(onClick = { onReport("post", post.optString("id")) }) { Text(AttaLocale.tr("إبلاغ عن المنشور أو تعليقاته"), color = profileBlue) }
                     val photo = media(post.optString("image"))
                     val video = media(post.optString("video"))
                     if (photo.isNotBlank()) ExpandableProfileMedia(photo, "صورة المنشور", Modifier.fillMaxWidth()
@@ -197,10 +207,10 @@ internal fun PublicUserProfile(
                     if (video.isNotBlank()) {
                         if (playing == post.optString("id")) {
                             NativeVideo(video)
-                            TextButton(onClick = { playing = "" }) { Text(AttaLocale.tr("إيقاف الفيديو"), color = profileGold) }
+                            TextButton(onClick = { playing = "" }) { Text(AttaLocale.tr("إيقاف الفيديو"), color = profileBlue) }
                         } else TextButton(onClick = { playing = post.optString("id") }) {
-                            SiteIcon("play", size = 22.dp, tint = profileGold)
-                            Text(AttaLocale.tr(" تشغيل الفيديو"), color = profileGold)
+                            SiteIcon("play", size = 22.dp, tint = profileBlue)
+                            Text(AttaLocale.tr(" تشغيل الفيديو"), color = profileBlue)
                         }
                     }
                 }
@@ -218,33 +228,39 @@ internal fun ProfileTimelineHeader(
 ) {
     val name = user.optString("fullName").ifBlank { user.optString("displayName").ifBlank { "مستخدم" } }
     val avatar = media(user.optString("avatar")); val cover = media(user.optString("cover"))
-    Column(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().height(195.dp).background(profilePanel).clip(RoundedCornerShape(0.dp, 0.dp, 14.dp, 14.dp))) {
+    Column(Modifier.fillMaxWidth().background(profilePanel)) {
+        Box(Modifier.fillMaxWidth().height(195.dp).background(profileGreyButton).clip(RoundedCornerShape(0.dp, 0.dp, 14.dp, 14.dp))) {
             if (cover.isNotBlank()) ExpandableProfileMedia(cover, "صورة الغلاف", Modifier.fillMaxSize(), ContentScale.Crop)
             onCover?.let { change ->
                 IconButton(onClick = change, modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp).size(36.dp)
-                    .background(profileGold, CircleShape)) { SiteIcon("camera", size = 20.dp, tint = Color.Black) }
+                    .background(profileGreyButton, CircleShape)) { SiteIcon("camera", size = 20.dp, tint = profileText) }
             }
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Box(Modifier.height(94.dp).fillMaxWidth()) {
-                Box(Modifier.align(Alignment.TopStart).offset(y = (-40).dp).size(132.dp)) {
-                    Box(Modifier.fillMaxSize().border(4.dp, profileBackground, CircleShape).padding(4.dp)
-                        .clip(CircleShape).background(profilePanel), contentAlignment = Alignment.Center) {
+                Box(Modifier.align(Alignment.TopCenter).offset(y = (-40).dp).size(132.dp)) {
+                    Box(Modifier.fillMaxSize().border(4.dp, profilePanel, CircleShape).padding(4.dp)
+                        .clip(CircleShape).background(profileGreyButton), contentAlignment = Alignment.Center) {
                         if (avatar.isNotBlank()) ExpandableProfileMedia(avatar, name, Modifier.fillMaxSize(), ContentScale.Crop)
-                        else Text(name.take(1), fontSize = 44.sp, color = profileGold)
+                        else Text(name.take(1), fontSize = 44.sp, color = profileBlue)
                     }
                     onAvatar?.let { change ->
                         IconButton(onClick = change, modifier = Modifier.align(Alignment.BottomEnd).size(34.dp)
-                            .border(3.dp, profileBackground, CircleShape).background(profileGold, CircleShape)) {
-                            SiteIcon("camera", size = 18.dp, tint = Color.Black)
+                            .border(3.dp, profilePanel, CircleShape).background(profileGreyButton, CircleShape)) {
+                            SiteIcon("camera", size = 18.dp, tint = profileText)
                         }
                     }
                 }
             }
-            Text(name, color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(AttaLocale.tr("$friendCount صديق"), color = profileMuted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp))
-            if (user.optString("bio").isNotBlank()) Text(user.optString("bio"), color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(bottom = 12.dp))
+            Text(name, color = profileText, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2,
+                overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth())
+            Text(AttaLocale.tr("$friendCount صديق"), color = profileMuted, fontSize = 13.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+            if (user.optString("bio").isNotBlank()) Text(user.optString("bio"), color = profileText, fontSize = 14.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp))
         }
     }
 }

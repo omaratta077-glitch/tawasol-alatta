@@ -77,14 +77,14 @@ internal fun AttaLanguageSwitcher(compact: Boolean = false) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val current = AttaLocale.language
     var expanded by remember { mutableStateOf(false) }
-    val gold = Color(0xFFFFD477)
+    val accent = Color(0xFF1877F2)
     Box(modifier = Modifier.padding(vertical = if (compact) 1.dp else 7.dp)) {
         OutlinedButton(
             onClick = { expanded = true },
-            border = BorderStroke(1.dp, Color(0xFF987734)),
+            border = BorderStroke(1.dp, Color(0xFFCED0D4)),
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = gold, containerColor = Color(0xFF101315)
+                contentColor = accent, containerColor = Color.White
             ),
             contentPadding = PaddingValues(
                 horizontal = if (compact) 10.dp else 14.dp,
@@ -92,20 +92,20 @@ internal fun AttaLanguageSwitcher(compact: Boolean = false) {
             )
         ) {
             Text(if (current == "en") "English" else "العربية",
-                fontSize = if (compact) 12.sp else 14.sp, color = gold)
+                fontSize = if (compact) 12.sp else 14.sp, color = accent)
             Spacer(Modifier.width(14.dp))
-            Text("▾", color = gold, fontSize = 15.sp)
+            Text("▾", color = accent, fontSize = 15.sp)
         }
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            modifier = Modifier.background(Color(0xFF101315))
+            modifier = Modifier.background(Color.White)
         ) {
             listOf("ar" to "العربية", "en" to "English").forEach { (code, label) ->
                 DropdownMenuItem(
-                    text = { Text(label, color = if (current == code) gold else Color.White) },
+                    text = { Text(label, color = if (current == code) accent else Color(0xFF050505)) },
                     trailingIcon = {
-                        if (current == code) Text("✓", color = gold)
+                        if (current == code) Text("✓", color = accent)
                     },
                     onClick = {
                         AttaLocale.choose(context, code)

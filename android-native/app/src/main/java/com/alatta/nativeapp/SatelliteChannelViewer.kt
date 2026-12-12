@@ -66,9 +66,9 @@ internal fun SatelliteChannelViewer(channel: SatelliteCandidate, onDismiss: () -
             Column {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(channel.name, color = PremiumGoldLight, fontSize = 17.sp,
+                    Text(channel.name, color = PremiumGold, fontSize = 17.sp,
                         modifier = Modifier.weight(1f))
-                    TextButton(onClick = onDismiss) { Text("إغلاق", color = PremiumGoldLight) }
+                    TextButton(onClick = onDismiss) { Text("إغلاق", color = PremiumGold) }
                 }
                 AndroidView(factory = { webView }, modifier = Modifier.fillMaxWidth().weight(1f))
                 Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -78,7 +78,7 @@ internal fun SatelliteChannelViewer(channel: SatelliteCandidate, onDismiss: () -
                         runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(channel.officialPage)))
                         }
-                    }) { Text("فتح المصدر", color = Color.White, fontSize = 12.sp) }
+                    }) { Text("فتح المصدر", color = PremiumGold, fontSize = 12.sp) }
                 }
             }
         }

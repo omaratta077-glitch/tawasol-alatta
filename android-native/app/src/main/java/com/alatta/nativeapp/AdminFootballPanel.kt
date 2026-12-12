@@ -76,28 +76,28 @@ internal fun AdminFootballPanel(token: String, owner: String) {
             catch (_: Exception) { /* Keep the form and last known catalog for an explicit retry. */ }
         } finally { busy = false }
     } }
-    OutlinedButton(onClick = { open = true }) { Text(AttaLocale.tr("إدارة القنوات والمباريات"), color = PremiumGoldLight) }
+    OutlinedButton(onClick = { open = true }) { Text(AttaLocale.tr("إدارة القنوات والمباريات"), color = PremiumGold) }
     if (open) {
         LaunchedEffect(Unit) { load() }
         Dialog(onDismissRequest = { if (!busy) { probeOpen = false; open = false } }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Surface(Modifier.fillMaxSize().safeDrawingPadding(), color = PremiumBackground) {
                 Column(Modifier.fillMaxSize().padding(12.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(AttaLocale.tr("القنوات وجدول المباريات"), Modifier.weight(1f), color = PremiumGoldLight, fontSize = 19.sp)
+                        Text(AttaLocale.tr("القنوات وجدول المباريات"), Modifier.weight(1f), color = PremiumGold, fontSize = 19.sp)
                         TextButton(enabled = !busy, onClick = { probeOpen = false; open = false }) { Text(AttaLocale.tr("إغلاق")) }
                     }
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    if (message.isNotBlank()) Text(message, color = PremiumGoldLight, fontSize = 12.sp)
+                    if (message.isNotBlank()) Text(message, color = PremiumGold, fontSize = 12.sp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(enabled = loaded && !busy, onClick = { channel = null; channelForm = true; message = "" }) { Text(AttaLocale.tr("إضافة قناة")) }
                         TextButton(enabled = loaded && !busy, onClick = { match = null; matchForm = true; message = "" }) { Text(AttaLocale.tr("إضافة مباراة")) }
                         TextButton(enabled = !busy, onClick = { load() }) { Text(AttaLocale.tr("تحديث")) }
                     }
                     TextButton(enabled = loaded && !busy, onClick = { probeOpen = true }) {
-                        Text(AttaLocale.tr("تجربة قائمة ياسين من الهاتف"), color = PremiumGoldLight)
+                        Text(AttaLocale.tr("تجربة قائمة ياسين من الهاتف"), color = PremiumGold)
                     }
                     Text(AttaLocale.tr("تمت استعادة تحديث القنوات من الهاتف كما في نظام 1.0.206. التحديث التلقائي من Cloudflare متوقف."),
-                        color = PremiumGoldLight, fontSize = 13.sp)
+                        color = PremiumGold, fontSize = 13.sp)
                     if (loaded) {
                         Text(AttaLocale.tr("اسحب الأرقام من قائمة ياسين على هذا الهاتف فقط عند الضغط. لن يحدث تحديث للخلفية."),
                             color = PremiumMuted, fontSize = 12.sp)
@@ -112,19 +112,19 @@ internal fun AdminFootballPanel(token: String, owner: String) {
                             catch (failure: Exception) {
                                 message = "تعذر تحديث القنوات من الهاتف: ${failure.message ?: "تحقق من إعدادات قراءة المصدر"}"
                             } finally { busy = false }
-                        } }) { Text(AttaLocale.tr("تحديث القنوات الآن من الهاتف"), color = PremiumGoldLight) }
+                        } }) { Text(AttaLocale.tr("تحديث القنوات الآن من الهاتف"), color = PremiumGold) }
                     }
                     CatalogAutoUpdater.message(owner).takeIf { it.isNotBlank() }?.let {
                         Text(it, color = PremiumMuted, fontSize = 12.sp)
                     }
                     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        item { Text(AttaLocale.tr("القنوات • ${catalog.channels.size}/40"), color = PremiumGoldLight) }
+                        item { Text(AttaLocale.tr("القنوات • ${catalog.channels.size}/40"), color = PremiumGold) }
                         if (loaded && catalog.channels.isEmpty()) item { Text(AttaLocale.tr("أضف قناة ورابط بث يتيحه الناشر للعرض في التطبيق. لا توجد قنوات مضافة بعد."), color = PremiumMuted, fontSize = 13.sp) }
                         items(catalog.channels, key = { it.id }) { item -> FootballPanel {
-                            Text(item.name, color = Color.White)
+                            Text(item.name, color = Color(0xFF050505))
                             Text("${footballChannelCategory(item)} • ${if (item.enabled) "مفعلة" else "موقوفة"}", color = PremiumMuted, fontSize = 12.sp)
                             links.firstOrNull { it.channelId == item.id }?.let { link ->
-                                Text(AttaLocale.tr("ربط تلقائي: ${link.sourceName} • القسم ${link.categoryId}"), color = PremiumGoldLight, fontSize = 12.sp)
+                                Text(AttaLocale.tr("ربط تلقائي: ${link.sourceName} • القسم ${link.categoryId}"), color = PremiumGold, fontSize = 12.sp)
                                 if (item.format != "ytv" || item.streamUrl != link.lastPublishedId)
                                     Text(AttaLocale.tr("توقف التحديث لهذا الربط بعد التعديل اليدوي. أعد الربط لاستئنافه."), color = PremiumMuted, fontSize = 12.sp)
                             }
@@ -134,9 +134,9 @@ internal fun AdminFootballPanel(token: String, owner: String) {
                                 TextButton(enabled = !busy, onClick = { remove = "deleteChannel" to item.id }) { Text(AttaLocale.tr("إزالة")) }
                             }
                         } }
-                        item { Text(AttaLocale.tr("المباريات • ${catalog.matches.size}/80"), color = PremiumGoldLight) }
+                        item { Text(AttaLocale.tr("المباريات • ${catalog.matches.size}/80"), color = PremiumGold) }
                         items(catalog.matches.sortedBy { it.startsAt }, key = { it.id }) { item -> FootballPanel {
-                            Text("${item.home} — ${item.away}", color = Color.White)
+                            Text("${item.home} — ${item.away}", color = Color(0xFF050505))
                             Text("${item.league} • ${footballKickoffInput(item.startsAt)} • ${footballStatus(item.status)}", color = PremiumMuted, fontSize = 12.sp)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 TextButton(enabled = !busy, onClick = { match = item; matchForm = true; message = "" }) { Text(AttaLocale.tr("تعديل / تحديث النتيجة")) }
@@ -200,7 +200,7 @@ internal fun FootballChannelEditor(item: FootballChannel?, busy: Boolean, messag
             } else FootballField(stream, "رابط البث أو المشاهدة HTTPS", !busy, 2048, KeyboardType.Uri) { stream = it }
             Row(verticalAlignment = Alignment.CenterVertically) { Switch(enabled, onCheckedChange = { enabled = it }, enabled = !busy); Text(AttaLocale.tr("إظهار القناة للمستخدمين")) }
             if (message.isNotBlank()) Text(message, fontSize = 12.sp)
-            if (validation.isNotBlank()) Text(validation, color = Color(0xFFFFB4A9), fontSize = 12.sp)
+            if (validation.isNotBlank()) Text(validation, color = Color(0xFFB3261E), fontSize = 12.sp)
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         }
     }, confirmButton = { TextButton(enabled = !busy, onClick = {
@@ -244,7 +244,7 @@ private fun FootballMatchEditor(item: FootballMatch?, channels: List<FootballCha
                 OutlinedTextField(homeScore, onValueChange = { homeScore = it.take(2) }, label = { Text(AttaLocale.tr("الأول")) }, modifier = Modifier.weight(1f), singleLine = true, enabled = !busy, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 OutlinedTextField(awayScore, onValueChange = { awayScore = it.take(2) }, label = { Text(AttaLocale.tr("الثاني")) }, modifier = Modifier.weight(1f), singleLine = true, enabled = !busy, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
             }
-            if (validation.isNotBlank()) Text(validation, color = Color(0xFFFFB4A9), fontSize = 12.sp)
+            if (validation.isNotBlank()) Text(validation, color = Color(0xFFB3261E), fontSize = 12.sp)
             if (message.isNotBlank()) Text(message, fontSize = 12.sp)
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         }

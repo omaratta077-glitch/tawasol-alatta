@@ -57,9 +57,9 @@ internal fun MushafPostGallery(
         }
         Text(
             "اضغط لعرض الصفحات  •  ${pages.first}–${pages.last}",
-            color = Color(0xFFF6D776), fontSize = 12.sp,
+            color = Color(0xFF1877F2), fontSize = 12.sp,
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .background(Color(0xDD080B0D))
+                .background(Color(0xF2FFFFFF))
                 .padding(horizontal = 10.dp, vertical = 9.dp)
         )
     }
@@ -69,13 +69,13 @@ internal fun MushafPostGallery(
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
             val count = pages.last - pages.first + 1
             val pager = rememberPagerState(pageCount = { count })
-            Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
+            Column(Modifier.fillMaxSize().background(Color.White).safeDrawingPadding()) {
                 Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Text("صفحة ${pages.first + pager.currentPage} من ${pages.last}",
-                        color = Color(0xFFF6D776), modifier = Modifier.weight(1f), fontSize = 16.sp)
+                        color = Color(0xFF050505), modifier = Modifier.weight(1f), fontSize = 16.sp)
                     TextButton(onClick = { showing = false }) {
-                        Text("إغلاق ✕", color = Color(0xFFF6D776), fontSize = 15.sp)
+                        Text("إغلاق ✕", color = Color(0xFF1877F2), fontSize = 15.sp)
                     }
                 }
                 VerticalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -93,7 +93,7 @@ internal fun MushafPostGallery(
                     }
                 }
                 Text(if (pager.currentPage < count - 1) "اسحب لأعلى للصفحة التالية" else "نهاية الصفحات المشتركة",
-                    color = Color(0xFFF6D776), fontSize = 12.sp,
+                    color = Color(0xFF65676B), fontSize = 12.sp,
                     modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 10.dp))
             }
         }

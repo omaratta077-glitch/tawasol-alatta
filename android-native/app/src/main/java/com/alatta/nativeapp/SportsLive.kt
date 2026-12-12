@@ -257,23 +257,23 @@ internal fun SportsLivePanel(token: String, isAdmin: Boolean, expanded: Boolean,
         }
     }
     DisposableEffect(Unit) { onDispose { publisher?.stop(true) } }
-    if (expanded || live != null) Surface(color = Color(0xFF201B10), shape = RoundedCornerShape(14.dp), modifier = Modifier.padding(vertical = 4.dp).fillMaxWidth()) {
+    if (expanded || live != null) Surface(color = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFCED0D4)), shape = RoundedCornerShape(14.dp), modifier = Modifier.padding(vertical = 4.dp).fillMaxWidth()) {
         Column(Modifier.padding(if (expanded) 10.dp else 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(if (live != null) "● مباشر" else "بث الشاشة", color = PremiumGoldLight, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Text(if (live != null) "● مباشر" else "بث الشاشة", color = PremiumGold, fontSize = 14.sp, modifier = Modifier.weight(1f))
                 if (expanded) {
                     IconButton(onClick = { onExpandedChange(false) }, modifier = Modifier.size(32.dp).semantics { contentDescription = "طي أدوات البث" }) {
-                        SiteIcon("chevron-down", tint = PremiumGoldLight, size = 18.dp)
+                        SiteIcon("chevron-down", tint = PremiumGold, size = 18.dp)
                     }
                 }
             }
             if (expanded) {
                 when {
-                    status.isNotBlank() -> Text(status, color = Color.White, fontSize = 12.sp)
-                    live != null -> Text("${live?.optString("title")} • ${live?.optString("broadcaster")} • ${live?.optInt("viewerCount")} مشاهد", color = Color.White, fontSize = 12.sp)
+                    status.isNotBlank() -> Text(status, color = Color(0xFF050505), fontSize = 12.sp)
+                    live != null -> Text("${live?.optString("title")} • ${live?.optString("broadcaster")} • ${live?.optInt("viewerCount")} مشاهد", color = Color(0xFF050505), fontSize = 12.sp)
                     else -> Text(AttaLocale.tr("شاهد البث المباشر من هنا عند بدء المدير له."), color = PremiumMuted, fontSize = 12.sp)
                 }
-                if (isAdmin && live == null && !configured) Text(AttaLocale.tr("يتطلب تفعيل البث إضافة CLOUDFLARE_REALTIME_APP_ID وCLOUDFLARE_REALTIME_APP_SECRET كأسرار في إعدادات Worker."), color = Color(0xFFFFD782), fontSize = 12.sp)
+                if (isAdmin && live == null && !configured) Text(AttaLocale.tr("يتطلب تفعيل البث إضافة CLOUDFLARE_REALTIME_APP_ID وCLOUDFLARE_REALTIME_APP_SECRET كأسرار في إعدادات Worker."), color = Color(0xFFB3261E), fontSize = 12.sp)
                 if (isAdmin && live == null && configured) {
                     OutlinedTextField(title, { title = it.take(100) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(AttaLocale.tr("عنوان البث")) })
                     Button(enabled = !busy && title.trim().length >= 2, onClick = {
@@ -302,7 +302,7 @@ internal fun SportsLivePanel(token: String, isAdmin: Boolean, expanded: Boolean,
                 AndroidView(modifier = Modifier.fillMaxWidth().heightIn(min = 190.dp, max = 280.dp),
                     factory = { ctx -> SurfaceViewRenderer(ctx).also { viewer.attach(it) } }, update = { viewer.attach(it) })
                 LaunchedEffect(viewer) { viewer.start(this) }
-                if (status.isNotBlank()) Text(status, color = Color.White, fontSize = 12.sp)
+                if (status.isNotBlank()) Text(status, color = Color(0xFF050505), fontSize = 12.sp)
             }
         }
     }

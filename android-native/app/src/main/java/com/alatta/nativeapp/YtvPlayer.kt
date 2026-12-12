@@ -11,6 +11,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 /** عقد ACTION_VIEW الذي لوحظ في تطبيقي Yacine وYTV PRO المرفقين. */
@@ -112,6 +113,7 @@ internal fun YtvPlayerErrorDialog(failure: YtvPlayer.Failure, onDismiss: () -> U
             }) { Text("فتح الإعدادات") }
             else TextButton(onClick = onDismiss) { Text("رجوع") }
         },
+        containerColor = Color.White, titleContentColor = Color(0xFF050505), textContentColor = Color(0xFF050505),
         dismissButton = {
             if (failure == YtvPlayer.Failure.PIP_PERMISSION) TextButton(onClick = onDismiss) { Text("رجوع") }
             else if (failure == YtvPlayer.Failure.UNAVAILABLE || failure == YtvPlayer.Failure.NOT_ALLOWED) TextButton(onClick = {

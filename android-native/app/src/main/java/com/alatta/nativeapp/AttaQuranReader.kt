@@ -56,7 +56,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-/** مصحف Android واحد دون اتصال، مرسوم على Canvas مع عناصر تحكم ذهبية للقراءة. */
+/** مصحف Android واحد دون اتصال، مرسوم على Canvas مع عناصر تحكم بيضاء وزرقاء للقراءة، والصفحة الكريمية كما هي. */
 @Composable
 internal fun QuranReaderScreen(modifier: Modifier = Modifier, onExit: () -> Unit,
     initialPage: Int = 1, readingRange: IntRange? = null,
@@ -128,7 +128,7 @@ internal fun QuranReaderScreen(modifier: Modifier = Modifier, onExit: () -> Unit
         }
     }
     val cream = Color(0xFFFFF9E8)
-    val gold = Color(0xFF884300)
+    val accent = Color(0xFF1877F2) // شريط الأدوات أبيض/أزرق؛ الصفحة الكريمية لا تتغير
     var indexData by remember { mutableStateOf<MushafIndex?>(null) }
     LaunchedEffect(Unit) {
         try { indexData = withContext(Dispatchers.IO) { MushafIndexStore.load(context) } }
@@ -211,36 +211,36 @@ internal fun QuranReaderScreen(modifier: Modifier = Modifier, onExit: () -> Unit
         AnimatedVisibility(visible = readerControlsVisible,
             enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
         Row(
-            Modifier.fillMaxWidth().height(36.dp).padding(horizontal = 6.dp),
+            Modifier.fillMaxWidth().height(36.dp).background(Color.White).padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             TextButton(onClick = onExit, modifier = Modifier.width(44.dp), contentPadding = PaddingValues(0.dp)) {
-                Text("‹", color = gold, fontSize = 27.sp, maxLines = 1)
+                Text("‹", color = accent, fontSize = 27.sp, maxLines = 1)
             }
             TextButton(onClick = { pane = "index" }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 2.dp)) {
-                Text(surah, color = gold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(surah, color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             TextButton(onClick = { indexTab = "surah"; pane = "search" }, modifier = Modifier.width(42.dp), contentPadding = PaddingValues(0.dp)) {
-                Text("⌕", color = gold, fontSize = 22.sp)
+                Text("⌕", color = accent, fontSize = 22.sp)
             }
             TextButton(onClick = { pane = "index" }, modifier = Modifier.width(42.dp), contentPadding = PaddingValues(0.dp)) {
-                Text("☷", color = gold, fontSize = 22.sp)
+                Text("☷", color = accent, fontSize = 22.sp)
             }
-            Text(AttaLocale.tr("الجزء $juz"), color = gold, fontSize = 14.sp, maxLines = 1)
+            Text(AttaLocale.tr("الجزء $juz"), color = accent, fontSize = 14.sp, maxLines = 1)
             TextButton(onClick = { prefs.edit().putInt("bookmark",page).apply() },
                 modifier = Modifier.width(40.dp), contentPadding = PaddingValues(0.dp)) {
-                Text(if (bookmark == page) "◆" else "♧", color = gold, maxLines = 1)
+                Text(if (bookmark == page) "◆" else "♧", color = accent, maxLines = 1)
             }
             IconButton(enabled = allowOnlineFeatures, onClick = { shareFrom = page.toString(); shareTo = page.toString(); sharePart = juz.toString(); pane = "share" },
-                modifier = Modifier.size(36.dp)) { SiteIcon("share", tint = gold, size = 19.dp) }
+                modifier = Modifier.size(36.dp)) { SiteIcon("share", tint = accent, size = 19.dp) }
         }
         }
         if (readingRange != null) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Text(AttaLocale.tr("صفحات ${readingRange.first}–${readingRange.last}"), color = gold, fontSize = 11.sp,
+            Text(AttaLocale.tr("صفحات ${readingRange.first}–${readingRange.last}"), color = accent, fontSize = 11.sp,
                 modifier = Modifier.weight(1f))
-            TextButton(onClick = onReadAll) { Text(AttaLocale.tr("المصحف كاملًا"), color = gold, fontSize = 11.sp) }
+            TextButton(onClick = onReadAll) { Text(AttaLocale.tr("المصحف كاملًا"), color = accent, fontSize = 11.sp) }
         }
         key(page, pageRetry) {
             AndroidView(factory = {
@@ -256,25 +256,25 @@ internal fun QuranReaderScreen(modifier: Modifier = Modifier, onExit: () -> Unit
         error?.let { message ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(message, Modifier.weight(1f).padding(8.dp), color=Color(0xFF933C20), fontSize=12.sp)
-                TextButton(onClick = { error = null; pageRetry++ }) { Text(AttaLocale.tr("إعادة التحميل"), color = gold) }
+                TextButton(onClick = { error = null; pageRetry++ }) { Text(AttaLocale.tr("إعادة التحميل"), color = accent) }
             }
         }
-        // رقم الصفحة في شارة ذهبية صغيرة، مع تكبير SVG دون تعديل آياته أو تقطيع النص.
+        // رقم الصفحة في شارة بيضاء صغيرة، مع تكبير SVG دون تعديل آياته أو تقطيع النص.
         AnimatedVisibility(visible = readerControlsVisible,
             enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-            Row(Modifier.fillMaxWidth().height(38.dp).padding(horizontal = 8.dp),
+            Row(Modifier.fillMaxWidth().height(38.dp).background(Color.White).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(AttaLocale.tr("الحزب $hizb"), color = gold, fontSize = 11.sp)
+                Text(AttaLocale.tr("الحزب $hizb"), color = accent, fontSize = 11.sp)
                 Surface(
                     shape = RoundedCornerShape(18.dp),
-                    color = Color(0xFF24180E),
-                    border = BorderStroke(1.dp, Color(0xFFCA9E49)),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, Color(0xFFCED0D4)),
                     shadowElevation = 2.dp
                 ) {
                     Text(AttaLocale.tr("❖  صفحة ${mushafArabicNumber(page)}  ❖"),
                         Modifier.padding(horizontal = 13.dp, vertical = 5.dp),
-                        fontSize = 13.sp, color = Color(0xFFF7D77B),
+                        fontSize = 13.sp, color = Color(0xFF1877F2),
                         maxLines = 1, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically,
@@ -283,10 +283,10 @@ internal fun QuranReaderScreen(modifier: Modifier = Modifier, onExit: () -> Unit
                         Surface(onClick = action, enabled = enabled,
                             modifier = Modifier.size(27.dp),
                             shape = RoundedCornerShape(50),
-                            color = Color(0xFF24180E),
-                            border = BorderStroke(1.dp, Color(0xFFCA9E49))) {
+                            color = Color.White,
+                            border = BorderStroke(1.dp, Color(0xFFCED0D4)))) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text(label, color = if (enabled) Color(0xFFF7D77B) else Color(0xFFAA986D),
+                                Text(label, color = if (enabled) Color(0xFF1877F2) else Color(0xFF65676B),
                                     fontSize = 17.sp, lineHeight = 18.sp,
                                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                             }
@@ -317,7 +317,7 @@ internal fun QuranReaderScreen(modifier: Modifier = Modifier, onExit: () -> Unit
                     Text(when(pane) {"index", "search", "parts" -> "فهرس المصحف الشريف"; "downloads" -> "تنزيل المصحف";
                         "marks" -> "المرجعيات"; "notes" -> "الملاحظات"; "share" -> "مشاركة المصحف"; else -> "البحث" },
                         color = Color(0xFF221B14), style = MaterialTheme.typography.titleLarge)
-                    TextButton(onClick = { pane = null }) { Text(AttaLocale.tr("إغلاق"), color = gold) }
+                    TextButton(onClick = { pane = null }) { Text(AttaLocale.tr("إغلاق"), color = accent) }
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -325,8 +325,8 @@ internal fun QuranReaderScreen(modifier: Modifier = Modifier, onExit: () -> Unit
                         val selected = pane in listOf("index", "search", "parts") && indexTab == id
                         OutlinedButton(onClick = { indexTab = id; pane = "index"; query = "" },
                             shape = RoundedCornerShape(9.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(containerColor = if(selected) gold else Color(0xFFFFF8E9),
-                                contentColor = if(selected) Color.White else gold), modifier = Modifier.height(34.dp)) {
+                            colors = ButtonDefaults.outlinedButtonColors(containerColor = if(selected) accent else Color(0xFFFFF8E9),
+                                contentColor = if(selected) Color.White else accent), modifier = Modifier.height(34.dp)) {
                             Text(title, fontSize = 12.sp, maxLines = 1)
                         }
                     }
@@ -335,32 +335,32 @@ internal fun QuranReaderScreen(modifier: Modifier = Modifier, onExit: () -> Unit
                     listOf("marks" to "المرجعيات", "notes" to "الملاحظات", "downloads" to "التنزيل", "share" to "مشاركة")
                         .filter { allowOnlineFeatures || it.first != "share" }.forEach { (id, name) ->
                         TextButton(onClick = { pane = id }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
-                            Text(name, maxLines = 1, fontSize = 12.sp, color = gold)
+                            Text(name, maxLines = 1, fontSize = 12.sp, color = accent)
                         }
                     }
                 }
                 when (pane) {
                     "downloads" -> {
-                        Text(AttaLocale.tr("المحفوظ على الجهاز: ${savedPages.size} من 604 صفحة"), color = gold, fontSize = 12.sp)
-                        Text(AttaLocale.tr("تحتاج الصفحات إلى الإنترنت لأول مرة، ثم تبقى محفوظة للقراءة دون اتصال."), color = gold, fontSize = 11.sp)
+                        Text(AttaLocale.tr("المحفوظ على الجهاز: ${savedPages.size} من 604 صفحة"), color = accent, fontSize = 12.sp)
+                        Text(AttaLocale.tr("تحتاج الصفحات إلى الإنترنت لأول مرة، ثم تبقى محفوظة للقراءة دون اتصال."), color = accent, fontSize = 11.sp)
                         if (allowOnlineFeatures && savedPages.size < 604) TextButton(onClick = {
                             if (downloading) downloadJob?.cancel() else downloadMushaf()
-                        }) { Text(if (downloading) "إيقاف التنزيل" else "تنزيل المصحف كاملًا", color = gold) }
-                        if (downloading) LinearProgressIndicator(progress = { savedPages.size / 604f }, modifier = Modifier.fillMaxWidth(), color = gold)
+                        }) { Text(if (downloading) "إيقاف التنزيل" else "تنزيل المصحف كاملًا", color = accent) }
+                        if (downloading) LinearProgressIndicator(progress = { savedPages.size / 604f }, modifier = Modifier.fillMaxWidth(), color = accent)
                     }
                     "index", "search", "parts" -> {
                         OutlinedTextField(value = query, onValueChange = { query = it },
                             placeholder = { Text(AttaLocale.tr("ابحث عن اسم السورة أو رقم الجزء..."), fontSize = 14.sp) }, singleLine = true,
                             shape = RoundedCornerShape(9.dp), modifier = Modifier.fillMaxWidth(),
                             textStyle = androidx.compose.ui.text.TextStyle(color = Color(0xFF221B14)),
-                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = gold, unfocusedBorderColor = Color(0xFFD7B893)))
+                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = accent, unfocusedBorderColor = Color(0xFFD7B893)))
                         val entries = when(indexTab) {
                             "juz" -> (1..30).map { Triple(it, "الجزء ${mushafArabicNumber(it)}", juzStarts[it-1]) }
                             "quarter" -> hizbQuarterStarts.mapIndexed { i, p -> Triple(i+1, "الربع ${mushafArabicNumber(i+1)}", p) }
                             "page" -> (1..604).map { Triple(it, "صفحة ${mushafArabicNumber(it)}", it) }
                             else -> chapters
                         }.filter { query.isBlank() || mushafIndexSearch(it.second).contains(mushafIndexSearch(query)) || it.first.toString().contains(mushafIndexSearch(query)) }
-                        if(entries.isEmpty()) Text(AttaLocale.tr("لا توجد نتائج مطابقة."), color = gold, modifier = Modifier.padding(12.dp))
+                        if(entries.isEmpty()) Text(AttaLocale.tr("لا توجد نتائج مطابقة."), color = accent, modifier = Modifier.padding(12.dp))
                         LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
                             items(entries, key = { it.first }) { (n, name, p) ->
                                 val detail = when(indexTab) {
@@ -383,34 +383,34 @@ internal fun QuranReaderScreen(modifier: Modifier = Modifier, onExit: () -> Unit
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         val inputColors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = Color(0xFF221B14), unfocusedTextColor = Color(0xFF221B14),
-                            cursorColor = gold, focusedBorderColor = gold,
-                            focusedLabelColor = gold, unfocusedLabelColor = gold)
-                        Text(AttaLocale.tr("معاينة بصورة الصفحة وملف كامل للقراءة، ثم مراجعة المنشور في الرئيسية."), color = gold, fontSize = 12.sp)
+                            cursorColor = accent, focusedBorderColor = accent,
+                            focusedLabelColor = accent, unfocusedLabelColor = accent)
+                        Text(AttaLocale.tr("معاينة بصورة الصفحة وملف كامل للقراءة، ثم مراجعة المنشور في الرئيسية."), color = accent, fontSize = 12.sp)
                         OutlinedButton(onClick = { prepareShare(MushafShareSelection(page,page,"صفحة $page من القرآن الكريم")) },
-                            enabled = !preparingShare, modifier = Modifier.fillMaxWidth()) { Text(AttaLocale.tr("مشاركة الصفحة الحالية $page"), color = gold) }
+                            enabled = !preparingShare, modifier = Modifier.fillMaxWidth()) { Text(AttaLocale.tr("مشاركة الصفحة الحالية $page"), color = accent) }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(shareFrom, { shareFrom = it.filter(Char::isDigit).take(3) },
-                                label = { Text(AttaLocale.tr("من صفحة"), color = gold) }, modifier = Modifier.weight(1f), singleLine = true, colors = inputColors)
+                                label = { Text(AttaLocale.tr("من صفحة"), color = accent) }, modifier = Modifier.weight(1f), singleLine = true, colors = inputColors)
                             OutlinedTextField(shareTo, { shareTo = it.filter(Char::isDigit).take(3) },
-                                label = { Text(AttaLocale.tr("إلى صفحة"), color = gold) }, modifier = Modifier.weight(1f), singleLine = true, colors = inputColors)
+                                label = { Text(AttaLocale.tr("إلى صفحة"), color = accent) }, modifier = Modifier.weight(1f), singleLine = true, colors = inputColors)
                         }
                         OutlinedButton(onClick = {
                             try { prepareShare(MushafShareSelection(shareFrom.toInt(),shareTo.toInt(),"ورد من القرآن الكريم • صفحات $shareFrom–$shareTo")) }
                             catch (e: Exception) { error = e.message ?: "اختر نطاقًا صحيحًا" }
-                        }, enabled = !preparingShare, modifier = Modifier.fillMaxWidth()) { Text(AttaLocale.tr("مشاركة الصفحات المختارة"), color = gold) }
+                        }, enabled = !preparingShare, modifier = Modifier.fillMaxWidth()) { Text(AttaLocale.tr("مشاركة الصفحات المختارة"), color = accent) }
                         OutlinedTextField(sharePart, { sharePart = it.filter(Char::isDigit).take(2) },
-                            label = { Text(AttaLocale.tr("رقم الجزء 1–30"), color = gold) }, modifier = Modifier.fillMaxWidth(), singleLine = true, colors = inputColors)
+                            label = { Text(AttaLocale.tr("رقم الجزء 1–30"), color = accent) }, modifier = Modifier.fillMaxWidth(), singleLine = true, colors = inputColors)
                         OutlinedButton(onClick = {
                             try { prepareShare(mushafPartSelection(sharePart.toInt())) }
                             catch (e: Exception) { error = e.message ?: "اختر جزءًا من 1 إلى 30" }
-                        }, enabled = !preparingShare, modifier = Modifier.fillMaxWidth()) { Text(AttaLocale.tr("مشاركة الجزء كاملًا"), color = gold) }
-                        Text(AttaLocale.tr("حتى 30 صفحة في المنشور الواحد. لن يُنشر شيء قبل ضغطك على نشر."), color = gold, fontSize = 11.sp)
+                        }, enabled = !preparingShare, modifier = Modifier.fillMaxWidth()) { Text(AttaLocale.tr("مشاركة الجزء كاملًا"), color = accent) }
+                        Text(AttaLocale.tr("حتى 30 صفحة في المنشور الواحد. لن يُنشر شيء قبل ضغطك على نشر."), color = accent, fontSize = 11.sp)
                     }
                     "marks" -> {
                         val saved = prefs.getInt("bookmark", -1)
                         Text(if (saved > 0) "العلامة المحفوظة: صفحة $saved" else "لا توجد مرجعيات محفوظة", color = Color(0xFF221B14))
-                        if (saved > 0) TextButton(onClick = { changePage(saved) }) { Text(AttaLocale.tr("الانتقال إلى العلامة"), color = gold) }
-                        TextButton(onClick = { prefs.edit().putInt("bookmark", page).apply(); pane = null }) { Text(AttaLocale.tr("حفظ الصفحة الحالية"), color = gold) }
+                        if (saved > 0) TextButton(onClick = { changePage(saved) }) { Text(AttaLocale.tr("الانتقال إلى العلامة"), color = accent) }
+                        TextButton(onClick = { prefs.edit().putInt("bookmark", page).apply(); pane = null }) { Text(AttaLocale.tr("حفظ الصفحة الحالية"), color = accent) }
                     }
                     "notes" -> {
                         LaunchedEffect(page) { note = prefs.getString("note_$page", "") ?: "" }
@@ -418,13 +418,13 @@ internal fun QuranReaderScreen(modifier: Modifier = Modifier, onExit: () -> Unit
                         OutlinedTextField(value = note, onValueChange = { note = it },
                             modifier = Modifier.fillMaxWidth(), minLines = 3,
                             textStyle = androidx.compose.ui.text.TextStyle(color = Color(0xFF221B14)))
-                        TextButton(onClick = { prefs.edit().putString("note_$page", note).apply(); pane = null }) { Text(AttaLocale.tr("حفظ الملاحظة"), color = gold) }
+                        TextButton(onClick = { prefs.edit().putString("note_$page", note).apply(); pane = null }) { Text(AttaLocale.tr("حفظ الملاحظة"), color = accent) }
                     }
                 }
                 error?.let { Text(it, color = Color(0xFF933C20), fontSize = 12.sp) }
                 if (preparingShare) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth(), color = gold)
-                    Text(AttaLocale.tr("جارٍ تجهيز الصفحات..."), color = gold, fontSize = 12.sp)
+                    LinearProgressIndicator(Modifier.fillMaxWidth(), color = accent)
+                    Text(AttaLocale.tr("جارٍ تجهيز الصفحات..."), color = accent, fontSize = 12.sp)
                 }
             }
         }
@@ -456,15 +456,15 @@ internal fun QuranReaderScreen(modifier: Modifier = Modifier, onExit: () -> Unit
                 verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(AttaLocale.tr("التلاوة من الآية $verseNumber"), color = gold, fontSize = 17.sp)
+                    Text(AttaLocale.tr("التلاوة من الآية $verseNumber"), color = accent, fontSize = 17.sp)
                     IconButton(onClick = { selectedAyah = 0 }, modifier = Modifier.size(36.dp)) {
-                        Text("✕", color = gold, fontSize = 20.sp)
+                        Text("✕", color = accent, fontSize = 20.sp)
                     }
                 }
                 Text(verseText, color = Color(0xFF261B11), fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Box {
                     OutlinedButton(onClick = { reciterMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text("♫  ${selectedReciter.first}  ▾", color = gold, maxLines = 1)
+                        Text("♫  ${selectedReciter.first}  ▾", color = accent, maxLines = 1)
                     }
                     DropdownMenu(expanded = reciterMenu, onDismissRequest = { reciterMenu = false }) {
                         QURAN_RECITERS.forEach { reciter ->
@@ -497,10 +497,10 @@ internal fun QuranReaderScreen(modifier: Modifier = Modifier, onExit: () -> Unit
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceEvenly) {
                     IconButton(onClick = { repeatRange = !repeatRange }) {
-                        Text("↻", color = if (repeatRange) Color(0xFFCE9928) else gold, fontSize = 24.sp)
+                        Text("↻", color = accent, fontSize = 24.sp)
                     }
                     IconButton(onClick = { audio.previous(); isPaused = false }) {
-                        Text("◀◀", color = gold, fontSize = 18.sp)
+                        Text("◀◀", color = accent, fontSize = 18.sp)
                     }
                     IconButton(onClick = {
                         if (!isPlaying && !audio.isPaused()) {
@@ -511,17 +511,17 @@ internal fun QuranReaderScreen(modifier: Modifier = Modifier, onExit: () -> Unit
                             audio.pause(); isPaused = true
                         }
                     }, enabled = valid || isPlaying) {
-                        Text(if (isPlaying && !isPaused) "⏸" else "▶", color = gold, fontSize = 27.sp)
+                        Text(if (isPlaying && !isPaused) "⏸" else "▶", color = accent, fontSize = 27.sp)
                     }
                     IconButton(onClick = { audio.next(); isPaused = false }) {
-                        Text("▶▶", color = gold, fontSize = 18.sp)
+                        Text("▶▶", color = accent, fontSize = 18.sp)
                     }
                     IconButton(onClick = { audio.stop(); isPlaying = false; isPaused = false; playbackStatus = "تم الإيقاف" }) {
-                        Text("■", color = gold, fontSize = 22.sp)
+                        Text("■", color = accent, fontSize = 22.sp)
                     }
                 }
                 if (!valid) Text(AttaLocale.tr("اختر رقم آية نهاية صحيحًا"), color = Color(0xFF9A3324), fontSize = 12.sp)
-                if (playbackStatus.isNotBlank()) Text(playbackStatus, color = gold, fontSize = 12.sp)
+                if (playbackStatus.isNotBlank()) Text(playbackStatus, color = accent, fontSize = 12.sp)
             }
         }
 
