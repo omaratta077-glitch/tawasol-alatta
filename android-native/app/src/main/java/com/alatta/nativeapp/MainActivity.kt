@@ -4936,18 +4936,53 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
             if (token.isNotBlank() && activeYoutubePostId.isNotBlank() &&
                 activeYoutubePostVideoId.isNotBlank()) {
                 val landscapePost = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-                BackHandler { activeYoutubePostId = ""; activeYoutubePostVideoId = "" }
+                val postContext = LocalContext.current
+                // زر التدوير في شريط التحكم السفلي يبدّل الاتجاه فعليًا،
+                // وتُستعاد الاتجاهات الطبيعية عند إغلاق الحوار حتى لا
+                // يعلق التطبيق أفقيًا.
+                var postForcedOrientation by remember { mutableStateOf<Int?>(null) }
+                fun closeYoutubePost() {
+                    if (postForcedOrientation != null) {
+                        postContext.mediaActivity()?.requestedOrientation =
+                            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                        postForcedOrientation = null
+                    }
+                    activeYoutubePostId = ""; activeYoutubePostVideoId = ""
+                }
+                DisposableEffect(Unit) {
+                    onDispose {
+                        postContext.mediaActivity()?.requestedOrientation =
+                            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    }
+                }
+                BackHandler { closeYoutubePost() }
                 Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
                     if (!landscapePost && !youtubePipMode) Row(Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { activeYoutubePostId = ""; activeYoutubePostVideoId = "" }) {
+                        IconButton(onClick = { closeYoutubePost() }) {
                             SiteIcon("x", tint = Color.White, size = 25.dp)
                         }
                         Text(AttaLocale.tr("فيديو المنشور"), color = Color.White, fontSize = 16.sp,
                             fontWeight = FontWeight.Bold)
                     }
-                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        YouTubePlayer(activeYoutubePostVideoId, portrait = landscapePost)
+                    // نقر المنشور في الموجز قصد تشغيل: autoPlay حتى لا
+                    // تُحجب أوامر التشغيل (mediaPlaybackRequiresUserGesture)
+                    // فيقف على الصورة المصغرة بزر أحمر، وshowControls
+                    // لشريط سفلي ظاهر (تشغيل/تقدم/وقت/تدوير)، وتمديد
+                    // 60% طوليًا كمشغّل السحب فلا يظهر صغيرًا 16:9 في
+                    // المنتصف. حشوة سفلية ترفع التحكم فوق شريط تنقل
+                    // النظام، وsafeDrawingPadding فوقها.
+                    Box(Modifier.weight(1f).fillMaxWidth().padding(bottom = 20.dp),
+                        contentAlignment = Alignment.Center) {
+                        YouTubePlayer(activeYoutubePostVideoId, portrait = landscapePost,
+                            autoPlay = true,
+                            stretchToFill = !landscapePost && !youtubePipMode,
+                            showControls = !youtubePipMode,
+                            onRotateRequest = {
+                                val target = attaRotateTargetOrientation(landscapePost)
+                                postForcedOrientation = target
+                                postContext.mediaActivity()?.requestedOrientation = target
+                            })
                     }
                 }
             }

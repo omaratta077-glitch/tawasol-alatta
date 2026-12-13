@@ -98,7 +98,8 @@ check("YouTube player persists across tabs and enters visible PiP",
       'Lifecycle.Event.ON_STOP' not in fresh_reels and
       '.BackgroundVideoService' in read("android-native/app/src/main/AndroidManifest.xml") and
       ('playerContent(videoId)' in main or
-       ('YouTubePlayer(activeYoutubePostVideoId, portrait = landscapePost)' in main and
+       ('YouTubePlayer(activeYoutubePostVideoId, portrait = landscapePost,' in main and
+        'autoPlay = true,' in main and 'showControls = !youtubePipMode,' in main and
         'activeYoutubePostId.isNotBlank()' in main and
         'activeYoutubePostVideoId.isNotBlank()' in main)) and
       'youtubeId = videoId; youtubePlayRequested = true' not in main and
