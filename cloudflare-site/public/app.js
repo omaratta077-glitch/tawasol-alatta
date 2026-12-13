@@ -5709,7 +5709,7 @@ function applyAttaTheme(mode){
   document.querySelectorAll(".atta-theme-glyph").forEach(el=>el.textContent=dark?"☀":"☾");
   document.querySelectorAll(".atta-theme-label").forEach(el=>
     el.textContent=dark?"الوضع النهاري":"الوضع الليلي");
-  [$("themeToggleBtn"),$("themeToggleMenuBtn")].forEach(btn=>{
+  [document.getElementById("themeToggleBtn"),document.getElementById("themeToggleMenuBtn")].forEach(btn=>{
     if(btn)btn.setAttribute("aria-pressed",String(dark));
   });
 }
@@ -5718,7 +5718,7 @@ function currentAttaTheme(){
   catch{return "light";}
 }
 applyAttaTheme(currentAttaTheme());
-[$("themeToggleBtn"),$("themeToggleMenuBtn")].forEach(btn=>{
+[document.getElementById("themeToggleBtn"),document.getElementById("themeToggleMenuBtn")].forEach(btn=>{
   if(btn)btn.onclick=()=>applyAttaTheme(currentAttaTheme()==="dark"?"light":"dark");
 });
 
@@ -5726,7 +5726,7 @@ applyAttaTheme(currentAttaTheme());
 document.querySelectorAll("[data-search-type]").forEach(btn=>{
   btn.onclick=()=>{
     setSearchType(btn.dataset.searchType);
-    if($("exploreSearchInput")?.value.trim())loadExplore();
+    if(document.getElementById("exploreSearchInput")?.value.trim())loadExplore();
   };
 });
 
@@ -5762,7 +5762,7 @@ document.addEventListener("click",async e=>{
     const cached=savedPostsCache.find(p=>String(p.id)===String(postId));
     if(cached)cached.collectionId=choice||null;
     showInAppToast(choice?"تم نقل المنشور إلى المجموعة":"حُفظ المنشور بدون مجموعة","");
-    if($("savedPage")?.classList.contains("active-page"))await loadSavedPostsPage();
+    if(document.getElementById("savedPage")?.classList.contains("active-page"))await loadSavedPostsPage();
   }catch(err){alert(err.message);}
 });
 
@@ -5780,7 +5780,7 @@ let notifPrefs={types:{},mutedUsers:[]};
 NOTIF_PREF_TYPES.forEach(([key])=>notifPrefs.types[key]=true);
 let notifPrefsLoaded=false;
 function renderNotificationPrefs(){
-  const typesBox=$("notifPrefsTypes");
+  const typesBox=document.getElementById("notifPrefsTypes");
   if(!typesBox)return;
   typesBox.innerHTML=NOTIF_PREF_TYPES.map(([key,label])=>`
     <label class="atta-notif-pref-row">
@@ -5791,10 +5791,10 @@ function renderNotificationPrefs(){
   typesBox.querySelectorAll("[data-notif-pref-type]").forEach(input=>{
     input.onchange=()=>{
       notifPrefs.types[input.dataset.notifPrefType]=input.checked;
-      $("notifPrefsStatus").textContent="تغييرات غير محفوظة";
+      document.getElementById("notifPrefsStatus").textContent="تغييرات غير محفوظة";
     };
   });
-  const mutedBox=$("notifMutedList");
+  const mutedBox=document.getElementById("notifMutedList");
   mutedBox.innerHTML=notifPrefs.mutedUsers.length
     ?notifPrefs.mutedUsers.map(name=>`<span class="atta-notif-muted-chip" dir="ltr">@${esc(name)}<button type="button" data-notif-unmute="${esc(name)}" aria-label="إلغاء كتم ${esc(name)}">×</button></span>`).join("")
     :'<span class="atta-notif-prefs-note">لا يوجد مستخدمون مكتومون.</span>';
@@ -5802,12 +5802,12 @@ function renderNotificationPrefs(){
     btn.onclick=()=>{
       notifPrefs.mutedUsers=notifPrefs.mutedUsers.filter(n=>n!==btn.dataset.notifUnmute);
       renderNotificationPrefs();
-      $("notifPrefsStatus").textContent="تغييرات غير محفوظة";
+      document.getElementById("notifPrefsStatus").textContent="تغييرات غير محفوظة";
     };
   });
 }
 async function loadNotificationPrefs(){
-  if(!token||!$("notifPrefsTypes"))return;
+  if(!token||!document.getElementById("notifPrefsTypes"))return;
   try{
     const d=await api(`/api/notification-prefs?token=${encodeURIComponent(token)}`);
     const prefs=d.prefs||d.notificationPrefs||{};
@@ -5818,42 +5818,42 @@ async function loadNotificationPrefs(){
       ?prefs.mutedUsers.map(n=>String(n).replace(/^@/,"")):[];
     notifPrefsLoaded=true;
     renderNotificationPrefs();
-    $("notifPrefsStatus").textContent="";
+    document.getElementById("notifPrefsStatus").textContent="";
   }catch(e){
-    $("notifPrefsTypes").innerHTML=`<div class="empty-line" role="alert">${esc(e.message)}</div>`;
+    document.getElementById("notifPrefsTypes").innerHTML=`<div class="empty-line" role="alert">${esc(e.message)}</div>`;
   }
 }
-if($("notifPrefsToggleBtn")){
-  $("notifPrefsToggleBtn").onclick=()=>{
-    const body=$("notifPrefsBody");
+if(document.getElementById("notifPrefsToggleBtn")){
+  document.getElementById("notifPrefsToggleBtn").onclick=()=>{
+    const body=document.getElementById("notifPrefsBody");
     const open=body.classList.toggle("hidden")===false;
-    $("notifPrefsToggleBtn").setAttribute("aria-expanded",String(open));
+    document.getElementById("notifPrefsToggleBtn").setAttribute("aria-expanded",String(open));
     if(open&&!notifPrefsLoaded)loadNotificationPrefs();
   };
 }
-if($("notifMuteAddBtn")){
+if(document.getElementById("notifMuteAddBtn")){
   const addMuted=()=>{
-    const input=$("notifMuteInput");
+    const input=document.getElementById("notifMuteInput");
     const name=input.value.trim().replace(/^@/,"");
     if(!name){input.focus();return;}
     if(name===me?.username){alert("لا يمكنك كتم تنبيهات نفسك");return;}
     if(!notifPrefs.mutedUsers.includes(name))notifPrefs.mutedUsers.push(name);
     input.value="";
     renderNotificationPrefs();
-    $("notifPrefsStatus").textContent="تغييرات غير محفوظة";
+    document.getElementById("notifPrefsStatus").textContent="تغييرات غير محفوظة";
   };
-  $("notifMuteAddBtn").onclick=addMuted;
-  $("notifMuteInput").addEventListener("keydown",e=>{if(e.key==="Enter")addMuted();});
+  document.getElementById("notifMuteAddBtn").onclick=addMuted;
+  document.getElementById("notifMuteInput").addEventListener("keydown",e=>{if(e.key==="Enter")addMuted();});
 }
-if($("notifPrefsSaveBtn")){
-  $("notifPrefsSaveBtn").onclick=async()=>{
-    const btn=$("notifPrefsSaveBtn");btn.disabled=true;
+if(document.getElementById("notifPrefsSaveBtn")){
+  document.getElementById("notifPrefsSaveBtn").onclick=async()=>{
+    const btn=document.getElementById("notifPrefsSaveBtn");btn.disabled=true;
     try{
       await api("/api/notification-prefs",{method:"POST",
         body:JSON.stringify({token,prefs:{types:notifPrefs.types,mutedUsers:notifPrefs.mutedUsers}})});
-      $("notifPrefsStatus").textContent="تم حفظ الإعدادات ✓";
+      document.getElementById("notifPrefsStatus").textContent="تم حفظ الإعدادات ✓";
       showInAppToast("تم حفظ إعدادات التنبيهات","");
-    }catch(e){$("notifPrefsStatus").textContent=e.message;}
+    }catch(e){document.getElementById("notifPrefsStatus").textContent=e.message;}
     finally{btn.disabled=false;}
   };
 }
@@ -5908,9 +5908,9 @@ document.addEventListener("input",e=>{
 document.addEventListener("click",e=>{
   if(mentionSuggestBox&&!e.target.closest(".atta-mention-suggest"))closeMentionSuggest();
 });
-if($("postMentionBtn")){
-  $("postMentionBtn").onclick=()=>{
-    const input=$("postText");
+if(document.getElementById("postMentionBtn")){
+  document.getElementById("postMentionBtn").onclick=()=>{
+    const input=document.getElementById("postText");
     if(!input)return;
     const caret=input.selectionStart??input.value.length;
     const prefix=caret>0&&!/\s$/.test(input.value.slice(0,caret))?" ":"";
@@ -5990,7 +5990,7 @@ window.AttaWeb=Object.freeze({
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("/sw.js?v=14.64", { scope: "/" }).catch(() => {});
+      navigator.serviceWorker.register("/sw.js?v=14.65", { scope: "/" }).catch(() => {});
     });
   }
 

@@ -4595,9 +4595,11 @@ body.post-media-open{overflow:hidden!important}
 .post-media-viewer{position:fixed;inset:0;z-index:100000;width:100%;height:100%;height:100dvh;background:#000;color:#fff;direction:rtl;overflow:hidden}
 .post-media-viewer[hidden],.post-media-viewer [hidden],.post-interactions-overlay [hidden]{display:none!important}
 .post-media-stage{position:absolute;inset:0;overflow:hidden;touch-action:none;background:#000}
-.post-media-stage>img,.post-media-stage>video{width:100%;height:100%;display:block;object-fit:contain;user-select:none;-webkit-user-drag:none}
+.post-media-stage>img{width:100%;height:100%;display:block;object-fit:contain;user-select:none;-webkit-user-drag:none}
+/* عمر: 85% لكل فيديوهات المنشورات ويوتيوب في عارض المنشور، عرض كامل متمركز والتحكم مرفوع فوقه بلا تداخل */
+.post-media-stage>video{position:absolute;left:0;top:7.5%;width:100%;height:85%;display:block;object-fit:contain;user-select:none;-webkit-user-drag:none}
 .post-media-stage>video.is-vertical{object-fit:cover}
-.post-media-youtube{position:absolute;inset:0;background:#000}
+.post-media-youtube{position:absolute;left:0;right:0;top:7.5%;height:85%;background:#000}
 .post-media-youtube iframe{display:block;width:100%;height:100%;border:0}
 .post-media-viewer button{font:inherit;color:#fff;background:transparent;border:0;cursor:pointer}
 .post-media-viewer button:focus-visible,.post-media-progress:focus-visible{outline:2px solid #1877F2;outline-offset:2px}

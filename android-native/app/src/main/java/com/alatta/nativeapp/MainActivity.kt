@@ -4045,7 +4045,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                     // الملء العمودي يخص الفيديو المرفوع فقط، لا مقاطع YouTube الأفقية.
                                     if (showFullscreenVideo && video.isNotBlank()) {
                                         AttaFreshReelsViewer(
-                                                posts = posts, startId = postId,
+                                                posts = posts, startId = postId, postVideo85 = true,
                                                 onDismiss = { showFullscreenVideo = false },
                                                 loadInteractions = { id, kind, offset ->
                                                     get("/api/post-interactions?postId=${enc(id)}&kind=${enc(kind)}&offset=$offset")

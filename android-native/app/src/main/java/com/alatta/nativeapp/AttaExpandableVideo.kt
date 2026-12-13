@@ -124,7 +124,8 @@ internal fun AttaExpandableVideo(url: String, posterUrl: String? = null, onOpen:
     }
     if (expanded) AttaFreshReelsViewer(
         posts = listOf(JSONObject().put("id", "attachment").put("video", url)),
-        startId = "attachment", onDismiss = { expanded = false }
+        startId = "attachment", onDismiss = { expanded = false },
+        postVideo85 = true
     )
 }
 

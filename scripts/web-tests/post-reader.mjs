@@ -14,6 +14,6 @@ const post={id:'dhikr-full',text:full};
 d.querySelector('#postsFeed').innerHTML=w.readerTest.renderPostText(post);
 w.readerTest.bindPostMedia([post],d.querySelector('#postsFeed'));
 const preview=d.querySelector('[data-read-post]');assert.ok(preview);assert.ok(preview.textContent.length<400);assert.ok(!preview.textContent.includes('آخر ذكر محفوظ'));
-preview.click();const reader=d.querySelector('.post-reader-text');assert.ok(reader);assert.equal([...reader.querySelectorAll('p')].map(p=>p.textContent).join('\n\n'),full);assert.equal(reader.querySelector('script'),null);assert.equal(d.querySelector('[role=dialog]').getAttribute('aria-label'),'المنشور كاملًا');
+preview.click();const reader=d.querySelector('.post-reader-text');assert.ok(reader);assert.equal([...reader.querySelectorAll('p')].map(p=>p.textContent).join('\n\n'),full);assert.equal(reader.querySelector('script'),null);assert.equal(d.querySelector('.post-interactions-overlay[role=dialog]').getAttribute('aria-label'),'المنشور كاملًا');
 assert.equal(w.readerTest.needsPostReader('منشور قصير'),false);
 dom.window.close();console.log('PASS compact long-post preview opens complete ordered text safely, including final dhikr');

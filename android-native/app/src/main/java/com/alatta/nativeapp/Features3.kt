@@ -208,7 +208,12 @@ internal fun AttaMentionText(
     ClickableText(
         text = annotated,
         modifier = modifier,
-        style = TextStyle(color = color, fontSize = fontSize, fontWeight = fontWeight, textAlign = textAlign),
+        // textAlign في منشئ TextStyle غير قابل للـnull (افتراضيه Unspecified)،
+        // وتمرير TextAlign? يكسر تجميع Kotlin؛ null هنا تعني Unspecified.
+        style = TextStyle(
+            color = color, fontSize = fontSize, fontWeight = fontWeight,
+            textAlign = textAlign ?: TextAlign.Unspecified
+        ),
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
         onClick = { offset ->

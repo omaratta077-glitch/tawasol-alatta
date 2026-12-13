@@ -77,7 +77,10 @@ internal fun AttaFreshReelsViewer(
     nextReelsCursor: String? = null,
     onLoadMoreReels: (() -> Unit)? = null,
     onRefreshReels: (() -> Unit)? = null,
-    reelsLoading: Boolean = false
+    reelsLoading: Boolean = false,
+    // عمر: 85% لكل فيديوهات المنشورات ويوتيوب عند الفتح من منشور،
+    // والريلز (تبويب الريلز) يبقى ملء الشاشة كما هو.
+    postVideo85: Boolean = false
 ) {
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
@@ -469,7 +472,11 @@ internal fun AttaFreshReelsViewer(
                     .offset{IntOffset(0,dragOffset.roundToInt())}){
                 when{
                     isUploaded && player!=null -> {
-                        BoxWithConstraints(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){
+                        BoxWithConstraints(
+                            if(postVideo85)Modifier.fillMaxWidth().fillMaxHeight(.85f)
+                                .align(Alignment.Center)
+                            else Modifier.fillMaxSize(),
+                            contentAlignment=Alignment.Center){
                             val screenAspect=maxWidth.value/maxHeight.value.coerceAtLeast(1f)
                             // Standard reel fill only when the crop stays
                             // modest (9/16 on a tall phone). Squarer uploads
@@ -489,7 +496,11 @@ internal fun AttaFreshReelsViewer(
                         Box(Modifier.fillMaxSize().clickable{togglePlayback()})
                     }
                     youtubeId!=null && youtubeShortContent!=null -> {
-                        BoxWithConstraints(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){
+                        BoxWithConstraints(
+                            if(postVideo85)Modifier.fillMaxWidth().fillMaxHeight(.85f)
+                                .align(Alignment.Center)
+                            else Modifier.fillMaxSize(),
+                            contentAlignment=Alignment.Center){
                             val short=reel.youtubeIsShort
                             // Shorts fill the whole screen; horizontal clips
                             // keep their full 16/9 width, centred, uncropped.
@@ -502,7 +513,11 @@ internal fun AttaFreshReelsViewer(
                         }
                     }
                     social!=null -> key(reel.key){
-                        SocialVideoPostEmbed(social,Modifier.fillMaxSize(),portrait=true,onSwipe=onWebDrag)
+                        SocialVideoPostEmbed(social,
+                            if(postVideo85)Modifier.fillMaxWidth().fillMaxHeight(.85f)
+                                .align(Alignment.Center)
+                            else Modifier.fillMaxSize(),
+                            portrait=true,onSwipe=onWebDrag)
                     }
                     isUploaded && sourceFailed -> Column(
                         Modifier.align(Alignment.Center),

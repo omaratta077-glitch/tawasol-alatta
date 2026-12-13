@@ -63,4 +63,18 @@ check('comments/people panels kept',
   app.includes('openPostPanel(currentMediaPost().id,"reactions")'));
 check('image pinch zoom kept', app.includes('postMediaUI.zoom') && app.includes('image.ondblclick'));
 
+// عمر: 85% لكل فيديوهات المنشورات ويوتيوب في عارض المنشور (موقع + تطبيق)، والريلز ملء الشاشة
+check('website post video stage is 85% height full width',
+  style.includes('.post-media-stage>video{position:absolute;left:0;top:7.5%;width:100%;height:85%'));
+check('website post youtube stage is 85% height',
+  style.includes('.post-media-youtube{position:absolute;left:0;right:0;top:7.5%;height:85%'));
+const reelsKt = read('android-native/app/src/main/java/com/alatta/nativeapp/AttaFreshReelsViewer.kt');
+const mainKt = read('android-native/app/src/main/java/com/alatta/nativeapp/MainActivity.kt');
+const expandableKt = read('android-native/app/src/main/java/com/alatta/nativeapp/AttaExpandableVideo.kt');
+check('app post viewer 85% param defaults off (reels fullscreen)',
+  reelsKt.includes('postVideo85: Boolean = false') &&
+  (reelsKt.match(/fillMaxHeight\(\.85f\)/g) || []).length >= 3);
+check('app feed post and attachment open at 85%',
+  mainKt.includes('postVideo85 = true') && expandableKt.includes('postVideo85 = true'));
+
 console.log('reels viewer source checks passed');
