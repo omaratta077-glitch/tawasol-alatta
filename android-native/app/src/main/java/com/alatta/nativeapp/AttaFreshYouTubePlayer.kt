@@ -46,15 +46,15 @@ import androidx.compose.ui.viewinterop.AndroidView
 
 /**
  * عامل التمديد الرأسي لفيديو 16:9 على شاشة طولية من دون قصّ الجوانب:
- * يغطي الفيديو 60% من ارتفاع الشاشة متمركزًا رأسيًا (بطلب عمر، حتى
- * يظبط الشكل شوية)، وتظهر الخلفية المموّهة في 20% فوقه و20% تحته.
+ * يغطي الفيديو 85% من ارتفاع الشاشة بطلب عمر الأخير (نهائيًا)
+ * بعرض كامل، وتظهر الخلفية المموّهة في الشريطين فوقه وتحته.
  * شاشة 16:9 أو أعرض تعطي 1 (لا تمديد ولا انكماش)، و1080x2340 تعطي
- * نحو 2.31. في أي شاشة طولية فعلية (الارتفاع أكبر من العرض) العامل
- * أكبر من 1.06 دائمًا، فلا يقل عن 1 إلا في الأفقي حيث لا تمديد أصلًا.
+ * نحو 3.27. في أي شاشة طولية فعلية (الارتفاع أكبر من العرض) العامل
+ * أكبر من 1.51 دائمًا، فلا يقل عن 1 إلا في الأفقي حيث لا تمديد أصلًا.
  */
 internal fun attaYouTubeStretchFactor(width: Float, height: Float): Float {
     if (width <= 0f || height <= 0f) return 1f
-    return (height * 0.6f / (width * 9f / 16f)).coerceAtLeast(1f)
+    return (height * 0.85f / (width * 9f / 16f)).coerceAtLeast(1f)
 }
 
 /**
@@ -100,7 +100,7 @@ html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}
 /* تصغير واجهة يوتيوب نفسها بدل حجب الفيديو: منفذ iframe أكبر بثلاث
    مرات (300% عرضًا وارتفاعًا) ثم يُصغَّر بصريًا بـ scale(1/3) من
    الزاوية العلوية اليسرى، فيبقى مقاسه البصري مطابقًا تمامًا لمقاس
-   #stage (عرض الشاشة و16:9 قبل تمديد scaleY لـ60%) بينما عناصر
+   #stage (عرض الشاشة و16:9 قبل تمديد scaleY لـ85%) بينما عناصر
    واجهة يوتيوب الداخلية تظهر بنحو ثلث حجمها ولا تتمدد ضخمة.
    يعمل في كل الأوضاع: طولي ممدد، أفقي، مصغر، PiP، بلا قصّ
    جوانب وبلا إزاحة وبلا إعادة تحميل عند التدوير/التصغير. */
@@ -109,10 +109,11 @@ html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}
    على 300% فيبقى scale وحده ويصغّر الفيديو لثلثه (كسر 1.0.306). */
 #player,iframe#player{position:absolute;left:0;top:0;width:300%!important;height:300%!important;transform:scale(0.333333);transform-origin:top left;display:block;border:0}
 /* تمديد رأسي بطلب عمر: عنصر 16:9 بعرض الشاشة كاملًا في المنتصف
-   يُمدَّد بـ scaleY حتى يغطي 60% من الارتفاع من دون قصّ الجوانب،
+   يُمدَّد بـ scaleY حتى يغطي 85% من الارتفاع من دون قصّ الجوانب،
    وتظهر الخلفية المموّهة فوقه وتحته. أيقونات ونصوص يوتيوب مخفية
    (controls:0) حتى لا تتشوه مع التمديد؛ التحكم المخصص أسفل الصفحة
-   خارج #stage فلا يتمدد أبدًا. */
+   خارج #stage فلا يتمدد أبدًا، ويُرفع الفيديو قليلًا عند ظهوره
+   حتى لا يتداخل الشريط السفلي مع أسفل الفيديو الأطول. */
 body.stretch #stage{inset:auto;left:0;top:50%;width:100%;height:56.25vw;transform-origin:center center}
 #tap{position:absolute;inset:0;z-index:3;background:transparent}
 #controls{display:none;position:absolute;left:12px;right:12px;bottom:14px;z-index:4;direction:ltr;align-items:center;gap:8px;padding:6px 10px;border-radius:12px;background:rgba(0,0,0,.45);color:#fff;font:12px system-ui,sans-serif}
@@ -217,7 +218,7 @@ body.controls #controls{display:flex}
    }
  });
  // بديل التضمين المباشر: iframe رسمي من youtube-nocookie بنفس
- // #player حتى تنطبق عليه قواعد 300%/scale(1/3) والتمديد 60% كما
+ // #player حتى تنطبق عليه قواعد 300%/scale(1/3) والتمديد 85% كما
  // هي، وبلا بوستر. يُستدعى عند فشل سكربت iframe_api أو تأخر
  // onReady أو خطأ مشغّل API، بدل الشاشة السوداء حتى مهلة Kotlin.
  window.__attaStartEmbedFallback=function(){
@@ -328,15 +329,21 @@ body.controls #controls{display:flex}
  window.attaSetControls=function(enabled){
    window.__attaControls=!!enabled;
    document.body.classList.toggle('controls',window.__attaControls);
+   if(window.attaApplyStretch)window.attaApplyStretch();
  };
  window.attaSetControls(window.__attaControls);
  window.attaApplyStretch=function(){
    const stage=document.getElementById('stage');
    if(!stage)return;
    if(window.__attaStretch && window.innerHeight>window.innerWidth){
-     const factor=Math.max(1,window.innerHeight*0.6/(window.innerWidth*9/16));
+     const factor=Math.max(1,window.innerHeight*0.85/(window.innerWidth*9/16));
      document.body.classList.add('stretch');
-     stage.style.transform='translateY(-50%) scaleY('+factor+')';
+     /* 85% متمركزًا يترك 7.5% فقط تحت الفيديو؛ عند ظهور شريط التحكم
+        السفلي ارفع الفيديو بمقدار ما ينقص لحجز 72px للشريط حتى لا
+        يتداخل مع أسفل الفيديو. بلا تحكم يبقى متمركزًا تمامًا. */
+     const shift=window.__attaControls
+       ? Math.max(0,72-window.innerHeight*0.075) : 0;
+     stage.style.transform='translateY(calc(-50% - '+shift+'px)) scaleY('+factor+')';
    }else{
      document.body.classList.remove('stretch');
      stage.style.transform='';
@@ -436,7 +443,7 @@ internal fun AttaFreshYouTubePlayer(
     // والسحب الرأسي فوق الفيديو يتنقل بين الفيديوهات دون حجب سحب شريط التقدم الأفقي.
     autoPlay: Boolean = false,
     verticalSwipeDrag: Boolean = false,
-    // تمديد رأسي لـ60% من الشاشة الطولية بلا قصّ (شاشة السحب فقط، بطلب عمر).
+    // تمديد رأسي لـ85% من الشاشة الطولية بلا قصّ (شاشة السحب فقط، بطلب عمر).
     stretchToFill: Boolean = false,
     // شريط التحكم السفلي (تشغيل/تقدم/وقت/تدوير) في شاشة السحب فقط،
     // طوليًا وأفقيًا؛ زر التدوير يطلب تبديل الاتجاه من المضيف.
@@ -602,7 +609,7 @@ internal fun AttaFreshYouTubePlayer(
     val compact=LocalConfiguration.current.screenHeightDp < 480
     BoxWithConstraints(if(portrait || stretchToFill)Modifier.fillMaxSize() else Modifier.fillMaxWidth()){
         // مشغّل السحب الطولي: سطح بملء الشاشة والفيديو ممدَّد رأسيًا
-        // داخل HTML ليغطي 60% من الارتفاع بعرض كامل دون قصّ الجوانب.
+        // داخل HTML ليغطي 85% من الارتفاع بعرض كامل دون قصّ الجوانب.
         val surface = when {
             stretchToFill -> Modifier.fillMaxSize()
             portrait -> Modifier.fillMaxSize()
@@ -669,7 +676,7 @@ internal fun attaYouTubeVideoIdFromUrl(value: String): String? {
 /**
  * مشغّل قسم يوتيوب مثل الموقع (openSwipePlayer في youtube-section.js):
  * الضغطة على نتيجة تفتح هذا المشغّل بملء الشاشة ويبدأ التشغيل فورًا.
- * بطلب عمر: في الوضع الطولي يتمدد الفيديو رأسيًا ليغطي 60% من
+ * بطلب عمر: في الوضع الطولي يتمدد الفيديو رأسيًا ليغطي 85% من
  * ارتفاع الشاشة متمركزًا، بعرض كامل دون قصّ الجوانب، وخلفه صورة
  * مصغّرة مموّهة تظهر في الشريطين فوقه وتحته وأثناء سحب التنقل.
  * أيقونات ونصوص يوتيوب مخفية، والتحكم بسيط غير ممدد أسفل الشاشة
@@ -799,7 +806,7 @@ internal fun AttaYouTubeSwipeStage(
         val stretchToFill = swipeActive && maxHeight > maxWidth
         if (swipeActive && current != null && current.thumbnail.isNotBlank()) {
             // خلفية الموقع: blur(28px) brightness(.55) scale(1.2).
-            // تظهر في الشريطين فوق الفيديو (60% ارتفاع) وتحته وأثناء سحب التنقل.
+            // تظهر في الشريطين فوق الفيديو (85% ارتفاع) وتحته وأثناء سحب التنقل.
             AsyncImage(
                 model = current.thumbnail,
                 contentDescription = null,

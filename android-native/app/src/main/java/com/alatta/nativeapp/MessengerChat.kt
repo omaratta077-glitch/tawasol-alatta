@@ -47,15 +47,16 @@ internal data class ChatPreview(val user: JSONObject, val lastMessage: JSONObjec
     val timestamp: Long get() = lastMessage?.optLong("ts", 0L) ?: 0L
 }
 
-// لوحة الموقع: أبيض/أزرق فيسبوك — لا ذهبي ولا أسود.
-private val ChatBackground = Color(0xFFFFFFFF) // خلفية المحادثة بيضاء مثل ماسنجر
-private val ChatSurface = Color(0xFFFFFFFF) // ترويسة/حوارات/شريط إرسال
-private val ChatPanel = Color(0xFFF0F2F5) // كبسولات/بحث/أزرار دائرية رمادية فاتحة
-private val ChatDivider = Color(0xFFE4E6EB)
-private val ChatText = Color(0xFF050505)
-private val ChatSecondary = Color(0xFF65676B)
-private val ChatBlue = Color(0xFF1877F2) // فقاعاتي والأزرار/الأيقونات الأساسية
-private val ChatBubbleOther = Color(0xFFE4E6EB) // فقاعات الطرف الآخر
+// لوحة الموقع: أبيض/أزرق فيسبوك نهارًا، وتتبع طبقة الثيم المركزية
+// في Features3.kt ليلًا (getters تقرأ حالة الوضع الليلي/النهاري).
+private val ChatBackground: Color get() = if (attaDarkTheme) attaBackground else Color(0xFFFFFFFF)
+private val ChatSurface: Color get() = attaPanelColor // ترويسة/حوارات/شريط إرسال
+private val ChatPanel: Color get() = if (attaDarkTheme) attaCircleColor else Color(0xFFF0F2F5)
+private val ChatDivider: Color get() = if (attaDarkTheme) attaBorderColor else Color(0xFFE4E6EB)
+private val ChatText: Color get() = attaTextColor
+private val ChatSecondary: Color get() = attaMutedColor
+private val ChatBlue: Color get() = attaBlue // فقاعاتي والأزرار/الأيقونات الأساسية
+private val ChatBubbleOther: Color get() = attaCircleColor // فقاعات الطرف الآخر
 private val ChatDanger = Color(0xFFE41E3F)
 
 private fun contactName(person: JSONObject): String {

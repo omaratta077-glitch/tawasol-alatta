@@ -22,13 +22,14 @@ import coil.compose.AsyncImage
 import org.json.JSONObject
 
 // لوحة الموقع: أبيض/أزرق فيسبوك — لا ذهبي ولا أسود.
-private val profileBlue = Color(0xFF1877F2) // الزر الأساسي والروابط
-private val profileBackground = Color(0xFFF0F2F5) // خلفية الصفحة
-private val profilePanel = Color(0xFFFFFFFF) // بطاقات/أسطح بيضاء
-private val profileText = Color(0xFF050505)
-private val profileMuted = Color(0xFF65676B)
-private val profileGreyButton = Color(0xFFE4E6EB) // أزرار ثانوية بنص أساسي
-private val profileBorder = Color(0xFFCED0D4)
+// عبر طبقة الثيم المركزية في Features3.kt (ليلي/نهاري).
+private val profileBlue: Color get() = attaBlue // الزر الأساسي والروابط
+private val profileBackground: Color get() = attaBackground // خلفية الصفحة
+private val profilePanel: Color get() = attaPanelColor // بطاقات/أسطح
+private val profileText: Color get() = attaTextColor
+private val profileMuted: Color get() = attaMutedColor
+private val profileGreyButton: Color get() = attaCircleColor // أزرار ثانوية بنص أساسي
+private val profileBorder: Color get() = attaBorderColor
 
 @Composable
 internal fun PublicUserProfile(

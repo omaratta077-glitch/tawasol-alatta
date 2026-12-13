@@ -1233,6 +1233,32 @@ function postReactionMembers(post){
   return members;
 }
 
+// Features 3: notification preference keys exposed to clients, and how the
+// internal notification/push types map onto them. Call types are absent on
+// purpose: calls are never muted by preferences.
+const NOTIF_PREF_KEYS=["like","comment","comment-reply","mention","friend","post","message"];
+const NOTIF_TYPE_TO_PREF={
+  "like":"like","reaction":"like","share":"like",
+  "comment":"comment","comment-reply":"comment-reply","mention":"mention",
+  "follow":"friend","friend-request":"friend","friend-accepted":"friend",
+  "new-post":"post","chat":"message"
+};
+// Extract @username candidates (deduped, lowercased, order kept). Existence,
+// block and limit checks happen server-side in notifyMentions().
+function parseMentions(text){
+  const out=[],seen=new Set();
+  const re=/(?:^|[^A-Za-z0-9_.-])@([A-Za-z0-9_.-]{1,64})/g;
+  let m;
+  while((m=re.exec(String(text||"")))!==null){
+    const name=m[1].toLowerCase().replace(/[.-]+$/,"");
+    if(name && !seen.has(name)){seen.add(name);out.push(name);}
+  }
+  return out;
+}
+function cleanMentions(value){
+  return Array.isArray(value)?value.filter(v=>typeof v==="string"&&v).slice(0,5):[];
+}
+
 export class SignalingRoom extends DurableObject {
   constructor(ctx, env){
     super(ctx, env);
@@ -1293,11 +1319,8 @@ export class SignalingRoom extends DurableObject {
           // الكتم يوقف إشعارات منشورات المكتوم، من دون حجب بروفايله الصريح.
           if((await this.mutedUsers(to)).includes(post.author))continue;
           const id=`new-post:${post.id}:${to}`;
-          const list=await this.ctx.storage.get(`notifications:${to}`)||[];
-          if(list.some(n=>n.id===id))continue;
           const notification={id,type:"new-post",from:post.author,postId:post.id,createdAt:post.createdAt,read:false};
-          await this.ctx.storage.put(`notifications:${to}`,[...list,notification].slice(-300));
-          this.scheduleUserPush(to,{...notification,eventId:id});
+          if(!await this.addNotification(to,notification,300))continue;
           const target=this.findUser(to);
           if(target){
             const author=await this.user(post.author);
@@ -1384,6 +1407,104 @@ export class SignalingRoom extends DurableObject {
     return Array.isArray(list)?list.filter(name=>typeof name==="string"):[];
   }
 
+  // Features 3: per-user notification preferences. Defaults: every type on,
+  // nobody muted. Stored at notifPrefs:<username> as {types,mutedUsers}.
+  async notificationPrefs(username){
+    const raw=await this.ctx.storage.get(`notifPrefs:${username}`);
+    const types={};
+    for(const key of NOTIF_PREF_KEYS)
+      types[key]=raw && raw.types && typeof raw.types[key]==="boolean"?raw.types[key]:true;
+    const mutedUsers=raw && Array.isArray(raw.mutedUsers)
+      ?[...new Set(raw.mutedUsers.filter(v=>typeof v==="string"&&v))].slice(0,200):[];
+    return {types,mutedUsers};
+  }
+
+  // Single gate for stored notifications and push. Calls never pass through
+  // here (scheduleCallPush is separate) and are allowed unconditionally.
+  async notificationAllowed(to,type,from){
+    if(!to)return false;
+    if(typeof type==="string" && (type.startsWith("call-")||type==="hangup"))return true;
+    const prefs=await this.notificationPrefs(to);
+    const key=NOTIF_TYPE_TO_PREF[type];
+    if(key && prefs.types[key]===false)return false;
+    if(from && prefs.mutedUsers.includes(from))return false;
+    return true;
+  }
+
+  // Central notification creation: preference/muted-sender gate, dedupe by
+  // id, storage and push in one place. Returns the notification, or null
+  // when suppressed/duplicate (callers then skip realtime sends too).
+  async addNotification(to,notification,limit=200){
+    if(!to || !notification || to===notification.from)return null;
+    if(!await this.notificationAllowed(to,notification.type,notification.from))return null;
+    const list=await this.ctx.storage.get(`notifications:${to}`)||[];
+    if(list.some(n=>n.id===notification.id))return null;
+    list.push(notification);
+    await this.ctx.storage.put(`notifications:${to}`,list.slice(-limit));
+    this.scheduleUserPush(to,{...notification,eventId:notification.id});
+    return notification;
+  }
+
+  // Validate @mentions in text and notify up to 5 real users. Skips self,
+  // duplicates, nonexistent/banned/disabled accounts, blocked pairs, users
+  // who cannot see the post author's content (no existence leak), and
+  // anyone in `exclude` (they already get a more specific notification).
+  // `alreadyNotified` names stay in the returned list but are not re-notified
+  // (post edits). Returns the validated mention usernames for storage/view.
+  async notifyMentions({from,text,postId,commentId=null,postAuthor=null,exclude=[],alreadyNotified=[]}){
+    const mentions=[];
+    for(const name of parseMentions(text)){
+      if(mentions.length>=5)break;
+      if(name===from || exclude.includes(name))continue;
+      const target=await this.user(name);
+      if(!target || target.banned || target.disabled)continue;
+      if(await this.isBlockedBetween(from,name))continue;
+      if(postAuthor && !await this.canSeeContent(name,postAuthor))continue;
+      mentions.push(name);
+      if(alreadyNotified.includes(name))continue;
+      await this.addNotification(name,{
+        id:crypto.randomUUID(),type:"mention",from,postId,
+        ...(commentId?{commentId}:{}),createdAt:Date.now(),read:false
+      });
+    }
+    return mentions;
+  }
+
+  // Features 3: saved-post collections. Definitions at
+  // savedCollections:<username> [{id,name,createdAt}]; assignment map at
+  // savedCollectionOf:<username> {postId:collectionId}.
+  async savedCollections(username){
+    const raw=await this.ctx.storage.get(`savedCollections:${username}`);
+    return Array.isArray(raw)?raw.filter(c=>c&&typeof c.id==="string"&&typeof c.name==="string")
+      .map(c=>({id:c.id,name:c.name,createdAt:Number(c.createdAt)||0})).slice(0,30):[];
+  }
+
+  async savedCollectionMap(username){
+    const raw=await this.ctx.storage.get(`savedCollectionOf:${username}`);
+    if(!raw || typeof raw!=="object" || Array.isArray(raw))return {};
+    const out={};
+    for(const [postId,collectionId] of Object.entries(raw))
+      if(typeof collectionId==="string"&&collectionId)out[postId]=collectionId;
+    return out;
+  }
+
+  // Collections with counts over the posts that actually show in
+  // /api/saved-posts (saved, existing, not archived, visible to owner).
+  async savedCollectionsWithCounts(username){
+    const collections=await this.savedCollections(username);
+    const map=await this.savedCollectionMap(username);
+    const saved=await this.ctx.storage.get(`saved:${username}`)||[];
+    const counts=new Map(collections.map(c=>[c.id,0]));
+    for(const id of saved){
+      const collectionId=map[id];
+      if(!collectionId || !counts.has(collectionId))continue;
+      const post=await this.ctx.storage.get(`post:${id}`);
+      if(!post || post.archived || !await this.canSeeContent(username,post.author))continue;
+      counts.set(collectionId,counts.get(collectionId)+1);
+    }
+    return collections.map(c=>({...c,count:counts.get(c.id)||0}));
+  }
+
   async clearPinnedIf(author,postId){
     if(author && postId && await this.ctx.storage.get(`pinnedPost:${author}`)===postId)
       await this.ctx.storage.delete(`pinnedPost:${author}`);
@@ -1442,6 +1563,10 @@ export class SignalingRoom extends DurableObject {
           const ids=await this.ctx.storage.get("postIds")||[];
           if(!ids.includes(entry.id)){ids.push(entry.id);await this.ctx.storage.put("postIds",ids.slice(-500));}
           await this.enqueuePostNotifications(post);
+          if(cleanMentions(post.mentions).length)
+            await this.notifyMentions({from:post.author,
+              text:cleanMentions(post.mentions).map(n=>"@"+n).join(" "),
+              postId:post.id,postAuthor:post.author});
           published++;
         }
         await this.ctx.storage.delete(`scheduledPost:${entry.id}`);
@@ -1464,6 +1589,7 @@ export class SignalingRoom extends DurableObject {
     out.editedAt=Number(post.editedAt)||null;
     out.pinnedCommentId=typeof post.pinnedCommentId==="string"&&post.pinnedCommentId?post.pinnedCommentId:null;
     out.hiddenByMe=viewer?(await this.hiddenPostIds(viewer)).includes(post.id):false;
+    out.mentions=cleanMentions(post.mentions);
     const identities=new Map(),commentPeople=new Map();
     const identity=async name=>{
       if(identities.has(name))return identities.get(name);
@@ -1486,7 +1612,8 @@ export class SignalingRoom extends DurableObject {
       // تحتاج معاينات الموجز إلى الأسماء، لا إلى نسخة مضمّنة من الصورة نفسها في
       // كل تعليق. تُحمّل الصور الكاملة في لوحة الأشخاص المقسمة إلى صفحات.
       if(!commentPeople.has(author))commentPeople.set(author,await this.interactionPerson(author,false));
-      return {...comment,author,authorInfo:commentPeople.get(author),pinned};
+      return {...comment,author,authorInfo:commentPeople.get(author),pinned,
+        mentions:cleanMentions(comment.mentions)};
     };
     for(const comment of post.comments||[]){
       const visible=await commentView(comment,comment.id===out.pinnedCommentId);if(!visible)continue;
@@ -2302,7 +2429,7 @@ export class SignalingRoom extends DurableObject {
         const posts=new Set(job.postIds),stories=new Set(job.storyIds);
         const resetRateKey=`reset-rate:${await hashPassword(job.email)}`;
         const remove=async key=>this.ctx.storage.delete(key);
-        const ownPrefixes=["admin-security","admin-security-code","admin-security-attempts","account-state","friends","friendIncoming","friendOutgoing","blocked","following","followers","notifications","saved","calls","callSignals","fcmTokens","hmsTokens","legal-consent","deletion-request","report-rate","lastSeen","lastCallPushResult","pushTestLast"];
+        const ownPrefixes=["admin-security","admin-security-code","admin-security-attempts","account-state","friends","friendIncoming","friendOutgoing","blocked","following","followers","notifications","saved","savedCollections","savedCollectionOf","notifPrefs","muted","hiddenPosts","calls","callSignals","fcmTokens","hmsTokens","legal-consent","deletion-request","report-rate","lastSeen","lastCallPushResult","pushTestLast"];
         for(const [key,value] of page){
           if(key==="admin-delete:job")continue;
           if(key.startsWith("admin-delete-media:")){await remove(key);continue;}
@@ -3520,6 +3647,10 @@ export class SignalingRoom extends DurableObject {
       }
 
       const id=crypto.randomUUID();
+      // Mentions are validated now (existence/block/limit) and stored;
+      // for scheduled posts the notifications wait until publication.
+      const mentions=await this.notifyMentions({from:s.username,text,postId:id,
+        postAuthor:s.username,alreadyNotified:publishAt?parseMentions(text):[]});
       const post={
         id,
         author:s.username,
@@ -3529,6 +3660,7 @@ export class SignalingRoom extends DurableObject {
         createdAt:now,
         likes:[],
         comments:[],
+        mentions,
         ...(poll?{poll}:{})
       };
 
@@ -3653,6 +3785,10 @@ export class SignalingRoom extends DurableObject {
       if(post.archived)return j({ok:false,error:"لا يمكن تعديل منشور مؤرشف"},400);
       if(!text && !post.image && !post.video && !post.poll && !post.sharedPostId)
         return j({ok:false,error:"لا يمكن إفراغ المنشور من النص وهو بلا وسائط أو استطلاع"},400);
+      const previousMentions=cleanMentions(post.mentions);
+      post.mentions=await this.notifyMentions({from:s.username,text,postId:id,
+        postAuthor:post.author,
+        alreadyNotified:scheduled?parseMentions(text):previousMentions});
       post.text=text;post.editedAt=now;
       await this.ctx.storage.put(`${scheduled?"scheduledPost":"post"}:${id}`,post);
       const visible=await this.visiblePost(post,s.username);
@@ -3886,19 +4022,9 @@ export class SignalingRoom extends DurableObject {
         liked=true;
 
         if(post.author!==s.username){
-          const list=await this.ctx.storage.get(`notifications:${post.author}`)||[];
-          list.push({
-            id:crypto.randomUUID(),
-            type:"like",
-            from:s.username,
-            postId:post.id,
-            createdAt:Date.now(),
-            read:false
-          });
-          await this.ctx.storage.put(`notifications:${post.author}`,list.slice(-200));
-        this.scheduleUserPush(post.author,{type:"like",from:s.username,
-          eventId:list[list.length-1].id,
-          createdAt:list[list.length-1].createdAt});
+          await this.addNotification(post.author,{
+            id:crypto.randomUUID(),type:"like",from:s.username,
+            postId:post.id,createdAt:Date.now(),read:false});
         }
       }
 
@@ -3921,28 +4047,21 @@ export class SignalingRoom extends DurableObject {
         id:crypto.randomUUID(),
         author:s.username,
         text,
-        createdAt:Date.now()
+        createdAt:Date.now(),
+        mentions:[]
       };
+      comment.mentions=await this.notifyMentions({from:s.username,text,
+        postId:post.id,commentId:comment.id,postAuthor:post.author,
+        exclude:[post.author]});
 
       post.comments=post.comments||[];
       post.comments.push(comment);
       await this.ctx.storage.put(`post:${post.id}`,post);
 
       if(post.author!==s.username){
-        const list=await this.ctx.storage.get(`notifications:${post.author}`)||[];
-        list.push({
-          id:crypto.randomUUID(),
-          type:"comment",
-          from:s.username,
-          postId:post.id,
-          text,
-          createdAt:Date.now(),
-          read:false
-        });
-        await this.ctx.storage.put(`notifications:${post.author}`,list.slice(-200));
-        this.scheduleUserPush(post.author,{type:"comment",from:s.username,
-          eventId:list[list.length-1].id,
-          createdAt:list[list.length-1].createdAt});
+        await this.addNotification(post.author,{
+          id:crypto.randomUUID(),type:"comment",from:s.username,
+          postId:post.id,text,createdAt:Date.now(),read:false});
       }
 
       return j({ok:true,comment:{...comment,pinned:false}});
@@ -3961,7 +4080,7 @@ export class SignalingRoom extends DurableObject {
           if(!post || post.archived || post.author!==notification.from || !await this.canSeeContent(s.username,post.author))continue;
         }
         const sender=notification.from?await this.user(notification.from):null;
-        if(sender?.accountHidden && ["like","reaction","comment","comment-reply"].includes(notification.type)){
+        if(sender?.accountHidden && ["like","reaction","comment","comment-reply","mention"].includes(notification.type)){
           if(sender.banned || sender.disabled || await this.isBlockedBetween(s.username,sender.username))continue;
           visible.push({...notification,from:"",fromName:"حساب مخفي",anonymous:true});
           if(visible.length===100)break;
@@ -4008,6 +4127,49 @@ export class SignalingRoom extends DurableObject {
 
 
 
+    if(url.pathname==="/api/notification-prefs" && request.method==="GET"){
+      const s=await this.session(url.searchParams.get("token")||"");
+      if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
+      return j({ok:true,prefs:await this.notificationPrefs(s.username)});
+    }
+
+    // Partial update merged over current prefs, strict shape: only known
+    // type keys with boolean values, mutedUsers up to 200 valid usernames.
+    if(url.pathname==="/api/notification-prefs" && request.method==="POST"){
+      const s=await this.session(String(body.token||""));
+      if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
+      const raw=body.prefs;
+      if(!raw || typeof raw!=="object" || Array.isArray(raw))
+        return j({ok:false,error:"تفضيلات الإشعارات غير صحيحة"},400);
+      if(Object.keys(raw).some(k=>!["types","mutedUsers"].includes(k)))
+        return j({ok:false,error:"تفضيلات الإشعارات تحتوي حقولًا غير معروفة"},400);
+      const prefs=await this.notificationPrefs(s.username);
+      if(raw.types!==undefined){
+        if(!raw.types || typeof raw.types!=="object" || Array.isArray(raw.types))
+          return j({ok:false,error:"أنواع الإشعارات غير صحيحة"},400);
+        for(const [key,value] of Object.entries(raw.types)){
+          if(!NOTIF_PREF_KEYS.includes(key) || typeof value!=="boolean")
+            return j({ok:false,error:"نوع إشعار غير صحيح"},400);
+          prefs.types[key]=value;
+        }
+      }
+      if(raw.mutedUsers!==undefined){
+        if(!Array.isArray(raw.mutedUsers) || raw.mutedUsers.length>200)
+          return j({ok:false,error:"قائمة الكتم تتجاوز 200 حساب"},400);
+        const muted=[];
+        for(const value of raw.mutedUsers){
+          if(typeof value!=="string")return j({ok:false,error:"اسم مستخدم غير صحيح في قائمة الكتم"},400);
+          const name=value.trim().toLowerCase();
+          if(!/^[a-z0-9_.-]{1,64}$/.test(name) || name===s.username)
+            return j({ok:false,error:"اسم مستخدم غير صحيح في قائمة الكتم"},400);
+          if(!muted.includes(name))muted.push(name);
+        }
+        prefs.mutedUsers=muted;
+      }
+      await this.ctx.storage.put(`notifPrefs:${s.username}`,prefs);
+      return j({ok:true,prefs});
+    }
+
     if(url.pathname==="/api/follow" && request.method==="POST"){
       const s=await this.session(String(body.token||""));
       if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
@@ -4027,12 +4189,8 @@ export class SignalingRoom extends DurableObject {
       following.push(target);followers.push(s.username);
       await this.ctx.storage.put(`following:${s.username}`,[...new Set(following)]);
       await this.ctx.storage.put(`followers:${target}`,[...new Set(followers)]);
-      const ns=await this.ctx.storage.get(`notifications:${target}`)||[];
-      ns.push({id:crypto.randomUUID(),type:"follow",from:s.username,createdAt:Date.now(),read:false});
-      await this.ctx.storage.put(`notifications:${target}`,ns.slice(-200));
-        this.scheduleUserPush(target,{type:"follow",from:s.username,
-          eventId:ns[ns.length-1].id,
-          createdAt:ns[ns.length-1].createdAt});
+      await this.addNotification(target,{id:crypto.randomUUID(),type:"follow",
+        from:s.username,createdAt:Date.now(),read:false});
       return j({ok:true,following:true});
     }
 
@@ -4064,15 +4222,43 @@ export class SignalingRoom extends DurableObject {
     if(url.pathname==="/api/stories" && request.method==="POST"){
       const s=await this.session(String(body.token||""));
       if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
-      const text=String(body.text||"").trim().slice(0,500);
-      const media=String(body.media||"").slice(0,700000);
+      if(body.text!==undefined && typeof body.text!=="string")
+        return j({ok:false,error:"نص الحالة غير صحيح"},400);
+      const text=String(body.text||"").trim();
+      if(text.length>500)return j({ok:false,error:"نص الحالة يتجاوز 500 حرف"},400);
+      if(body.media!==undefined && typeof body.media!=="string")
+        return j({ok:false,error:"وسائط الحالة غير صحيحة"},400);
+      const rawMedia=String(body.media||"");
+      let mediaType="";
+      if(rawMedia){
+        if(!["image","video"].includes(body.mediaType))
+          return j({ok:false,error:"حدد نوع وسائط الحالة (صورة أو فيديو)"},400);
+        mediaType=body.mediaType;
+      }else if(body.mediaType!==undefined && body.mediaType!=="" &&
+        !["image","video"].includes(body.mediaType)){
+        return j({ok:false,error:"نوع وسائط الحالة غير صحيح"},400);
+      }
+      // Same media validation as posts: internal /media/, raster image or
+      // mp4/webm/ogg video data URL, or plain https. No SVG/active content.
+      const media=validMediaValue(rawMedia,700000,mediaType||"image");
+      if(media===null)return j({ok:false,error:"وسائط الحالة غير آمنة أو كبيرة جدًا"},400);
       if(!text && !media)return j({ok:false,error:"أضف نصًا أو صورة للحالة"},400);
+      // Cap active (unexpired) stories per author; prune expired ids here.
+      const now=Date.now(),ids=await this.ctx.storage.get("storyIds")||[];
+      const liveIds=[];let mine=0;
+      for(const id of ids){
+        const st=await this.ctx.storage.get(`story:${id}`);if(!st)continue;
+        if(Number(st.expiresAt||0)<=now){await this.ctx.storage.delete(`story:${id}`);continue;}
+        liveIds.push(id);
+        if(st.author===s.username)mine++;
+      }
+      if(mine>=20)
+        return j({ok:false,error:"وصلت إلى حد الحالات النشطة الأقصى (20 حالة). احذف حالة أو انتظر انتهاءها"},400);
       const id=crypto.randomUUID();
-      const mediaType=body.mediaType==="video"?"video":body.mediaType==="image"?"image":"";
-      const story={id,author:s.username,text,media,mediaType,createdAt:Date.now(),expiresAt:Date.now()+86400000};
+      const story={id,author:s.username,text,media,mediaType,createdAt:now,expiresAt:now+86400000};
       await this.ctx.storage.put(`story:${id}`,story);
-      const ids=await this.ctx.storage.get("storyIds")||[];ids.push(id);
-      await this.ctx.storage.put("storyIds",ids.slice(-500));
+      liveIds.push(id);
+      await this.ctx.storage.put("storyIds",liveIds.slice(-500));
       return j({ok:true,story});
     }
 
@@ -4080,13 +4266,32 @@ export class SignalingRoom extends DurableObject {
       const s=await this.session(url.searchParams.get("token")||"");
       if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
       const ids=await this.ctx.storage.get("storyIds")||[];const now=Date.now();const stories=[];
+      const muted=await this.mutedUsers(s.username);
       for(const id of ids){
         const st=await this.ctx.storage.get(`story:${id}`);if(!st)continue;
         if(st.expiresAt<=now){await this.ctx.storage.delete(`story:${id}`);continue;}
+        // Blocked/private/hidden via canSeeContent; muted authors hidden too
+        // (own stories always show).
+        if(st.author!==s.username && muted.includes(st.author))continue;
         if(!await this.canSeeContent(s.username,st.author))continue;
         stories.push({...st,authorInfo:await this.publicUser(st.author)});
       }
       return j({ok:true,stories});
+    }
+
+    if(url.pathname==="/api/story-delete" && request.method==="POST"){
+      const s=await this.session(String(body.token||""));
+      if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
+      const id=String(body.id||body.storyId||"");
+      if(!id)return j({ok:false,error:"الحالة غير محددة"},400);
+      const story=await this.ctx.storage.get(`story:${id}`);
+      if(!story)return j({ok:false,error:"الحالة غير موجودة"},404);
+      if(story.author!==s.username)
+        return j({ok:false,error:"لا يمكنك حذف حالة شخص آخر"},403);
+      await this.ctx.storage.delete(`story:${id}`);
+      const ids=await this.ctx.storage.get("storyIds")||[];
+      await this.ctx.storage.put("storyIds",ids.filter(x=>x!==id));
+      return j({ok:true,id,deleted:true});
     }
 
 
@@ -4334,20 +4539,9 @@ export class SignalingRoom extends DurableObject {
       await this.ctx.storage.put(`post:${post.id}`,post);
 
       if(post.author!==s.username && body.remove!==true){
-        const list=await this.ctx.storage.get(`notifications:${post.author}`)||[];
-        list.push({
-          id:crypto.randomUUID(),
-          type:"reaction",
-          reaction,
-          from:s.username,
-          postId:post.id,
-          createdAt:Date.now(),
-          read:false
-        });
-        await this.ctx.storage.put(`notifications:${post.author}`,list.slice(-200));
-        this.scheduleUserPush(post.author,{type:"reaction",from:s.username,
-          eventId:list[list.length-1].id,
-          createdAt:list[list.length-1].createdAt});
+        await this.addNotification(post.author,{
+          id:crypto.randomUUID(),type:"reaction",reaction,from:s.username,
+          postId:post.id,createdAt:Date.now(),read:false});
       }
 
       const counts={};
@@ -4371,6 +4565,11 @@ export class SignalingRoom extends DurableObject {
       else saved.push(post.id);
 
       await this.ctx.storage.put(`saved:${s.username}`,saved.slice(-300));
+      if(exists){
+        const map=await this.savedCollectionMap(s.username);
+        if(map[post.id]){delete map[post.id];
+          await this.ctx.storage.put(`savedCollectionOf:${s.username}`,map);}
+      }
       return j({ok:true,saved:!exists});
     }
 
@@ -4379,16 +4578,96 @@ export class SignalingRoom extends DurableObject {
       if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
 
       const ids=await this.ctx.storage.get(`saved:${s.username}`)||[];
+      const collections=await this.savedCollections(s.username);
+      const collectionIds=new Set(collections.map(c=>c.id));
+      const map=await this.savedCollectionMap(s.username);
       const posts=[];
 
       for(const id of [...ids].reverse()){
         const p=await this.ctx.storage.get(`post:${id}`);
         if(!p || p.archived || !await this.canSeeContent(s.username,p.author))continue;
         const visible=await this.visiblePost(p,s.username);
-        if(visible)posts.push({...visible,authorInfo:await this.publicUser(p.author),savedByMe:true});
+        if(visible)posts.push({...visible,authorInfo:await this.publicUser(p.author),
+          savedByMe:true,
+          collectionId:collectionIds.has(map[id])?map[id]:null});
       }
 
-      return j({ok:true,posts});
+      return j({ok:true,posts,
+        collections:await this.savedCollectionsWithCounts(s.username)});
+    }
+
+    if(url.pathname==="/api/saved-collections" && request.method==="GET"){
+      const s=await this.session(url.searchParams.get("token")||"");
+      if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
+      return j({ok:true,collections:await this.savedCollectionsWithCounts(s.username)});
+    }
+
+    if(url.pathname==="/api/saved-collections" && request.method==="POST"){
+      const s=await this.session(String(body.token||""));
+      if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
+      if(typeof body.name!=="string")
+        return j({ok:false,error:"اسم المجموعة غير صحيح"},400);
+      const name=body.name.trim().replace(/\s+/g," ");
+      if(!name || name.length>40 || /[\u0000-\u001f\u007f]/.test(name))
+        return j({ok:false,error:"اسم المجموعة يجب أن يكون بين 1 و40 حرفًا"},400);
+      const collections=await this.savedCollections(s.username);
+      if(collections.length>=30)
+        return j({ok:false,error:"وصلت إلى حد المجموعات الأقصى (30 مجموعة)"},400);
+      if(collections.some(c=>c.name.toLowerCase()===name.toLowerCase()))
+        return j({ok:false,error:"توجد مجموعة بهذا الاسم بالفعل"},409);
+      const collection={id:crypto.randomUUID(),name,createdAt:Date.now()};
+      collections.push(collection);
+      await this.ctx.storage.put(`savedCollections:${s.username}`,collections);
+      return j({ok:true,collection:{...collection,count:0},
+        collections:await this.savedCollectionsWithCounts(s.username)});
+    }
+
+    // Assigning a post to a collection also saves it if it was not saved
+    // yet (documented contract choice); collectionId null unassigns while
+    // keeping the post saved.
+    if(url.pathname==="/api/saved-collections-assign" && request.method==="POST"){
+      const s=await this.session(String(body.token||""));
+      if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
+      const postId=String(body.postId||"");
+      if(!postId)return j({ok:false,error:"المنشور غير محدد"},400);
+      if(body.collectionId!==null && typeof body.collectionId!=="string")
+        return j({ok:false,error:"المجموعة غير صحيحة"},400);
+      const collectionId=body.collectionId||null;
+      const collections=await this.savedCollections(s.username);
+      if(collectionId && !collections.some(c=>c.id===collectionId))
+        return j({ok:false,error:"المجموعة غير موجودة"},404);
+      const post=await this.ctx.storage.get(`post:${postId}`);
+      if(!post)return j({ok:false,error:"المنشور غير موجود"},404);
+      if(post.archived || !await this.canSeeContent(s.username,post.author))
+        return j({ok:false,error:"المنشور غير متاح"},403);
+      let saved=await this.ctx.storage.get(`saved:${s.username}`)||[];
+      if(!saved.includes(postId)){
+        saved.push(postId);
+        await this.ctx.storage.put(`saved:${s.username}`,saved.slice(-300));
+      }
+      const map=await this.savedCollectionMap(s.username);
+      if(collectionId)map[postId]=collectionId;else delete map[postId];
+      await this.ctx.storage.put(`savedCollectionOf:${s.username}`,map);
+      return j({ok:true,postId,collectionId,saved:true,
+        collections:await this.savedCollectionsWithCounts(s.username)});
+    }
+
+    if(url.pathname==="/api/saved-collections-delete" && request.method==="POST"){
+      const s=await this.session(String(body.token||""));
+      if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
+      const id=String(body.id||body.collectionId||"");
+      if(!id)return j({ok:false,error:"المجموعة غير محددة"},400);
+      const collections=await this.savedCollections(s.username);
+      if(!collections.some(c=>c.id===id))
+        return j({ok:false,error:"المجموعة غير موجودة"},404);
+      await this.ctx.storage.put(`savedCollections:${s.username}`,
+        collections.filter(c=>c.id!==id));
+      // Posts stay saved, just without a collection.
+      const map=await this.savedCollectionMap(s.username);
+      for(const postId of Object.keys(map))if(map[postId]===id)delete map[postId];
+      await this.ctx.storage.put(`savedCollectionOf:${s.username}`,map);
+      return j({ok:true,id,deleted:true,
+        collections:await this.savedCollectionsWithCounts(s.username)});
     }
 
     if(url.pathname==="/api/post-share" && request.method==="POST"){
@@ -4401,15 +4680,18 @@ export class SignalingRoom extends DurableObject {
       if(!await this.canRevealInteraction(s.username,source.author))return j({ok:false,error:"الحساب المخفي لا يشارك منشور غير صديق"},403);
 
       const id=crypto.randomUUID();
+      const shareText=String(body.text||"").trim().slice(0,1000);
       const post={
         id,
         author:s.username,
-        text:String(body.text||"").trim().slice(0,1000),
+        text:shareText,
         image:"",
         createdAt:Date.now(),
         likes:[],
         comments:[],
         reactions:{},
+        mentions:await this.notifyMentions({from:s.username,text:shareText,
+          postId:id,postAuthor:s.username,exclude:[source.author]}),
         sharedPostId:source.id,
         sharedFrom:source.author
       };
@@ -4421,19 +4703,9 @@ export class SignalingRoom extends DurableObject {
       await this.enqueuePostNotifications(post);
 
       if(source.author!==s.username){
-        const list=await this.ctx.storage.get(`notifications:${source.author}`)||[];
-        list.push({
-          id:crypto.randomUUID(),
-          type:"share",
-          from:s.username,
-          postId:source.id,
-          createdAt:Date.now(),
-          read:false
-        });
-        await this.ctx.storage.put(`notifications:${source.author}`,list.slice(-200));
-        this.scheduleUserPush(source.author,{type:"share",from:s.username,
-          eventId:list[list.length-1].id,
-          createdAt:list[list.length-1].createdAt});
+        await this.addNotification(source.author,{
+          id:crypto.randomUUID(),type:"share",from:s.username,
+          postId:source.id,createdAt:Date.now(),read:false});
       }
 
       return j({ok:true,post:await this.visiblePost(post,s.username)});
@@ -4453,25 +4725,100 @@ export class SignalingRoom extends DurableObject {
       const comment=(post.comments||[]).find(c=>c.id===body.commentId);
       if(!comment)return j({ok:false,error:"التعليق غير موجود"},404);
 
-      comment.replies=comment.replies||[];
-      comment.replies.push({
+      const reply={
         id:crypto.randomUUID(),
         author:s.username,
         text,
-        createdAt:Date.now()
-      });
+        createdAt:Date.now(),
+        mentions:[]
+      };
+      reply.mentions=await this.notifyMentions({from:s.username,text,
+        postId:post.id,commentId:comment.id,postAuthor:post.author,
+        exclude:[comment.author,post.author]});
+      comment.replies=comment.replies||[];
+      comment.replies.push(reply);
 
       await this.ctx.storage.put(`post:${post.id}`,post);
       if(comment.author!==s.username && await this.user(comment.author) && !await this.isBlockedBetween(s.username,comment.author)){
-        const notification={id:crypto.randomUUID(),type:"comment-reply",from:s.username,
-          postId:post.id,commentId:comment.id,createdAt:Date.now(),read:false};
-        const list=await this.ctx.storage.get(`notifications:${comment.author}`)||[];
-        list.push(notification);
-        await this.ctx.storage.put(`notifications:${comment.author}`,list.slice(-200));
-        this.scheduleUserPush(comment.author,{type:"comment-reply",from:s.username,
-          eventId:notification.id,createdAt:notification.createdAt});
+        await this.addNotification(comment.author,{
+          id:crypto.randomUUID(),type:"comment-reply",from:s.username,
+          postId:post.id,commentId:comment.id,createdAt:Date.now(),read:false});
       }
-      return j({ok:true});
+      return j({ok:true,reply:{...reply,pinned:false}});
+    }
+
+    // Advanced search: people + posts (all|posts|people|videos|photos).
+    // Privacy: blocked (either way), muted-by-me, hidden-post, archived,
+    // scheduled-unpublished and private/hidden-author content never appear;
+    // hidden accounts are not discoverable. At most 30 of each.
+    if(url.pathname==="/api/search-advanced" && request.method==="GET"){
+      const s=await this.session(url.searchParams.get("token")||"");
+      if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
+      const rawQ=String(url.searchParams.get("q")||"");
+      if(rawQ.length>100)return j({ok:false,error:"نص البحث طويل جدًا (100 حرف كحد أقصى)"},400);
+      const q=rawQ.trim().toLowerCase();
+      const type=String(url.searchParams.get("type")||"all").toLowerCase();
+      if(!["all","posts","people","videos","photos"].includes(type))
+        return j({ok:false,error:"نوع البحث غير صحيح"},400);
+      if(!q)return j({ok:true,people:[],posts:[]});
+      const muted=await this.mutedUsers(s.username);
+      const people=[];
+      if(type==="all" || type==="people"){
+        const names=await this.ctx.storage.get("usernames")||[];
+        for(const name of names){
+          if(people.length>=30)break;
+          if(name!==s.username && muted.includes(name))continue;
+          const u=await this.publicUser(name);
+          if(!u || (u.accountHidden && u.username!==s.username) ||
+            await this.isBlockedBetween(s.username,u.username))continue;
+          if(u.username.includes(q) ||
+            String(u.fullName||"").toLowerCase().includes(q) ||
+            String(u.displayName||"").toLowerCase().includes(q))
+            people.push({...u,friendState:await this.friendState(s.username,u.username),
+              mutedByMe:false});
+        }
+      }
+      const posts=[];
+      if(type!=="people"){
+        await this.publishDueScheduledPosts();
+        const hidden=await this.hiddenPostIds(s.username);
+        const saved=await this.ctx.storage.get(`saved:${s.username}`)||[];
+        const ids=await this.ctx.storage.get("postIds")||[];
+        const authorCache=new Map();
+        const authorInfoOf=async author=>{
+          if(!authorCache.has(author))authorCache.set(author,await this.publicUser(author));
+          return authorCache.get(author);
+        };
+        for(const id of [...ids].reverse()){
+          if(posts.length>=30)break;
+          if(hidden.includes(id))continue;
+          const raw=await this.ctx.storage.get(`post:${id}`);
+          if(!raw || raw.archived===true || raw.scheduled===true)continue;
+          if(raw.author!==s.username && muted.includes(raw.author))continue;
+          const isVideo=!!raw.video ||
+            /(?:youtube\.com\/(?:watch|shorts\/|live\/|embed\/)|youtu\.be\/)/i.test(String(raw.text||""));
+          if(type==="videos" && !isVideo)continue;
+          if(type==="photos" && !raw.image)continue;
+          if(!await this.canSeeContent(s.username,raw.author))continue;
+          const authorInfo=await authorInfoOf(raw.author);
+          const haystack=[raw.text||"",raw.author||"",
+            authorInfo?.fullName||"",authorInfo?.displayName||"",
+            raw.poll?.question||""].join(" ").toLowerCase();
+          if(!haystack.includes(q))continue;
+          const visible=await this.visiblePost(raw,s.username);
+          if(!visible)continue;
+          const members=postReactionMembers(visible);
+          posts.push({...visible,authorInfo,
+            likeCount:(visible.likes||[]).length,
+            reactionCount:members.size,
+            commentCount:(visible.comments||[]).length,
+            likedByMe:(visible.likes||[]).includes(s.username),
+            myReaction:members.get(s.username)||"",
+            savedByMe:saved.includes(visible.id),
+            sharedPost:visible.sharedPost||null});
+        }
+      }
+      return j({ok:true,people,posts});
     }
 
     if(url.pathname==="/api/explore" && request.method==="GET"){
@@ -4860,14 +5207,10 @@ export class SignalingRoom extends DurableObject {
       await this.ctx.storage.put(`friendOutgoing:${s.username}`,outgoing.slice(-300));
       await this.ctx.storage.put(`friendIncoming:${target}`,incoming.slice(-300));
 
-      const ns=await this.ctx.storage.get(`notifications:${target}`)||[];
-      ns.push({id:crypto.randomUUID(),type:"friend-request",from:s.username,createdAt:now,read:false});
-      await this.ctx.storage.put(`notifications:${target}`,ns.slice(-300));
-        this.scheduleUserPush(target,{type:"friend-request",from:s.username,
-          eventId:ns[ns.length-1].id,
-          createdAt:ns[ns.length-1].createdAt});
+      const friendNote=await this.addNotification(target,{id:crypto.randomUUID(),
+        type:"friend-request",from:s.username,createdAt:now,read:false},300);
 
-      const targetWs=this.findUser(target);
+      const targetWs=friendNote?this.findUser(target):null;
       if(targetWs){
         this.send(targetWs,{
           type:"friend-request",
@@ -4902,14 +5245,10 @@ export class SignalingRoom extends DurableObject {
         await this.ctx.storage.put(`friends:${s.username}`,a);
         await this.ctx.storage.put(`friends:${other}`,b);
         const acceptedAt=Date.now();
-        const ns=await this.ctx.storage.get(`notifications:${other}`)||[];
-        ns.push({id:crypto.randomUUID(),type:"friend-accepted",from:s.username,createdAt:acceptedAt,read:false});
-        await this.ctx.storage.put(`notifications:${other}`,ns.slice(-300));
-        this.scheduleUserPush(other,{type:"friend-accepted",from:s.username,
-          eventId:ns[ns.length-1].id,
-          createdAt:ns[ns.length-1].createdAt});
+        const acceptedNote=await this.addNotification(other,{id:crypto.randomUUID(),
+          type:"friend-accepted",from:s.username,createdAt:acceptedAt,read:false},300);
 
-        const otherWs=this.findUser(other);
+        const otherWs=acceptedNote?this.findUser(other):null;
         if(otherWs){
           this.send(otherWs,{
             type:"friend-accepted",
@@ -5360,11 +5699,14 @@ export class SignalingRoom extends DurableObject {
   scheduleUserPush(to,event){
     if(!this.pushConfigured())return;
     if(!['chat','friend-request','friend-accepted','like','reaction','comment',
-      'comment-reply','follow','share','new-post'].includes(event.type))return;
+      'comment-reply','follow','share','new-post','mention'].includes(event.type))return;
     this.ctx.waitUntil(this.trackOperation(()=>this.deliverUserPush(to,event)));
   }
 
   async deliverUserPush(to,event){
+    // Preferences gate push as well as stored notifications; call push uses
+    // scheduleCallPush/deliverCallPush and is never muted here.
+    if(!await this.notificationAllowed(to,event.type,event.from))return;
     if(event.type==="chat"){
       const key="messages:"+[event.from,to].sort().join(":"),messages=await this.ctx.storage.get(key)||[];
       const visible=await this.visibleChatMessages(messages,to,event.from);
@@ -5376,7 +5718,7 @@ export class SignalingRoom extends DurableObject {
         post.author!==event.from || !await this.canSeeContent(to,post.author))return;
     }
     const sender=await this.user(event.from||"");
-    const anonymous=!!sender?.accountHidden && ["like","reaction","comment","comment-reply"].includes(event.type);
+    const anonymous=!!sender?.accountHidden && ["like","reaction","comment","comment-reply","mention"].includes(event.type);
     if(sender && (sender.banned || sender.disabled || await this.isBlockedBetween(to,event.from)))return;
     await this.sendDevicePush(to,{
       type:String(event.type),to:String(to),from:anonymous?"":String(event.from||''),
@@ -5673,7 +6015,7 @@ export default {
       return Response.json({
         ok:true,
         app:"AL-ATTA",
-        version:"V14.02-Reels"
+        version:"V14.04-Features"
       });
     }
 

@@ -86,16 +86,18 @@ import java.util.Locale
  * مزايا المنشورات: استطلاعات الرأي، التثبيت، كتم المؤلف، نسخ/مشاركة الرابط،
  * مسودة نص المنشور، تعديل/إخفاء المنشور، تثبيت التعليق، وجدولة النشر.
  * الهوية زرقاء/بيضاء موحدة مع الموقع (الأزرق الأساسي #1877F2)،
- * ولا تعتمد على ألوان الثيم العام المتغيرة في MainActivity.
+ * وتتبع طبقة ألوان الثيم المركزية (ليلي/نهاري) في Features3.kt.
  */
-private val AttaSurface = Color(0xFFFFFFFF)
-private val AttaPanel = Color(0xFFF0F2F5)
-private val AttaBlue = Color(0xFF1877F2)
-private val AttaBlueDark = Color(0xFF0B5ED7)
-private val AttaBlueSoft = Color(0xFFE7F0FE)
-private val AttaText = Color(0xFF050505)
-private val AttaMuted = Color(0xFF65676B)
-private val AttaBorder = Color(0xFFCED0D4)
+// ألوان عبر طبقة الثيم المركزية في Features3.kt حتى تتبع حوارات
+// وبطاقات مزايا المنشورات الوضع الليلي/النهاري مثل بقية الأسطح.
+private val AttaSurface: Color get() = attaPanelColor
+private val AttaPanel: Color get() = attaBackground
+private val AttaBlue: Color get() = attaBlue
+private val AttaBlueDark: Color get() = if (attaDarkTheme) Color(0xFF2D88FF) else Color(0xFF0B5ED7)
+private val AttaBlueSoft: Color get() = attaBlueSoftColor
+private val AttaText: Color get() = attaTextColor
+private val AttaMuted: Color get() = attaMutedColor
+private val AttaBorder: Color get() = attaBorderColor
 private val AttaError = Color(0xFFE41E3F)
 
 internal const val POST_SHARE_BASE = "https://tawasol-alatta.omaratta077-4fd.workers.dev"

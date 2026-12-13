@@ -153,9 +153,11 @@ private fun AttaCommentEntry(entry: JSONObject, nested: Boolean,
                                                 if (author.isNotBlank()) onProfile(author)
                                             })
                                         if (commentIsPinned(entry)) AttaPinnedBadge()
-                                        Text(entry.optString("text"), color = White,
+                                        // منشن @username قابل للنقر لبروفايله.
+                                        AttaMentionText(entry.optString("text"), color = White,
                                             textAlign = TextAlign.End, fontSize = 14.sp,
-                                            modifier = Modifier.fillMaxWidth().padding(top = 3.dp))
+                                            modifier = Modifier.fillMaxWidth().padding(top = 3.dp),
+                                            onProfile = onProfile)
                                     }
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         TextButton(onClick = {
@@ -462,13 +464,16 @@ private const val BASE = ATTA_API_BASE
 // (نصًا أساسيًا) لا أزرق حتى لا تتحول كل العناوين والنصوص إلى زرقاء.
 // الأسطح الداكنة المقصودة (فيديو/ريلز) تستخدم Color.Black صراحة في موضعها،
 // والنص فوق الأزرق الأساسي يستخدم Color.White صراحة.
-private val Gold = Color(0xFF1877F2)
-private val GoldLight = Color(0xFF050505)
-private val Black = Color(0xFFF0F2F5)
-private val Panel = Color(0xFFFFFFFF)
-private val Border = Color(0xFFCED0D4)
-private val White = Color(0xFF050505)
-private val Muted = Color(0xFF65676B)
+// طبقة ألوان مركزية في Features3.kt: هذه الأسماء التاريخية getters
+// تقرأ حالة الوضع الليلي/النهاري، فتتبعها الأسطح الرئيسية كلها
+// (خلفية/بطاقات/نصوص/هيدر/تبويبات) عند التبديل من القائمة/الإعدادات.
+private val Gold: Color get() = attaBlue
+private val GoldLight: Color get() = attaTextColor
+private val Black: Color get() = attaBackground
+private val Panel: Color get() = attaPanelColor
+private val Border: Color get() = attaBorderColor
+private val White: Color get() = attaTextColor
+private val Muted: Color get() = attaMutedColor
 
 private fun googleTokenDetails(idToken: String): JSONObject {
     // معاينة فقط؛ يتحقق الخادم من توقيع Google والجمهور وموعد انتهاء الصلاحية.
@@ -833,13 +838,13 @@ private fun SignupLegalConsent(
 }
 
 @Composable private fun SectionTitle(text: String) {
-    Text(AttaLocale.tr(text), color = Color(0xFF050505), fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 7.dp))
+    Text(AttaLocale.tr(text), color = GoldLight, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 7.dp))
 }
 @Composable private fun CardBox(content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(vertical = 5.dp)
             .shadow(2.dp, RoundedCornerShape(12.dp))
-            .border(1.dp, Color(0xFFE4E6EB), RoundedCornerShape(12.dp))
+            .border(1.dp, Border, RoundedCornerShape(12.dp))
             .background(Panel, RoundedCornerShape(12.dp))
             .padding(12.dp), content = content
     )
@@ -1214,6 +1219,20 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
     var olderPageFailedCursor by remember(token) { mutableStateOf<String?>(null) }
     var myAvatar by remember { mutableStateOf("") }
     var search by remember { mutableStateOf("") }
+    // حزمة المزايا الثالثة: وضع ليلي محفوظ، فلتر بحث متقدم، مجموعات
+    // المحفوظة، وحالات حواراتها وتخصيص التنبيهات وحذف القصة.
+    var darkTheme by remember {
+        mutableStateOf(attaLoadDarkTheme(ctx).also { AttaThemeState.dark = it })
+    }
+    var searchType by remember { mutableStateOf("all") }
+    var advancedSearchActive by remember { mutableStateOf(false) }
+    var savedCollections by remember { mutableStateOf(emptyList<AttaSavedCollection>()) }
+    var savedCollectionFilter by remember { mutableStateOf("all") }
+    var showCreateCollection by remember { mutableStateOf(false) }
+    var assignCollectionPost by remember { mutableStateOf<JSONObject?>(null) }
+    var confirmDeleteCollection by remember { mutableStateOf(false) }
+    var showNotificationPrefs by remember { mutableStateOf(false) }
+    var confirmStoryDelete by remember { mutableStateOf(false) }
     var chatWith by remember { mutableStateOf("") }
     var messages by remember { mutableStateOf(emptyList<JSONObject>()) }
     var inboxPreviews by remember { mutableStateOf(emptyList<ChatPreview>()) }
@@ -1410,7 +1429,9 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
         youtubePostDraftId = ""; youtubePostDraftTitle = ""; activeYoutubePostId = ""
         youtubePlayRequested = false; youtubeId = ""
         visited.clear(); tab = "الرئيسية"; token = ""; authMode = "login"
-        prefs.edit().clear().apply()
+        // اختيار الوضع الليلي تفضيل جهاز لا بيانات جلسة؛ يبقى بعد الخروج.
+        val keepDarkTheme = prefs.getBoolean(ATTA_DARK_THEME_PREF, false)
+        prefs.edit().clear().putBoolean(ATTA_DARK_THEME_PREF, keepDarkTheme).apply()
     }
     fun chooseGoogle(signup: Boolean) {
         if (busy) return
@@ -1785,6 +1806,15 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
         reelCursor = next
     }
 
+    // بحث متقدم من الخادم بفلتر النوع؛ النتائج تملأ users/posts نفسيهما
+    // حتى تُرسم بطاقات الأشخاص والمنشورات الحالية كما هي.
+    suspend fun loadAdvancedSearch() {
+        val result = get(attaAdvancedSearchPath(search, searchType))
+        users = result.arr("people")
+        posts = result.arr("posts")
+        advancedSearchActive = true
+    }
+
     suspend fun load(which: String) {
         when (which) {
             "الرئيسية" -> {
@@ -1806,7 +1836,8 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                     catch (_: Exception) { }
                 }
             }
-            "استكشاف" -> posts = get("/api/explore").arr("posts")
+            "استكشاف" -> if (search.isNotBlank()) loadAdvancedSearch()
+                else posts = get("/api/explore").arr("posts")
             // اقرأ منشورات أخرى عند الحاجة بدل الحكم على غياب الفيديو من أول عشر منشورات.
             "ريلز" -> {
                 reelMoreError = ""
@@ -1865,7 +1896,11 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                     posts = { page -> ownPosts = FeedPages.merge(ownPosts, page); ownCursor = page.nextCursor })
                 friends = get("/api/friends").arr("friends")
             }
-            "المحفوظات" -> posts = get("/api/saved-posts").arr("posts")
+            "المحفوظات" -> {
+                val saved = get("/api/saved-posts")
+                posts = saved.arr("posts")
+                savedCollections = attaParseSavedCollections(saved)
+            }
             "الإدارة" -> {
                 // أعد التحقق من الدور لدى الخادم كلما فُتحت هذه الشاشة المقيّدة.
                 adminRole = get("/api/me").optJSONObject("user")?.optString("role").orEmpty().trim().lowercase()
@@ -2171,11 +2206,26 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
             }
         } finally { socketClient.dispatcher.executorService.shutdown() }
     }
-    LaunchedEffect(tab, search, token) {
-        if ((tab == "استكشاف" || tab == "الأصدقاء") && token.isNotBlank()) {
+    LaunchedEffect(tab, search, searchType, token) {
+        if (token.isBlank()) return@LaunchedEffect
+        if (tab == "الأصدقاء") {
             delay(320)
             try { users = get("/api/users?q=${enc(search.trim())}").arr("users") }
             catch (_: Exception) { users = emptyList() }
+        } else if (tab == "استكشاف") {
+            delay(320)
+            try {
+                if (search.isNotBlank()) loadAdvancedSearch()
+                else if (advancedSearchActive) {
+                    // مسح البحث يرجع لاستكشاف الافتراضي وأشخاصه.
+                    advancedSearchActive = false
+                    posts = get("/api/explore").arr("posts")
+                    users = get("/api/users?q=").arr("users")
+                } else {
+                    users = get("/api/users?q=").arr("users")
+                }
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { /* تبقى النتائج الحالية عند تعثر البحث */ }
         }
     }
     fun refresh() = task { load(tab) }
@@ -2618,9 +2668,96 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { selectedStory = null }) { Text(AttaLocale.tr("إغلاق"), color = GoldLight) } }
+            confirmButton = { TextButton(onClick = { selectedStory = null }) { Text(AttaLocale.tr("إغلاق"), color = GoldLight) } },
+            dismissButton = {
+                if (attaIsMyStory(st, myUsername)) TextButton(
+                    enabled = !busy, onClick = { confirmStoryDelete = true }) {
+                    Text(AttaLocale.tr("حذف قصتي"), color = Color(0xFFE41E3F))
+                }
+            }
         )
     }
+    if (confirmStoryDelete) AlertDialog(
+        onDismissRequest = { confirmStoryDelete = false },
+        containerColor = Panel, titleContentColor = GoldLight, textContentColor = White,
+        shape = RoundedCornerShape(24.dp),
+        title = { Text(AttaLocale.tr("حذف القصة؟"), fontWeight = FontWeight.Bold) },
+        text = { Text(AttaLocale.tr("ستختفي قصتك من عند الجميع ولا يمكن التراجع."), color = Muted) },
+        confirmButton = {
+            TextButton(enabled = !busy, onClick = {
+                val storyId = selectedStory?.optString("id").orEmpty()
+                confirmStoryDelete = false
+                task {
+                    post("/api/story-delete", JSONObject().put("id", storyId))
+                    stories = stories.filterNot { it.optString("id") == storyId }
+                    selectedStory = null
+                    featureMessage = "تم حذف قصتك"
+                }
+            }) { Text(AttaLocale.tr("حذف"), color = Color(0xFFE41E3F), fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = { TextButton(onClick = { confirmStoryDelete = false }) {
+            Text(AttaLocale.tr("إلغاء"), color = Muted)
+        } }
+    )
+    // حوارات حزمة المزايا الثالثة: مجموعات المحفوظة وتخصيص التنبيهات.
+    assignCollectionPost?.let { target ->
+        AttaAssignCollectionDialog(
+            collections = savedCollections,
+            currentId = attaPostCollectionId(target),
+            onDismiss = { assignCollectionPost = null },
+            onAssign = { collectionId ->
+                assignCollectionPost = null
+                task {
+                    post("/api/saved-collections-assign", JSONObject()
+                        .put("postId", target.optString("id"))
+                        .put("collectionId", collectionId ?: JSONObject.NULL))
+                    load("المحفوظات")
+                    featureMessage = if (collectionId == null)
+                        "أُخرج المنشور من مجموعته" else "نُقل المنشور إلى المجموعة"
+                }
+            },
+            onCreateNew = { showCreateCollection = true }
+        )
+    }
+    if (showCreateCollection) AttaCreateCollectionDialog(
+        onDismiss = { showCreateCollection = false },
+        onCreate = { name ->
+            showCreateCollection = false
+            task {
+                post("/api/saved-collections", JSONObject().put("name", name))
+                load("المحفوظات")
+                featureMessage = "تم إنشاء مجموعة «$name»"
+            }
+        }
+    )
+    if (confirmDeleteCollection) AlertDialog(
+        onDismissRequest = { confirmDeleteCollection = false },
+        containerColor = Panel, titleContentColor = GoldLight, textContentColor = White,
+        shape = RoundedCornerShape(24.dp),
+        title = { Text(AttaLocale.tr("حذف المجموعة؟"), fontWeight = FontWeight.Bold) },
+        text = { Text(AttaLocale.tr("ستُحذف المجموعة وتبقى منشوراتها محفوظة بدون مجموعة."), color = Muted) },
+        confirmButton = {
+            TextButton(enabled = !busy, onClick = {
+                val collectionId = savedCollectionFilter
+                confirmDeleteCollection = false
+                savedCollectionFilter = "all"
+                task {
+                    post("/api/saved-collections-delete", JSONObject().put("id", collectionId))
+                    load("المحفوظات")
+                    featureMessage = "تم حذف المجموعة"
+                }
+            }) { Text(AttaLocale.tr("حذف"), color = Color(0xFFE41E3F), fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = { TextButton(onClick = { confirmDeleteCollection = false }) {
+            Text(AttaLocale.tr("إلغاء"), color = Muted)
+        } }
+    )
+    if (showNotificationPrefs) AttaNotificationPrefsDialog(
+        get = ::get,
+        post = ::post,
+        onDismiss = { showNotificationPrefs = false },
+        onMessage = { featureMessage = it }
+    )
     adminPasswordAction?.let { action ->
         AlertDialog(onDismissRequest = { adminPasswordAction = null; adminProtectionPassword = "" },
             containerColor = Panel, title = { Text(AttaLocale.tr("كلمة حماية الإدارة"), color = GoldLight) },
@@ -2955,7 +3092,9 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
 
     CompositionLocalProvider(LocalLayoutDirection provides
         (if (AttaLocale.language == "en") LayoutDirection.Ltr else LayoutDirection.Rtl)) {
-        MaterialTheme(colorScheme = lightColorScheme(primary = Gold, onPrimary = Color.White, background = Black, surface = Panel, onSurface = White, onBackground = White, surfaceVariant = Color(0xFFE4E6EB), onSurfaceVariant = Muted, outline = Border)) {
+        MaterialTheme(colorScheme = if (darkTheme)
+            darkColorScheme(primary = Gold, onPrimary = Color.White, background = Black, surface = Panel, onSurface = White, onBackground = White, surfaceVariant = attaCircleColor, onSurfaceVariant = Muted, outline = Border)
+            else lightColorScheme(primary = Gold, onPrimary = Color.White, background = Black, surface = Panel, onSurface = White, onBackground = White, surfaceVariant = attaCircleColor, onSurfaceVariant = Muted, outline = Border)) {
             Box(Modifier.fillMaxSize().background(Black)) {
             Column(if (youtubePipMode) Modifier.size(0.dp) else Modifier.fillMaxSize()
                 .background(Black).safeDrawingPadding().then(chromeGestureModifier)) {
@@ -3207,8 +3346,15 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                 singleLine = true,
                                 placeholder = { Text(AttaLocale.tr("ابحث عن الأشخاص أو المنشورات..."), color = Muted) },
                                 leadingIcon = { SiteIcon("search", tint = GoldLight, size = 23.dp) },
-                                shape = RoundedCornerShape(22.dp)
+                                shape = RoundedCornerShape(22.dp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = White, unfocusedTextColor = White,
+                                    cursorColor = Gold, focusedBorderColor = Gold,
+                                    unfocusedBorderColor = Border,
+                                    focusedContainerColor = Panel, unfocusedContainerColor = Panel)
                             )
+                            // بحث متقدم: الكل/منشورات/أشخاص/فيديوهات/صور.
+                            AttaSearchFilterRow(searchType) { searchType = it }
                         } // Home uses the search icon in the single-line header; no second search bar.
                     }
                     AnimatedVisibility(
@@ -3462,10 +3608,22 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                     state = if (tab == "الرئيسية") homeFeedListState else otherFeedListState,
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                            if (tab == "استكشاف") {
+                            if (tab == "المحفوظات") {
+                                item {
+                                    AttaSavedCollectionsBar(
+                                        collections = savedCollections,
+                                        posts = posts,
+                                        selected = savedCollectionFilter,
+                                        onSelect = { savedCollectionFilter = it },
+                                        onCreate = { showCreateCollection = true },
+                                        onDeleteSelected = { confirmDeleteCollection = true }
+                                    )
+                                }
+                            }
+                            if (tab == "استكشاف" && searchType in setOf("all", "people")) {
                                 item { SectionTitle("الأشخاص") }
                                 if (users.isEmpty()) item { Text(AttaLocale.tr("لا يوجد أشخاص مطابقون للبحث"), color = Muted, modifier = Modifier.padding(12.dp)) }
-                                items(users.filter { u -> search.isBlank() || u.name().contains(search.trim(), ignoreCase = true) || u.optString("username").contains(search.trim(), ignoreCase = true) }) { u ->
+                                items(users) { u ->
                                     CardBox {
                                         Row(Modifier.fillMaxWidth().clickable { openPublicProfile(u.optString("username")) }, verticalAlignment = Alignment.CenterVertically) {
                                             Avatar(u.optString("avatar"), u.name(), onClick = { openPublicProfile(u.optString("username")) })
@@ -3474,7 +3632,11 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                         }
                                     }
                                 }
-                                item { SectionTitle("المنشورات") }
+                            }
+                            if (tab == "استكشاف" && searchType != "people") {
+                                item { SectionTitle(when (searchType) {
+                                    "videos" -> "الفيديوهات"; "photos" -> "الصور"; else -> "المنشورات"
+                                }) }
                             }
                             if (tab == "الرئيسية") {
                                 item {
@@ -3641,11 +3803,15 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                             }
                             val visibleFeedPosts = visiblePostsForTab(
                                 posts, locallyHiddenPostIds, tab == "الرئيسية")
-                            items(if (tab == "استكشاف" && search.isNotBlank()) visibleFeedPosts.filter { p ->
-                                p.optString("text").contains(search.trim(), ignoreCase = true) ||
-                                p.optString("author").contains(search.trim(), ignoreCase = true) ||
-                                (p.optJSONObject("authorInfo")?.name() ?: "").contains(search.trim(), ignoreCase = true)
-                            } else visibleFeedPosts, key = { it.optString("id", it.hashCode().toString()) }) { p ->
+                            // نتائج البحث المتقدم مفلترة خادميًا؛ والمحفوظة
+                            // تُفلتر محليًا بمجموعتها؛ فلتر «أشخاص» بلا منشورات.
+                            val feedItems = when {
+                                tab == "استكشاف" && searchType == "people" -> emptyList()
+                                tab == "المحفوظات" ->
+                                    attaFilterSavedPosts(visibleFeedPosts, savedCollectionFilter)
+                                else -> visibleFeedPosts
+                            }
+                            items(feedItems, key = { it.optString("id", it.hashCode().toString()) }) { p ->
                                 val author = p.optJSONObject("authorInfo") ?: JSONObject()
                                 val postId = p.optString("id")
                                 var comment by remember(postId) { mutableStateOf("") }
@@ -3683,6 +3849,15 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                                 if (postWasEdited(p)) AttaEditedBadge()
                                                 if (postHiddenByMe(p) || postId in locallyHiddenPostIds)
                                                     AttaHiddenBadge()
+                                                if (tab == "المحفوظات") {
+                                                    val collectionName = savedCollections
+                                                        .firstOrNull { it.id == attaPostCollectionId(p) }?.name
+                                                    if (collectionName != null) Text(
+                                                        collectionName, color = Gold, fontSize = 11.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        modifier = Modifier.background(attaBlueSoftColor, RoundedCornerShape(8.dp))
+                                                            .padding(horizontal = 7.dp, vertical = 2.dp))
+                                                }
                                             }
                                         }
                                         Box {
@@ -3701,6 +3876,14 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                                         postMenuExpanded = false
                                                         if (!sharePostExternally(ctx, postId))
                                                             featureMessage = "تعذر فتح المشاركة الخارجية"
+                                                    })
+                                                }
+                                                if (tab == "المحفوظات" && postId.isNotBlank()) {
+                                                    DropdownMenuItem(text = {
+                                                        Text(AttaLocale.tr("نقل إلى مجموعة"), color = GoldLight)
+                                                    }, onClick = {
+                                                        postMenuExpanded = false
+                                                        assignCollectionPost = p
                                                     })
                                                 }
                                                 if (isMyPost && postId.isNotBlank()) {
@@ -3818,7 +4001,8 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                     }
                                     val visiblePostText = visibleYoutubePostText(visibleMushafPostText(p.optString("text"), BASE))
                                     if (visiblePostText.isNotBlank())
-                                        PostTextContent(visiblePostText, modifier = Modifier.padding(vertical = 10.dp))
+                                        PostTextContent(visiblePostText, modifier = Modifier.padding(vertical = 10.dp),
+                                            onProfile = { openPublicProfile(it) })
                                     AttaPollCard(
                                         postId = postId,
                                         poll = p.optJSONObject("poll"),
@@ -3891,7 +4075,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                     }
                                     p.optJSONObject("sharedPost")?.let { shared ->
                                         val visibleSharedText = visibleYoutubePostText(visibleMushafPostText(shared.optString("text"), BASE))
-                                        if (visibleSharedText.isNotBlank()) PostTextContent(visibleSharedText, color = GoldLight)
+                                        if (visibleSharedText.isNotBlank()) PostTextContent(visibleSharedText, color = GoldLight, onProfile = { openPublicProfile(it) })
                                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                             if (shared.optBoolean("pinned")) AttaPinnedBadge()
                                             if (postWasEdited(shared)) AttaEditedBadge()
@@ -4033,8 +4217,13 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                         modifier = Modifier.size(26.dp))
                                 }
                             }
-                            if (posts.isEmpty() && !screenLoading && error.isBlank()) item {
-                                Text(AttaLocale.tr("لا توجد منشورات ظاهرة حاليًا"), color = Muted, modifier = Modifier.padding(16.dp))
+                            if (feedItems.isEmpty() && !screenLoading && error.isBlank() &&
+                                !(tab == "استكشاف" && searchType == "people")) item {
+                                Text(AttaLocale.tr(when {
+                                    tab == "المحفوظات" -> "لا توجد منشورات محفوظة هنا"
+                                    tab == "استكشاف" && search.isNotBlank() -> "لا توجد نتائج مطابقة للبحث"
+                                    else -> "لا توجد منشورات ظاهرة حاليًا"
+                                }), color = Muted, modifier = Modifier.padding(16.dp))
                             }
                                 }
                             }
@@ -4051,6 +4240,16 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                     AttaLanguageSwitcher()
                                     Text(AttaLocale.tr("اختر لغة عرض التطبيق. يُحفظ اختيارك تلقائيًا."),
                                         color = Muted, fontSize = 12.sp)
+                                    HorizontalDivider(color = Border.copy(alpha = .5f))
+                                    AttaThemeToggleRow(darkTheme) { enabled ->
+                                        darkTheme = enabled
+                                        AttaThemeState.dark = enabled
+                                        attaSaveDarkTheme(ctx, enabled)
+                                    }
+                                    HorizontalDivider(color = Border.copy(alpha = .5f))
+                                    PremiumMenuEntry("bell", "تخصيص التنبيهات") {
+                                        showNotificationPrefs = true
+                                    }
                                 }
                             }
                             item {
@@ -4102,6 +4301,16 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                             item {
                                 CardBox {
                                     PremiumMenuEntry("settings", "الإعدادات") { navigate("الإعدادات") }
+                                    HorizontalDivider(color = Border.copy(alpha = .5f))
+                                    AttaThemeToggleRow(darkTheme) { enabled ->
+                                        darkTheme = enabled
+                                        AttaThemeState.dark = enabled
+                                        attaSaveDarkTheme(ctx, enabled)
+                                    }
+                                    HorizontalDivider(color = Border.copy(alpha = .5f))
+                                    PremiumMenuEntry("bell", "تخصيص التنبيهات") {
+                                        showNotificationPrefs = true
+                                    }
                                 }
                             }
                             item {
@@ -4475,6 +4684,11 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                     verticalAlignment = Alignment.CenterVertically) {
                                     Text(AttaLocale.tr("الإشعارات"), color = GoldLight, fontSize = 23.sp,
                                         fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                    TextButton(onClick = { showNotificationPrefs = true }) {
+                                        SiteIcon("bell", size = 17.dp, tint = Gold)
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(AttaLocale.tr("تخصيص التنبيهات"), color = Gold, fontSize = 13.sp)
+                                    }
                                     val unread = notifications.count { !it.optBoolean("read", false) }
                                     if (unread > 0) Text(AttaLocale.tr("$unread جديد"), color = GoldLight,
                                         modifier = Modifier.background(Panel, RoundedCornerShape(12.dp))
@@ -4495,7 +4709,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                             items(notifications, key = { it.optString("id").ifBlank { it.hashCode().toString() } }) { n ->
                                 val unread = !n.optBoolean("read", false)
                                 Column(Modifier.fillMaxWidth()
-                                    .background(if (unread) Color(0xFFE7F3FF) else Panel,
+                                    .background(if (unread) attaBlueSoftColor else Panel,
                                         RoundedCornerShape(16.dp))
                                     .border(if (unread) 1.dp else .5.dp,
                                         if (unread) Gold.copy(alpha = .78f) else Border.copy(alpha = .5f),
@@ -4521,6 +4735,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                         "reaction" -> "تفاعل مع منشورك"
                                         "comment" -> "علّق على منشورك"
                                         "comment-reply" -> "رد على تعليقك"
+                                        "mention" -> "أشار إليك في منشور أو تعليق"
                                         "friend-request" -> "أرسل إليك طلب صداقة"
                                         "friend-accepted" -> "قبل طلب صداقتك"
                                         "follow" -> "بدأ متابعتك"
@@ -4762,7 +4977,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                         if (postWasEdited(post)) AttaEditedBadge()
                                     }
                                     val ownText = visibleYoutubePostText(visibleMushafPostText(post.optString("text"), BASE))
-                                    if (ownText.isNotBlank()) PostTextContent(ownText)
+                                    if (ownText.isNotBlank()) PostTextContent(ownText, onProfile = { openPublicProfile(it) })
                                     AttaPollCard(
                                         postId = post.optString("id"),
                                         poll = post.optJSONObject("poll"),
@@ -4969,7 +5184,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                     // تُحجب أوامر التشغيل (mediaPlaybackRequiresUserGesture)
                     // فيقف على الصورة المصغرة بزر أحمر، وshowControls
                     // لشريط سفلي ظاهر (تشغيل/تقدم/وقت/تدوير)، وتمديد
-                    // 60% طوليًا كمشغّل السحب فلا يظهر صغيرًا 16:9 في
+                    // 85% طوليًا كمشغّل السحب فلا يظهر صغيرًا 16:9 في
                     // المنتصف. حشوة سفلية ترفع التحكم فوق شريط تنقل
                     // النظام، وsafeDrawingPadding فوقها.
                     Box(Modifier.weight(1f).fillMaxWidth().padding(bottom = 20.dp),

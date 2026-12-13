@@ -38,7 +38,8 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/brand/icon-192.png">
 <link rel="icon" href="/brand/icon-192.png" type="image/png">
-<link rel="stylesheet" href="style.css?v=14.30">
+<script>try{if(localStorage.getItem("atta_theme")==="dark")document.documentElement.classList.add("atta-dark")}catch(e){}</script>
+<link rel="stylesheet" href="style.css?v=14.64">
 
 
 <style id="atta-apk-download-button">
@@ -111,7 +112,7 @@
 <!-- تتبع واجهة الموقع PremiumChrome؛ لم يتغير مصدر Android. -->
 
 <link rel="stylesheet" href="native-parity.css?v=14.17">
-<link rel="stylesheet" href="facebook-theme.css?v=14.29">
+<link rel="stylesheet" href="facebook-theme.css?v=14.64">
 <style id="atta-friends-explore-mobile-fit">
 /* تصحيح مدمج للهواتف في الموقع فقط لقسمَي الأصدقاء والاستكشاف.
    يتجاوز أحجام الخط القديمة على الهاتف، 22-34px، من دون المساس بـAPK أو بقية الصفحات. */
@@ -319,7 +320,7 @@ html[lang="en"] #authView .atta-login-card select{text-align:left!important}
 html[lang="ar"] body,html[lang="ar"] #appView,html[lang="ar"] .atta-login-card{direction:rtl}
 .post-text,.reference-post-text,.chat-message-text,.comment-body,.hadith-text,.quran-content,.adhkar-text{unicode-bidi:plaintext}
 </style>
-<link rel="stylesheet" href="fb-lite.css?v=14.63">
+<link rel="stylesheet" href="fb-lite.css?v=14.64">
 </head>
 <body>
 
@@ -449,6 +450,7 @@ html[lang="ar"] body,html[lang="ar"] #appView,html[lang="ar"] .atta-login-card{d
         <button class="header-icon-btn" id="headerCreateBtn" type="button" aria-label="إنشاء منشور"><span data-atta-icon="plus"></span></button>
         <button class="header-icon-btn mobile-header-search-btn" id="mobileHeaderSearchBtn" aria-label="البحث"><span data-atta-icon="search"></span></button>
         <button class="header-icon-btn" data-top-page="messagesPage" aria-label="الرسائل"><span data-atta-icon="message-circle"></span></button>
+        <button class="header-icon-btn atta-theme-toggle" id="themeToggleBtn" type="button" aria-label="تبديل الوضع الليلي والنهاري" aria-pressed="false" title="الوضع الليلي / النهاري"><span class="atta-theme-glyph" aria-hidden="true">☾</span></button>
       </div>
 
       <button id="headerSearchBtn" class="reference-search" type="button">
@@ -594,6 +596,7 @@ html[lang="ar"] body,html[lang="ar"] #appView,html[lang="ar"] .atta-login-card{d
               <span>جدولة</span>
             </button>
 
+            <button id="postMentionBtn" class="reference-tool-btn" type="button" aria-label="إشارة إلى مستخدم"><span aria-hidden="true">@</span><span>إشارة</span></button>
             <button id="postFeelingBtn" class="reference-tool-btn" type="button">
               <span data-atta-icon="smile"></span>
               <span>مشاعر</span>
@@ -642,18 +645,19 @@ html[lang="ar"] body,html[lang="ar"] #appView,html[lang="ar"] .atta-login-card{d
     </section>
 
     <section id="searchPage" class="page">
-      <div class="page-title"><h2>استكشاف</h2><button id="refreshExploreBtn">بحث</button></div>
+      <div class="page-title"><h2>البحث</h2><button id="refreshExploreBtn" type="button">بحث</button></div>
       <div class="search-box explore-search-box">
-        <input id="exploreSearchInput" placeholder="ابحث في المنشورات...">
-        <button id="exploreSearchBtn">بحث</button>
+        <input id="exploreSearchInput" type="search" autocomplete="off" placeholder="ابحث عن أشخاص أو منشورات أو فيديوهات أو صور...">
+        <button id="exploreSearchBtn" type="button">بحث</button>
       </div>
-      <div id="exploreFeed" class="explore-grid"><div class="empty-card">اكتب كلمة في البحث لعرض المنشورات.</div></div>
-      <h3 class="section-heading">البحث عن مستخدم</h3>
-      <div class="search-box">
-        <input id="userSearchInput" placeholder="ابحث عن مستخدم...">
-        <button id="userSearchBtn">بحث</button>
+      <div class="atta-search-filters" role="tablist" aria-label="تصفية نتائج البحث">
+        <button type="button" class="atta-search-filter active" data-search-type="all" aria-pressed="true">الكل</button>
+        <button type="button" class="atta-search-filter" data-search-type="posts" aria-pressed="false">منشورات</button>
+        <button type="button" class="atta-search-filter" data-search-type="people" aria-pressed="false">أشخاص</button>
+        <button type="button" class="atta-search-filter" data-search-type="videos" aria-pressed="false">فيديوهات</button>
+        <button type="button" class="atta-search-filter" data-search-type="photos" aria-pressed="false">صور</button>
       </div>
-      <div id="searchResults"></div>
+      <div id="exploreFeed" class="atta-search-results" aria-live="polite"><div class="empty-card">اكتب كلمة في البحث لعرض النتائج.</div></div>
     </section>
 
     <section id="messagesPage" class="page">
@@ -761,6 +765,26 @@ html[lang="ar"] body,html[lang="ar"] #appView,html[lang="ar"] .atta-login-card{d
 
     <section id="notificationsPage" class="page">
       <div class="page-title"><h2>الإشعارات</h2><button id="markNotificationsRead">تحديد الكل كمقروء</button></div>
+      <section class="atta-notif-prefs" aria-label="إعدادات التنبيهات المخصصة">
+        <div class="atta-notif-prefs-head">
+          <h3>تنبيهاتي المخصصة</h3>
+          <button id="notifPrefsToggleBtn" type="button" aria-expanded="false">الإعدادات</button>
+        </div>
+        <div id="notifPrefsBody" class="hidden">
+          <p class="atta-notif-prefs-note">اختر أنواع التنبيهات التي تصلك، واكتم تنبيهات مستخدمين بعينهم.</p>
+          <div id="notifPrefsTypes" class="atta-notif-prefs-types"><div class="empty-line">جارٍ تحميل الإعدادات...</div></div>
+          <h4>كتم تنبيهات مستخدم</h4>
+          <div class="atta-notif-mute-row">
+            <input id="notifMuteInput" dir="ltr" autocomplete="off" placeholder="@username">
+            <button id="notifMuteAddBtn" type="button">كتم</button>
+          </div>
+          <div id="notifMutedList" class="atta-notif-muted-list"></div>
+          <div class="atta-notif-prefs-actions">
+            <button id="notifPrefsSaveBtn" type="button">حفظ الإعدادات</button>
+            <span id="notifPrefsStatus" role="status"></span>
+          </div>
+        </div>
+      </section>
       <div id="notificationsList"></div>
 
       <div class="saved-section">
@@ -774,8 +798,15 @@ html[lang="ar"] body,html[lang="ar"] #appView,html[lang="ar"] .atta-login-card{d
 
 
     <section id="savedPage" class="page">
-      <div class="page-title"><h2>المحفوظات</h2><button id="refreshSavedPageBtn">تحديث</button></div>
-      <div id="savedPostsPageList" class="saved-page-grid"></div>
+      <div class="page-title"><h2>المحفوظات</h2><button id="refreshSavedPageBtn" type="button">تحديث</button></div>
+      <div class="atta-collections-bar">
+        <div id="savedCollectionFilters" class="atta-collection-filters" aria-label="مجموعات المحفوظات"></div>
+        <div class="atta-collection-create">
+          <input id="newCollectionInput" maxlength="60" placeholder="اسم مجموعة جديدة...">
+          <button id="createCollectionBtn" type="button">إنشاء مجموعة</button>
+        </div>
+      </div>
+      <div id="savedPostsPageList" class="saved-page-grid" aria-live="polite"></div>
     </section>
 
 
@@ -997,6 +1028,8 @@ html[lang="ar"] body,html[lang="ar"] #appView,html[lang="ar"] .atta-login-card{d
     </select>
   </label>
   <div class="native-more-list fb-lite-menu-list">
+    <button class="native-button atta-theme-menu-btn" type="button" id="themeToggleMenuBtn" aria-pressed="false"><span class="atta-theme-glyph" aria-hidden="true">☾</span><span class="atta-theme-label">الوضع الليلي</span><span data-atta-icon="chevron-left"></span></button>
+    <button class="native-button" type="button" data-web-go="notificationsPage"><span data-atta-icon="bell"></span><span>إعدادات التنبيهات</span><span data-atta-icon="chevron-left"></span></button>
     <button class="native-button" type="button" data-web-go="profilePage"><span data-atta-icon="lock"></span><span>الإعدادات وكلمة السر</span><span data-atta-icon="chevron-left"></span></button>
     <button class="native-button" id="webAdminGo" data-web-go="adminPage" hidden><span data-atta-icon="lock"></span><span>لوحة الإدارة</span><span data-atta-icon="chevron-left"></span></button>
     <a class="native-button" href="/privacy.html"><span data-atta-icon="lock"></span><span>سياسة الخصوصية</span><span data-atta-icon="chevron-left"></span></a>
@@ -1059,8 +1092,20 @@ html[lang="ar"] body,html[lang="ar"] #appView,html[lang="ar"] .atta-login-card{d
   </div>
 </div>
 
-<div id="storyModal" class="modal hidden"><div class="modal-card"><h3>إضافة حالة</h3><textarea id="storyTextInput" placeholder="اكتب حالة..."></textarea><label class="upload-label"><span data-atta-icon="image"></span><span>صورة</span><input id="storyMediaInput" type="file" accept="image/*" hidden></label><img id="storyPreview" class="story-preview hidden" alt=""><div class="modal-actions"><button id="publishStoryBtn" class="primary">نشر</button><button id="closeStoryModalBtn">إلغاء</button></div></div></div>
-<div id="storyViewer" class="story-viewer hidden"><button id="closeStoryViewer" class="story-close">×</button><div class="story-view-content"><div id="storyViewerAuthor" class="story-view-author"></div><img id="storyViewerImage" class="story-view-image hidden" alt=""><div id="storyViewerText" class="story-view-text"></div></div></div>
+<div id="storyModal" class="modal hidden"><div class="modal-card"><h3>إضافة قصة</h3><textarea id="storyTextInput" placeholder="اكتب قصة نصية..."></textarea><label class="upload-label"><span data-atta-icon="image"></span><span>صورة أو فيديو</span><input id="storyMediaInput" type="file" accept="image/*,video/*" hidden></label><img id="storyPreview" class="story-preview hidden" alt=""><video id="storyVideoPreview" class="story-preview hidden" controls playsinline muted></video><div class="modal-actions"><button id="publishStoryBtn" class="primary">نشر</button><button id="closeStoryModalBtn">إلغاء</button></div></div></div>
+<div id="storyViewer" class="story-viewer hidden" role="dialog" aria-modal="true" aria-label="عارض القصص">
+  <div id="storyProgress" class="story-progress" aria-hidden="true"></div>
+  <button id="closeStoryViewer" class="story-close" type="button" aria-label="إغلاق القصة">×</button>
+  <button id="storyPrevBtn" class="story-nav story-nav-prev" type="button" aria-label="القصة السابقة">›</button>
+  <button id="storyNextBtn" class="story-nav story-nav-next" type="button" aria-label="القصة التالية">‹</button>
+  <div class="story-view-content">
+    <div id="storyViewerAuthor" class="story-view-author"></div>
+    <img id="storyViewerImage" class="story-view-image hidden" alt="">
+    <video id="storyViewerVideo" class="story-view-image hidden" playsinline controls></video>
+    <div id="storyViewerText" class="story-view-text"></div>
+    <button id="storyDeleteBtn" class="story-delete-btn hidden" type="button">حذف قصتي</button>
+  </div>
+</div>
 <div id="incomingModal" class="modal hidden">
   <div class="modal-card">
     <h3>مكالمة واردة</h3>
@@ -1073,7 +1118,7 @@ html[lang="ar"] body,html[lang="ar"] #appView,html[lang="ar"] .atta-login-card{d
 <script src="config.js?v=14.47"></script>
 <script src="icons.js?v=14.16"></script>
 <script src="i18n.js?v=1"></script>
-<script src="app.js?v=14.57"></script>
+<script src="app.js?v=14.64"></script>
 <script src="sports-browser-player.js?v=14.20" defer></script>
 <script src="ytv-web-launch.js?v=14.21" defer></script>
 <script src="web-modules.js?v=14.23" defer></script>

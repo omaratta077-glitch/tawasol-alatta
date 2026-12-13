@@ -1271,3 +1271,14 @@ body #appView .text-action-btn span{color:#65676B!important}
 body #appView .text-action-btn svg{stroke:#65676B!important}
 body #appView .text-action-btn.active span{color:#1877F2!important}
 body #appView .text-action-btn.active svg{stroke:#1877F2!important;fill:#E7F3FF!important}
+
+/* حزمة المزايا الثالثة: أسطح فاتحة للمكونات الجديدة */
+body #appView .atta-notif-prefs,body #appView .atta-feature-post-card{
+  background:#FFFFFF!important;color:#050505!important;border-color:#E4E6EB!important;
+}
+body #appView .atta-search-filter,body #appView .atta-collection-chip{
+  background:#E4E6EB!important;color:#050505!important;
+}
+body #appView .atta-search-filter.active,body #appView .atta-collection-chip.active{
+  background:#1877F2!important;color:#FFFFFF!important;
+}

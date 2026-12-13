@@ -978,3 +978,137 @@ body #appView .reference-left-brand strong{color:#1877F2!important;letter-spacin
 @media(max-width:600px){
   html body #authView .atta-login-logo{width:98px!important;height:98px!important}
 }
+
+/* ===== الوضع الليلي AL-ATTA: كلاس atta-dark على html/body =====
+   يغطي الأسطح والنصوص والبطاقات والحوارات؛ عارض الريلز ويوتيوب
+   (.post-media-viewer و.atta-yt-swipe وإطارات iframe) خارج النطاق عمدًا. */
+html.atta-dark body{background:#18191A!important;color:#E4E6EB!important}
+html.atta-dark body #appView{background:#18191A!important;color:#E4E6EB!important}
+html.atta-dark body #appView .premium-header,html.atta-dark body #appView .mobile-header,
+html.atta-dark body #appView .fb-lite-tabs,html.atta-dark body #appView .bottom-nav,
+html.atta-dark body #appView .premium-nav,html.atta-dark body #appView .reference-leftbar,
+html.atta-dark body #appView .native-search-bar{
+  background:#242526!important;color:#E4E6EB!important;border-color:#3E4042!important;
+  box-shadow:0 1px 4px rgba(0,0,0,.5)!important;
+}
+html.atta-dark body #appView .fb-lite-tab,html.atta-dark body #appView .nav-btn,
+html.atta-dark body #appView .rail-btn,html.atta-dark body #appView .header-icon-btn{
+  color:#B0B3B8!important;background:transparent!important;
+}
+html.atta-dark body #appView .fb-lite-tab.active,html.atta-dark body #appView .nav-btn.active,
+html.atta-dark body #appView .rail-btn.active{color:#2D88FF!important}
+html.atta-dark body #appView .reference-search{
+  background:#3A3B3C!important;color:#B0B3B8!important;border-color:#3E4042!important;
+}
+/* بطاقات وأسطح رئيسية */
+html.atta-dark body #appView .post-card,html.atta-dark body #appView .reference-post-card,
+html.atta-dark body #appView .composer-card,html.atta-dark body #appView .reference-composer,
+html.atta-dark body #appView .fb-lite-stories,html.atta-dark body #appView .empty-card,
+html.atta-dark body #appView .notification-card,html.atta-dark body #appView .smart-notification-card,
+html.atta-dark body #appView .user-search-card,html.atta-dark body #appView .person-card,
+html.atta-dark body #appView .friend-card,html.atta-dark body #appView .friends-page-card,
+html.atta-dark body #appView .reference-side-card,html.atta-dark body #appView .saved-page-card,
+html.atta-dark body #appView .saved-post-card,html.atta-dark body #appView .profile-card-large,
+html.atta-dark body #appView .explore-card,html.atta-dark body #appView .profile-post-card,
+html.atta-dark body #appView .atta-notif-prefs,html.atta-dark body #appView .atta-feature-post-card,
+html.atta-dark body #appView .native-card,html.atta-dark body #appView .shared-post-box,
+html.atta-dark body #appView .scheduled-posts-box,html.atta-dark body #appView .post-poll,
+html.atta-dark body #appView .fb-lite-menu-page,html.atta-dark body #appView .more-menu-panel,
+html.atta-dark body #appView .fb-lite-post-menu,html.atta-dark body #appView .reaction-picker{
+  background:#242526!important;background-image:none!important;color:#E4E6EB!important;
+  border-color:#3E4042!important;box-shadow:0 1px 2px rgba(0,0,0,.45)!important;
+}
+html.atta-dark body #appView .notification-card.unread{background:#263951!important}
+/* نصوص */
+html.atta-dark body #appView h2,html.atta-dark body #appView h3,html.atta-dark body #appView h4,
+html.atta-dark body #appView strong,html.atta-dark body #appView .post-text,
+html.atta-dark body #appView .reference-post-text,html.atta-dark body #appView .profile-post-text,
+html.atta-dark body #appView .saved-page-card p,html.atta-dark body #appView .poll-question,
+html.atta-dark body #appView .notification-main-text,html.atta-dark body #appView .page-title h2{
+  color:#E4E6EB!important;
+}
+html.atta-dark body #appView small,html.atta-dark body #appView .muted-gold,
+html.atta-dark body #appView .profile-bio,html.atta-dark body #appView .native-muted,
+html.atta-dark body #appView .fb-lite-post-counts,html.atta-dark body #appView .poll-meta{
+  color:#B0B3B8!important;
+}
+/* حقول إدخال */
+html.atta-dark body #appView input,html.atta-dark body #appView textarea,
+html.atta-dark body #appView select,html.atta-dark body .fb-dialog-input{
+  background:#3A3B3C!important;color:#E4E6EB!important;border-color:#3E4042!important;
+}
+html.atta-dark body #appView input::placeholder,html.atta-dark body #appView textarea::placeholder{
+  color:#B0B3B8!important;
+}
+html.atta-dark body #appView #postText{background:#3A3B3C!important;color:#E4E6EB!important}
+/* أزرار رمادية وفلاتر */
+html.atta-dark body #appView .dark-outline,html.atta-dark body #appView .dark-mini,
+html.atta-dark body #appView .fb-dialog-cancel,html.atta-dark body .fb-dialog-cancel,
+html.atta-dark body #appView .atta-search-filter,html.atta-dark body #appView .atta-collection-chip,
+html.atta-dark body #appView .native-button,html.atta-dark body #appView .fb-lite-menu-list .native-button,
+html.atta-dark body #appView .fb-lite-shortcuts button,html.atta-dark body #appView .atta-notif-muted-chip,
+html.atta-dark body #appView .poll-option{
+  background:#3A3B3C!important;color:#E4E6EB!important;border-color:#3E4042!important;
+}
+html.atta-dark body #appView .atta-search-filter.active,
+html.atta-dark body #appView .atta-collection-chip.active{
+  background:#1877F2!important;color:#FFFFFF!important;
+}
+html.atta-dark body #appView .fb-lite-action-btn{color:#B0B3B8!important}
+html.atta-dark body #appView .fb-lite-action-btn:hover{background:#3A3B3C!important}
+html.atta-dark body #appView .fb-lite-action-btn.active{color:#2D88FF!important}
+html.atta-dark body #appView .reference-tool-btn{color:#B0B3B8!important}
+html.atta-dark body #appView .fb-lite-post-menu button{color:#E4E6EB!important;background:none!important}
+html.atta-dark body #appView .fb-lite-post-menu button:hover{color:#2D88FF!important}
+/* تعليقات وردود */
+html.atta-dark body #appView .comment-bubble,html.atta-dark body #appView .comment-reply,
+html.atta-dark body #appView .comment-row{
+  background:#3A3B3C!important;color:#E4E6EB!important;
+}
+html.atta-dark body #appView .comment-row strong,html.atta-dark body #appView .comment-reply strong{
+  color:#E4E6EB!important;
+}
+/* رسائل */
+html.atta-dark body #appView .messages-layout,html.atta-dark body #appView .chat-sidebar,
+html.atta-dark body #appView .chat-main,html.atta-dark body #appView .chat,
+html.atta-dark body #appView .messages,html.atta-dark body #appView .chat-topbar,
+html.atta-dark body #appView .message-stories,html.atta-dark body #appView .advanced-composer{
+  background:#242526!important;color:#E4E6EB!important;border-color:#3E4042!important;
+}
+html.atta-dark body #appView .bubble{background:#3A3B3C!important;color:#E4E6EB!important}
+html.atta-dark body #appView .bubble.mine{background:#1877F2!important;color:#FFFFFF!important}
+html.atta-dark body.chat-fullscreen-open #appView #messagesPage .chat-main{background:#242526!important}
+/* حوارات وقوائم منبثقة */
+html.atta-dark body .fb-dialog-card,html.atta-dark body .modal-card{
+  background:#242526!important;color:#E4E6EB!important;border-color:#3E4042!important;
+}
+html.atta-dark body .fb-dialog-card h3,html.atta-dark body .fb-dialog-message,
+html.atta-dark body .modal-card h3{color:#E4E6EB!important}
+html.atta-dark body .fb-dialog-label{color:#B0B3B8!important}
+html.atta-dark body .fb-dialog-chip{background:#3A3B3C!important;color:#E4E6EB!important}
+html.atta-dark body .atta-mention-suggest{
+  background:#242526!important;color:#E4E6EB!important;border-color:#3E4042!important;
+}
+html.atta-dark body .atta-mention-suggest button:hover{background:#3A3B3C!important}
+/* بروفايل وقصص إنشاء */
+html.atta-dark body #appView .profile-cover{background:#3A3B3C!important}
+html.atta-dark body #appView .fb-lite-create-story{background:#242526!important;color:#E4E6EB!important}
+html.atta-dark body #appView .fb-lite-create-story small{color:#E4E6EB!important}
+html.atta-dark body #appView .fb-lite-create-story .story-add-circle{border-color:#242526!important}
+/* يوتيوب: اللوحة والبطاقات فقط، لا المشغّل ولا الريلز */
+html.atta-dark body #appView .atta-youtube-panel,html.atta-dark body .atta-youtube-panel{
+  background:#242526!important;color:#E4E6EB!important;border-color:#3E4042!important;
+}
+html.atta-dark body #appView .atta-yt-card{background:#242526!important;color:#E4E6EB!important;border-color:#3E4042!important}
+html.atta-dark body #appView .atta-youtube-inline{background:#18191A!important}
+html.atta-dark body #appView .atta-yt-topics button,html.atta-dark body #appView .atta-yt-more{
+  background:#3A3B3C!important;color:#E4E6EB!important;
+}
+/* شاشة الدخول */
+html.atta-dark body #authView .atta-login-shell{background:#18191A!important;background-image:none!important}
+html.atta-dark body #authView .atta-login-card{
+  background:#242526!important;color:#E4E6EB!important;border-color:#3E4042!important;
+}
+html.atta-dark body #authView .atta-login-card input,html.atta-dark body #authView .atta-login-card select{
+  background:#3A3B3C!important;color:#E4E6EB!important;border-color:#3E4042!important;
+}

@@ -4750,3 +4750,110 @@ body #appView .fb-lite-post-menu-wrap .fb-lite-post-menu button:hover{color:#d4a
 .poll-preview-head button{border-color:#1877F2;color:#1877F2}
 body #appView .fb-lite-post-menu-wrap .fb-lite-post-menu{border-color:rgba(24,119,242,.45)!important}
 body #appView .fb-lite-post-menu-wrap .fb-lite-post-menu button:hover{color:#1877F2!important}
+
+/* ===== حزمة المزايا الثالثة: متغيرات ومكونات (هوية زرقاء #1877F2) ===== */
+:root{
+  --atta-blue:#1877F2;--atta-blue-dark:#166FE5;
+  --atta-bg:#F0F2F5;--atta-surface:#FFFFFF;--atta-surface-2:#F0F2F5;
+  --atta-text:#050505;--atta-muted:#65676B;--atta-line:#E4E6EB;
+}
+html.atta-dark{
+  --atta-bg:#18191A;--atta-surface:#242526;--atta-surface-2:#3A3B3C;
+  --atta-text:#E4E6EB;--atta-muted:#B0B3B8;--atta-line:#3E4042;
+}
+/* بحث متقدم */
+.atta-search-filters{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 12px;scrollbar-width:none}
+.atta-search-filters::-webkit-scrollbar{display:none}
+.atta-search-filter{flex:0 0 auto;border:0;border-radius:999px;padding:8px 18px;font:inherit;font-weight:700;
+  background:var(--atta-surface-2);color:var(--atta-text);cursor:pointer}
+.atta-search-filter.active{background:var(--atta-blue);color:#fff}
+.atta-search-heading{margin:14px 4px 10px;font-size:17px;color:var(--atta-text)}
+.atta-search-people{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(max-width:560px){.atta-search-people{grid-template-columns:1fr}}
+.atta-search-posts{display:grid;gap:12px}
+.atta-loading{opacity:.85}
+/* منشن */
+.mention-link{border:0;background:none;padding:0;font:inherit;font-weight:700;color:var(--atta-blue);
+  cursor:pointer;unicode-bidi:isolate}
+.mention-link:hover{text-decoration:underline}
+.atta-mention-suggest{position:fixed;z-index:100003;background:var(--atta-surface);color:var(--atta-text);
+  border:1px solid var(--atta-line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.28);
+  overflow:hidden;display:grid}
+.atta-mention-suggest button{display:flex;align-items:center;gap:10px;border:0;background:none;
+  padding:9px 12px;font:inherit;color:inherit;text-align:start;cursor:pointer}
+.atta-mention-suggest button:hover{background:var(--atta-surface-2)}
+.atta-mention-suggest img{width:36px;height:36px;border-radius:50%;object-fit:cover;flex:0 0 36px}
+.atta-mention-suggest span{display:grid;min-width:0}
+.atta-mention-suggest small{color:var(--atta-muted)}
+/* رد التعليق متداخل بوضوح تحت تعليقه */
+.comment-reply{margin-inline-start:34px!important;border-inline-start:3px solid var(--atta-blue)}
+.post-interaction-reply{margin-inline-start:18px;border-inline-start:3px solid var(--atta-blue);
+  padding-inline-start:10px!important}
+/* قصص: تقدم وتنقل وحذف */
+.story-progress{position:absolute;top:max(10px,env(safe-area-inset-top));inset-inline:12px;z-index:5;
+  display:flex;gap:4px;direction:ltr}
+.story-progress-seg{flex:1;height:3px;border-radius:99px;background:rgba(255,255,255,.35);overflow:hidden}
+.story-progress-seg i{display:block;height:100%;width:0;background:#fff;border-radius:99px}
+.story-progress-seg.done i{width:100%}
+.story-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:44px;height:64px;
+  border:0;border-radius:12px;background:rgba(255,255,255,.14);color:#fff;font-size:34px;cursor:pointer}
+.story-nav:disabled{opacity:.3;cursor:default}
+.story-nav-prev{inset-inline-start:8px}.story-nav-next{inset-inline-end:8px}
+.story-delete-btn{margin-top:14px;border:0;border-radius:999px;padding:10px 22px;font:inherit;
+  font-weight:700;background:#E41E3F;color:#fff;cursor:pointer}
+.story-delete-btn.hidden{display:none}
+#storyViewerVideo{max-width:100%;max-height:72vh;border-radius:14px;background:#000}
+.fb-lite-story-card video.fb-lite-story-cover{object-fit:cover}
+/* مجموعات محفوظة */
+.atta-collections-bar{display:grid;gap:10px;margin:0 0 14px}
+.atta-collection-filters{display:flex;gap:8px;overflow-x:auto;padding:2px;scrollbar-width:none}
+.atta-collection-filters::-webkit-scrollbar{display:none}
+.atta-collection-chip-wrap{display:inline-flex;align-items:center;gap:2px;flex:0 0 auto}
+.atta-collection-chip{border:0;border-radius:999px;padding:8px 16px;font:inherit;font-weight:700;
+  background:var(--atta-surface-2);color:var(--atta-text);cursor:pointer;white-space:nowrap}
+.atta-collection-chip.active{background:var(--atta-blue);color:#fff}
+.atta-collection-delete{border:0;background:none;color:#E41E3F;font-size:19px;line-height:1;
+  padding:4px 6px;cursor:pointer}
+.atta-collection-create{display:flex;gap:8px}
+.atta-collection-create input{flex:1;min-width:0;border:1px solid var(--atta-line);border-radius:999px;
+  padding:10px 16px;font:inherit;background:var(--atta-surface);color:var(--atta-text)}
+.atta-collection-create button{border:0;border-radius:999px;padding:10px 18px;font:inherit;font-weight:700;
+  background:var(--atta-blue);color:#fff;cursor:pointer}
+.atta-collection-assign{display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:600;
+  color:var(--atta-muted)}
+.atta-collection-assign select{flex:1;min-width:0;font:inherit;padding:8px 10px;border-radius:8px;
+  border:1px solid var(--atta-line);background:var(--atta-surface);color:var(--atta-text)}
+.atta-feature-post-card p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+/* تنبيهات مخصصة */
+.atta-notif-prefs{background:var(--atta-surface);border:1px solid var(--atta-line);border-radius:12px;
+  padding:14px 16px;margin:0 0 14px;color:var(--atta-text)}
+.atta-notif-prefs-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.atta-notif-prefs-head h3{margin:0;font-size:17px}
+.atta-notif-prefs-head button{border:0;border-radius:999px;padding:8px 18px;font:inherit;font-weight:700;
+  background:var(--atta-blue);color:#fff;cursor:pointer}
+.atta-notif-prefs-note{color:var(--atta-muted);font-size:13.5px;line-height:1.6}
+.atta-notif-prefs-types{display:grid}
+.atta-notif-pref-row{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:11px 2px;border-top:1px solid var(--atta-line);font-weight:600;cursor:pointer}
+.atta-switch{appearance:none;-webkit-appearance:none;width:48px;height:28px;flex:0 0 48px;border-radius:999px;
+  background:#BCC0C4;position:relative;cursor:pointer;transition:background .18s;margin:0}
+.atta-switch::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:22px;height:22px;
+  border-radius:50%;background:#fff;transition:transform .18s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.atta-switch:checked{background:var(--atta-blue)}
+.atta-switch:checked::after{transform:translateX(-20px)}
+html[lang="en"] .atta-switch:checked::after{transform:translateX(20px)}
+.atta-notif-mute-row{display:flex;gap:8px}
+.atta-notif-mute-row input{flex:1;min-width:0;border:1px solid var(--atta-line);border-radius:999px;
+  padding:10px 16px;font:inherit;background:var(--atta-surface-2);color:var(--atta-text);text-align:left}
+.atta-notif-mute-row button{border:0;border-radius:999px;padding:10px 20px;font:inherit;font-weight:700;
+  background:var(--atta-blue);color:#fff;cursor:pointer}
+.atta-notif-muted-list{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.atta-notif-muted-chip{display:inline-flex;align-items:center;gap:6px;background:var(--atta-surface-2);
+  border-radius:999px;padding:6px 8px 6px 14px;font-weight:600}
+.atta-notif-muted-chip button{border:0;background:none;color:#E41E3F;font-size:17px;cursor:pointer;padding:0 4px}
+.atta-notif-prefs-actions{display:flex;align-items:center;gap:12px;margin-top:8px}
+.atta-notif-prefs-actions button{border:0;border-radius:8px;padding:11px 22px;font:inherit;font-weight:700;
+  background:var(--atta-blue);color:#fff;cursor:pointer}
+.atta-notif-prefs-actions span{color:var(--atta-muted);font-size:13.5px}
+/* زر الوضع الليلي */
+.atta-theme-toggle .atta-theme-glyph{font-size:19px;line-height:1;color:var(--atta-text)}

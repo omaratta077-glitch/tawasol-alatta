@@ -312,6 +312,16 @@ function esc(s){
   return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 }
 
+// إشارات @username: نهرب النص كاملًا أولًا ثم نحوّل الإشارة فقط إلى زر
+// يفتح بروفايل صاحبها، فلا يمكن حقن HTML من النص.
+function mentionHtml(text){
+  return esc(text).replace(/(^|[^\p{L}\p{N}_@])@([\p{L}\p{N}][\p{L}\p{N}_.-]{1,39})/gu,
+    (m,pre,raw)=>{
+      const user=raw.replace(/[.-]+$/,""),suffix=raw.slice(user.length);
+      return `${pre}<button type="button" class="mention-link" dir="ltr" data-mention-profile="${user}">@${user}</button>${suffix}`;
+    });
+}
+
 // Phase 1 security: only allow media values that cannot break out of src="...".
 // Mirrors validMediaValue() in the Worker, plus audio/blob and our own encoded
 // SVG initial-letter fallback. Anything else renders as an empty src.
@@ -2173,7 +2183,7 @@ function showPage(pageId){
   if(pageId==="homePage"){loadPosts();loadStories();}
   if(pageId==="friendsPage"){ loadFriendRequests().catch(()=>{}); loadDesktopSuggestions().catch(()=>{}); if(me?.username)loadFriends(me.username).catch(()=>{}); }
   if(pageId==="adminPage")loadAdminDashboard();
-  if(pageId==="notificationsPage")loadNotifications();
+  if(pageId==="notificationsPage"){loadNotifications();loadNotificationPrefs();}
   if(pageId==="profilePage"){
     if(!viewedProfileUsername)viewedProfileUsername=me?.username||"";
     renderProfilePage(viewedProfileUsername);
@@ -2191,7 +2201,7 @@ function showPage(pageId){
 if($("headerSearchBtn")){
   $("headerSearchBtn").onclick=()=>{
     showPage("searchPage");
-    setTimeout(()=>$("userSearchInput")?.focus(),50);
+    setTimeout(()=>$("exploreSearchInput")?.focus(),50);
   };
 }
 
@@ -2204,7 +2214,7 @@ if($("headerCreateBtn")){
 if($("mobileHeaderSearchBtn")){
   $("mobileHeaderSearchBtn").onclick=()=>{
     showPage("searchPage");
-    setTimeout(()=>$("userSearchInput")?.focus(),50);
+    setTimeout(()=>$("exploreSearchInput")?.focus(),50);
   };
 }
 
@@ -2342,7 +2352,7 @@ document.querySelectorAll("[data-top-page]").forEach(btn=>{
 if($("friendsFindPeopleBtn")){
   $("friendsFindPeopleBtn").onclick=()=>{
     showPage("searchPage");
-    setTimeout(()=>$("userSearchInput")?.focus(),80);
+    setTimeout(()=>$("exploreSearchInput")?.focus(),80);
   };
 }
 
@@ -2789,7 +2799,7 @@ function needsPostReader(text){return text.length>500||(text.match(/\n/g)||[]).l
 function postTextPreview(text){return Array.from(text).slice(0,320).join('').split('\n').slice(0,6).join('\n').trimEnd();}
 function renderPostText(post,classes='post-text reference-post-text'){
   const text=youtubePostInfo(post.text).text;if(!text)return '';
-  if(!needsPostReader(text))return `<div class="${classes}">${esc(text)}</div>`;
+  if(!needsPostReader(text))return `<div class="${classes}">${mentionHtml(text)}</div>`;
   return `<button type="button" class="${classes} post-text-preview" data-read-post="${esc(post.id)}"><span>${esc(postTextPreview(text))}…</span><strong>قراءة المنشور كاملًا</strong></button>`;
 }
 
@@ -2852,6 +2862,7 @@ function postMenuHtml(post){
     ${own?`<button type="button" data-edit-post="${esc(post.id)}">تعديل المنشور</button>
     <button type="button" data-pin-post="${esc(post.id)}" data-pinned="${post.pinned?"1":""}">${post.pinned?"إلغاء تثبيت المنشور":"تثبيت المنشور في ملفي"}</button>`:`<button type="button" data-mute-author="${esc(post.author)}">${muted?"إلغاء كتم المؤلف":"كتم المؤلف"}</button>`}
     <button type="button" data-hide-post="${esc(post.id)}" data-hidden="${post.hiddenByMe?"1":""}">${post.hiddenByMe?"إظهار في موجزي":"إخفاء من موجزي"}</button>
+    <button type="button" data-assign-collection="${esc(post.id)}">نقل إلى مجموعة محفوظة</button>
     <button type="button" data-copy-post-link="${esc(post.id)}">نسخ رابط المنشور</button>
     <button type="button" data-external-share-post="${esc(post.id)}">مشاركة خارجية</button>
     ${own?`<button type="button" data-delete-post="${esc(post.id)}">حذف المنشور</button>`:""}
@@ -3662,7 +3673,7 @@ async function openPostPanel(id,kind){
   if(kind==='text'){
     const rows=panel.querySelector('.post-interactions-rows');rows.classList.add('post-reader-text');
     const text=youtubePostInfo(postMediaUI.catalogue.get(id)?.text||'').text;
-    for(const paragraph of text.split('\n\n')){const p=document.createElement('p');p.textContent=paragraph;rows.append(p);}
+    for(const paragraph of text.split('\n\n')){const p=document.createElement('p');p.innerHTML=mentionHtml(paragraph);rows.append(p);}
     return;
   }
   const serial=++postMediaUI.panelSerial;let offset=0,busy=false;
@@ -3677,7 +3688,7 @@ async function openPostPanel(id,kind){
       for(const item of data[kind==='comments'?'comments':'people']||[]){
         const person=kind==='comments'?item.authorInfo||{username:item.author}:item,name=person.fullName||person.displayName||person.username||'مستخدم';
         const row=document.createElement('div');row.className='post-interaction-person';
-        row.innerHTML=`<button class="post-interaction-profile"><img alt="" src="${safeMediaSrc(person.avatar||avatarFallback(name))}"><strong>${esc(name)}</strong></button>${kind==='comments'?`<p>${esc(item.text)}</p>`:`<span>${esc(reactionEmoji[item.reaction]||'👍')}</span>`}`;
+        row.innerHTML=`<button class="post-interaction-profile"><img alt="" src="${safeMediaSrc(person.avatar||avatarFallback(name))}"><strong>${esc(name)}</strong></button>${kind==='comments'?`<p>${mentionHtml(item.text)}</p>`:`<span>${esc(reactionEmoji[item.reaction]||'👍')}</span>`}`;
         row.querySelector('button').disabled=!!person.anonymous;
         if(kind==='comments'&&item.pinned){
           const badge=document.createElement('span');badge.className='pinned-badge comment-pinned-badge';
@@ -3700,7 +3711,7 @@ async function openPostPanel(id,kind){
           closePostPanel();closePostViewer();postMediaUI.session=null;
           history.replaceState({...history.state,attaPostMedia:null},'');openUserProfile(person.username);
         };
-        if(kind==='comments')for(const reply of item.replies||[]){const text=document.createElement('p');text.className='post-interaction-reply';text.textContent=(reply.authorInfo?.fullName||reply.author)+': '+reply.text;row.append(text);}
+        if(kind==='comments')for(const reply of item.replies||[]){const text=document.createElement('p');text.className='post-interaction-reply';text.innerHTML=`<strong>${esc(reply.authorInfo?.fullName||reply.author)}</strong> ${mentionHtml(reply.text)}`;row.append(text);}
         rows.append(row);
       }
       if(!rows.childElementCount)rows.textContent=kind==='comments'?'اكتب أول تعليق':'لا توجد تفاعلات بعد';
@@ -3918,13 +3929,13 @@ async function loadPosts(){
         const commentAvatar=c.authorInfo?.avatar||avatarFallback(c.authorInfo?.fullName||c.authorInfo?.displayName||c.author);
         const replies=(c.replies||[]).map(r=>{
           const replyAvatar=r.authorInfo?.avatar||avatarFallback(r.authorInfo?.fullName||r.authorInfo?.displayName||r.author);
-          return `<div class="comment-reply"><img class="comment-avatar" src="${safeMediaSrc(replyAvatar)}" alt=""><div class="comment-bubble"><strong>${esc(r.authorInfo?.fullName||r.authorInfo?.displayName||r.author)}</strong> ${esc(r.text)}</div></div>`;
+          return `<div class="comment-reply"><img class="comment-avatar" src="${safeMediaSrc(replyAvatar)}" alt=""><div class="comment-bubble"><strong>${esc(r.authorInfo?.fullName||r.authorInfo?.displayName||r.author)}</strong> ${mentionHtml(r.text)}</div></div>`;
         }).join("");
 
         return `<div class="comment-row">
           <img class="comment-avatar" src="${safeMediaSrc(commentAvatar)}" alt="">
           <div class="comment-main">
-            <div class="comment-bubble"><strong>${esc(c.authorInfo?.fullName||c.authorInfo?.displayName||c.author)}</strong> ${commentPinnedBadge(c)} ${esc(c.text)}</div>
+            <div class="comment-bubble"><strong>${esc(c.authorInfo?.fullName||c.authorInfo?.displayName||c.author)}</strong> ${commentPinnedBadge(c)} ${mentionHtml(c.text)}</div>
             <button class="reply-open-btn" data-reply-open="${c.id}" data-post-id="${post.id}">رد</button>
             ${post.author===me?.username?`<button class="reply-open-btn comment-pin-btn" data-pin-comment="${esc(c.id)}" data-post-id="${esc(post.id)}" data-pinned="${c.pinned?"1":""}">${c.pinned?"إلغاء تثبيت التعليق":"تثبيت التعليق"}</button>`:""}
             ${replies}
@@ -4163,57 +4174,9 @@ $("publishPostBtn").onclick=async()=>{
 $("postText")?.addEventListener("input",savePostDraft);
 
 async function searchUsers(){
-  const q=$("userSearchInput").value.trim();
-  try{
-    const d=await api(`/api/users?token=${encodeURIComponent(token)}&q=${encodeURIComponent(q)}`);
-    const found=(d.users||[]).filter(u=>u.username!==me?.username);
-
-    $("searchResults").innerHTML=found.length?found.map(u=>`
-      <div class="user-search-card">
-        <img src="${safeMediaSrc(u.avatar||avatarFallback(u.fullName||u.displayName||u.username))}" class="avatar" alt="">
-        <div>
-          <strong>${esc(u.fullName||u.displayName||u.username)}</strong>
-          <small>@${esc(u.username)}</small>
-        </div>
-        <div class="user-search-actions">
-          ${u.allowFriendRequests!==false && u.friendState==="none"?`<button class="gold-mini" data-search-friend="${esc(u.username)}">إضافة صديق</button>`:""}
-          <button class="dark-mini" data-open-profile="${esc(u.username)}">الملف</button>
-          ${u.friendState==="friends"?`<button class="dark-mini" data-message-user="${esc(u.username)}">رسالة</button>`:""}
-        </div>
-      </div>
-    `).join(""):`<div class="empty-card">لا توجد نتائج</div>`;
-    bindProfileLinks();
-
-    document.querySelectorAll("[data-search-friend]").forEach(btn=>{
-      btn.onclick=async()=>{
-        try{
-          await api("/api/friend-request",{method:"POST",body:JSON.stringify({
-            token,username:btn.dataset.searchFriend
-          })});
-          btn.textContent="تم إرسال الطلب";
-          btn.disabled=true;
-        }catch(e){alert(e.message)}
-      };
-    });
-
-    document.querySelectorAll("[data-message-user]").forEach(btn=>{
-      btn.onclick=()=>{
-        const username=btn.dataset.messageUser;
-        const friend=chatFriends.find(u=>u.username===username);
-
-        if(!friend){
-          return alert("يجب أن يكون المستخدم ضمن أصدقائك لبدء محادثة.");
-        }
-
-        showPage("messagesPage");
-        openDirectChat(username,friend);
-      };
-    });
-  }catch(e){alert(e.message)}
+  setSearchType("people");
+  await loadExplore();
 }
-
-$("userSearchBtn").onclick=searchUsers;
-$("userSearchInput").onkeydown=e=>{if(e.key==="Enter")searchUsers()};
 
 async function openNotificationTarget(notification){
   if(!notification)return;
@@ -4270,6 +4233,9 @@ async function loadNotifications(){
         "friend-request":`أرسل ${sender} لك طلب صداقة`,
         "friend-accepted":`قبل ${sender} طلب الصداقة`,
         share:`شارك ${sender} منشورك`,
+        mention:`أشار إليك ${sender} في منشور${n.text?`: ${esc(n.text)}`:""}`,
+        "comment-reply":`رد ${sender} على تعليقك${n.text?`: ${esc(n.text)}`:""}`,
+        message:`أرسل ${sender} لك رسالة`,
         "new-post":`نشر ${sender} منشورًا جديدًا`
       };
       const label=labels[n.type]||`علّق ${sender} على منشورك${n.text?`: ${esc(n.text)}`:""}`;
@@ -4320,52 +4286,137 @@ $("markNotificationsRead").onclick=async()=>{
 
 
 
+let storiesList=[],storyIndex=-1,storyTimer=null;
+function storyIsVideo(story){
+  const media=String(story?.media||"");
+  return story?.mediaType==="video"||story?.kind==="video"||
+    media.startsWith("data:video/")||/\.(mp4|webm|ogg)(\?|$)/i.test(media);
+}
 async function loadStories(){
   if(!token)return;
   try{
     const d=await api(`/api/stories?token=${encodeURIComponent(token)}`);
-    const stories=d.stories||[];
-
-    const renderFeedStory=s=>{
-      const u=s.authorInfo||{username:s.author};
+    storiesList=d.stories||[];
+    const renderFeedStory=story=>{
+      const u=story.authorInfo||{username:story.author};
       const avatar=u.avatar||avatarFallback(u.displayName||u.username);
-      const cover=s.media||avatar;
-      return `<button class="inbox-story fb-lite-story-card" data-story="${esc(s.id)}" type="button"><img class="fb-lite-story-cover" src="${safeMediaSrc(cover)}" alt=""><img class="fb-lite-story-avatar" src="${safeMediaSrc(avatar)}" alt=""><small>${esc(u.displayName||u.username)}</small></button>`;
+      const cover=storyIsVideo(story)
+        ?`<video class="fb-lite-story-cover" muted playsinline preload="metadata" src="${safeMediaSrc(story.media)}"></video>`
+        :`<img class="fb-lite-story-cover" src="${safeMediaSrc(story.media||avatar)}" alt="">`;
+      return `<button class="inbox-story fb-lite-story-card" data-story="${esc(story.id)}" type="button">${cover}<img class="fb-lite-story-avatar" src="${safeMediaSrc(avatar)}" alt=""><small>${esc(u.displayName||u.username)}</small></button>`;
     };
     const ownAvatar=me?.avatar||avatarFallback(me?.fullName||me?.displayName||me?.username);
     const renderStoriesInto=(strip,addId)=>{
       if(!strip)return;
       const add=`<button id="${addId}" class="inbox-story fb-lite-story-card fb-lite-create-story" type="button"><img class="fb-lite-story-cover" src="${safeMediaSrc(ownAvatar)}" alt=""><span class="story-add-circle">+</span><small>إنشاء قصة</small></button>`;
-      strip.innerHTML=add+stories.map(renderFeedStory).join("");
+      strip.innerHTML=add+storiesList.map(renderFeedStory).join("");
       const addBtn=$(addId);
       if(addBtn)addBtn.onclick=()=>$("addStoryBtn")?.click();
     };
     renderStoriesInto($("storiesStrip"),"feedAddStoryBtn");
     renderStoriesInto($("homeStoriesStrip"),"homeAddStoryBtn");
-
     document.querySelectorAll("[data-story]").forEach(b=>{
       b.onclick=()=>{
-        const s=stories.find(x=>x.id===b.dataset.story);
-        if(!s)return;
-        $("storyViewerAuthor").textContent=s.authorInfo?.displayName||s.author;
-        $("storyViewerText").textContent=s.text||"";
-        if(s.media){
-          $("storyViewerImage").src=s.media;
-          $("storyViewerImage").classList.remove("hidden");
-        }else{
-          $("storyViewerImage").classList.add("hidden");
-        }
-        $("storyViewer").classList.remove("hidden");
+        const index=storiesList.findIndex(x=>String(x.id)===String(b.dataset.story));
+        if(index>=0)openStoryViewer(index);
       };
     });
   }catch(e){
     console.error(e);
   }
 }
+function stopStoryTimer(){
+  if(storyTimer){clearTimeout(storyTimer);storyTimer=null;}
+  const video=$("storyViewerVideo");
+  if(video){video.pause();video.removeAttribute("src");video.load();}
+}
+function closeStoryViewer(){
+  stopStoryTimer();storyIndex=-1;
+  $("storyViewer")?.classList.add("hidden");
+}
+function openStoryViewer(index){
+  if(index<0||index>=storiesList.length){closeStoryViewer();return;}
+  storyIndex=index;
+  const story=storiesList[index];
+  stopStoryTimer();
+  $("storyViewerAuthor").textContent=story.authorInfo?.displayName||story.author;
+  $("storyViewerText").textContent=story.text||"";
+  const img=$("storyViewerImage"),video=$("storyViewerVideo");
+  const isVideo=storyIsVideo(story);
+  img.classList.toggle("hidden",!story.media||isVideo);
+  video.classList.toggle("hidden",!isVideo);
+  if(story.media&&!isVideo)img.src=safeMediaSrc(story.media);
+  if(isVideo){video.src=safeMediaSrc(story.media);video.play().catch(()=>{});}
+  $("storyDeleteBtn")?.classList.toggle("hidden",story.author!==me?.username);
+  $("storyPrevBtn").disabled=index===0;
+  $("storyNextBtn").disabled=index===storiesList.length-1;
+  const progress=$("storyProgress");
+  progress.innerHTML=storiesList.map((_,i)=>
+    `<span class="story-progress-seg${i<index?" done":""}${i===index?" active":""}"><i></i></span>`).join("");
+  $("storyViewer").classList.remove("hidden");
+  const durationMs=isVideo?30000:5000;
+  const fill=progress.querySelector(".story-progress-seg.active i");
+  if(fill){fill.style.transition="none";fill.style.width="0";
+    requestAnimationFrame(()=>{fill.style.transition=`width ${durationMs}ms linear`;fill.style.width="100%";});}
+  storyTimer=setTimeout(()=>openStoryViewer(storyIndex+1),durationMs);
+  if(isVideo)video.onended=()=>openStoryViewer(storyIndex+1);
+}
+$("addStoryBtn").onclick=()=>$("storyModal").classList.remove("hidden");
+$("closeStoryModalBtn").onclick=()=>$("storyModal").classList.add("hidden");
+$("closeStoryViewer").onclick=closeStoryViewer;
+$("storyPrevBtn").onclick=()=>openStoryViewer(storyIndex-1);
+$("storyNextBtn").onclick=()=>openStoryViewer(storyIndex+1);
+$("storyViewer").addEventListener("click",e=>{if(e.target===$("storyViewer"))closeStoryViewer();});
+document.addEventListener("keydown",e=>{
+  if($("storyViewer")?.classList.contains("hidden"))return;
+  if(e.key==="Escape")closeStoryViewer();
+  if(e.key==="ArrowLeft")openStoryViewer(storyIndex+1);
+  if(e.key==="ArrowRight")openStoryViewer(storyIndex-1);
+});
+$("storyDeleteBtn").onclick=async()=>{
+  const story=storiesList[storyIndex];
+  if(!story||story.author!==me?.username)return;
+  if(await fbDialog({title:"حذف القصة",message:"هل تريد حذف قصتك نهائيًا؟",confirmText:"حذف"})===null)return;
+  try{
+    await api("/api/story-delete",{method:"POST",body:JSON.stringify({token,id:story.id})});
+    showInAppToast("تم حذف القصة","");
+    closeStoryViewer();
+    await loadStories();
+  }catch(e){alert(e.message);}
+};
+$("storyMediaInput").onchange=e=>{
+  const f=e.target.files?.[0];if(!f)return;
+  const isVideo=f.type.startsWith("video/");
+  if(f.size>(isVideo?15:8)*1024*1024){
+    alert(isVideo?"حجم فيديو القصة كبير، اختر فيديو أصغر من 15 ميغابايت":"حجم صورة القصة كبير، اختر صورة أصغر من 8 ميغابايت");
+    e.target.value="";return;
+  }
+  const r=new FileReader();
+  r.onload=()=>{
+    storyMediaData=String(r.result||"");
+    $("storyPreview").classList.toggle("hidden",isVideo);
+    $("storyVideoPreview").classList.toggle("hidden",!isVideo);
+    if(isVideo)$("storyVideoPreview").src=storyMediaData;
+    else $("storyPreview").src=storyMediaData;
+  };
+  r.readAsDataURL(f);
+};
+$("publishStoryBtn").onclick=async()=>{
+  const text=$("storyTextInput").value.trim();
+  if(!text&&!storyMediaData)return alert("اكتب قصة أو أضف صورة أو فيديو");
+  const btn=$("publishStoryBtn");btn.disabled=true;
+  try{
+    await api("/api/stories",{method:"POST",body:JSON.stringify({token,text,media:storyMediaData})});
+    $("storyTextInput").value="";storyMediaData="";
+    $("storyMediaInput").value="";
+    $("storyModal").classList.add("hidden");
+    $("storyPreview").classList.add("hidden");
+    $("storyVideoPreview").classList.add("hidden");
+    showInAppToast("تم نشر القصة","");
+    await loadStories();
+  }catch(e){alert(e.message);}finally{btn.disabled=false;}
+};
 
-$("addStoryBtn").onclick=()=>$("storyModal").classList.remove("hidden");$("closeStoryModalBtn").onclick=()=>$("storyModal").classList.add("hidden");$("closeStoryViewer").onclick=()=>$("storyViewer").classList.add("hidden");
-$("storyMediaInput").onchange=e=>{const f=e.target.files?.[0];if(!f)return;const r=new FileReader();r.onload=()=>{storyMediaData=String(r.result||"");$("storyPreview").src=storyMediaData;$("storyPreview").classList.remove("hidden")};r.readAsDataURL(f)};
-$("publishStoryBtn").onclick=async()=>{const text=$("storyTextInput").value.trim();if(!text&&!storyMediaData)return alert("اكتب حالة أو أضف صورة");try{await api('/api/stories',{method:'POST',body:JSON.stringify({token,text,media:storyMediaData})});$("storyTextInput").value="";storyMediaData="";$("storyModal").classList.add("hidden");$("storyPreview").classList.add("hidden");loadStories()}catch(e){alert(e.message)}};
 async function compressProfileImage(file,{maxWidth,maxHeight,maxChars,quality=.86}){
   const dataUrl=await new Promise((resolve,reject)=>{
     const reader=new FileReader();
@@ -4653,66 +4704,133 @@ $("recordVoiceBtn").onclick=async()=>{
 $("messageInput").addEventListener('input',()=>{if(!selectedUser)return;send({type:'typing',to:selectedUser,active:true});clearTimeout(typingTimer);typingTimer=setTimeout(()=>send({type:'typing',to:selectedUser,active:false}),900)});
 
 
+let searchType="all",searchSerial=0;
+function setSearchType(type){
+  searchType=["all","posts","people","videos","photos"].includes(type)?type:"all";
+  document.querySelectorAll("[data-search-type]").forEach(btn=>{
+    const active=btn.dataset.searchType===searchType;
+    btn.classList.toggle("active",active);
+    btn.setAttribute("aria-pressed",String(active));
+  });
+}
 function resetExploreSearch(){
   const input=$("exploreSearchInput");
   if(input)input.value="";
-  if($("exploreFeed"))$("exploreFeed").innerHTML='<div class="empty-card">اكتب كلمة في البحث لعرض المنشورات.</div>';
+  setSearchType("all");
+  if($("exploreFeed"))$("exploreFeed").innerHTML='<div class="empty-card">اكتب كلمة في البحث لعرض النتائج.</div>';
 }
-
+function searchPeopleHtml(people){
+  if(!people.length)return "";
+  return `<h3 class="atta-search-heading">الأشخاص</h3><div class="atta-search-people">`+
+    people.map(u=>`
+      <div class="user-search-card">
+        <img src="${safeMediaSrc(u.avatar||avatarFallback(u.fullName||u.displayName||u.username))}" class="avatar" alt="">
+        <div>
+          <strong>${esc(u.fullName||u.displayName||u.username)}</strong>
+          <small dir="ltr">@${esc(u.username)}</small>
+        </div>
+        <div class="user-search-actions">
+          ${u.username!==me?.username&&u.allowFriendRequests!==false&&u.friendState==="none"?`<button class="gold-mini" data-search-friend="${esc(u.username)}">إضافة صديق</button>`:""}
+          <button class="dark-mini" data-open-profile="${esc(u.username)}">الملف</button>
+          ${u.friendState==="friends"?`<button class="dark-mini" data-message-user="${esc(u.username)}">رسالة</button>`:""}
+        </div>
+      </div>`).join("")+"</div>";
+}
+function featurePostCardHtml(post,{collectionSelect=false}={}){
+  const author=post.authorInfo?.username||post.author;
+  const collectionOptions=collectionSelect?`
+    <label class="atta-collection-assign">المجموعة
+      <select data-collection-assign="${esc(post.id)}" aria-label="نقل المنشور إلى مجموعة">
+        <option value="">بدون مجموعة</option>
+        ${savedCollections.map(c=>`<option value="${esc(c.id)}"${String(post.collectionId||"")===String(c.id)?" selected":""}>${esc(c.name)}</option>`).join("")}
+      </select>
+    </label>`:"";
+  return `<article class="saved-page-card atta-feature-post-card">
+    <div class="saved-post-top"><div class="saved-page-author"><button type="button" class="mention-link" dir="ltr" data-mention-profile="${esc(author)}">@${esc(author)}</button> ${pinnedBadge(post)} ${editedBadge(post)}</div>${postMenuHtml(post)}</div>
+    ${post.text?`<p>${mentionHtml(youtubePostInfo(post.text).text)}</p>`:""}
+    ${renderPoll(post)}
+    ${post.sharedPost?renderPoll(post.sharedPost):""}
+    ${youtubePostFrame(post)}
+    ${post.image?`<img src="${safeMediaSrc(post.image)}" data-open-post-media="${esc(post.id)}" data-media-kind="image" loading="lazy" alt="صورة المنشور">`:""}
+    ${post.video?`<button class="post-video-preview" data-open-post-media="${esc(post.id)}" data-media-kind="video" aria-label="فتح الفيديو"><video muted loop playsinline preload="metadata" src="${safeMediaSrc(post.video)}"></video><span class="post-video-play">${uiIcon("play")}</span></button>`:""}
+    ${collectionOptions}
+  </article>`;
+}
+function bindSearchPeopleActions(scope){
+  bindProfileLinks();
+  scope.querySelectorAll("[data-search-friend]").forEach(btn=>{
+    btn.onclick=async()=>{
+      try{
+        await api("/api/friend-request",{method:"POST",body:JSON.stringify({token,username:btn.dataset.searchFriend})});
+        btn.textContent="تم إرسال الطلب";btn.disabled=true;
+      }catch(e){alert(e.message);}
+    };
+  });
+  scope.querySelectorAll("[data-message-user]").forEach(btn=>{
+    btn.onclick=()=>{
+      const username=btn.dataset.messageUser;
+      const friend=chatFriends.find(u=>u.username===username);
+      if(!friend)return alert("يجب أن يكون المستخدم ضمن أصدقائك لبدء محادثة.");
+      showPage("messagesPage");openDirectChat(username,friend);
+    };
+  });
+}
 async function loadExplore(query=null){
   const q=String(query ?? $("exploreSearchInput")?.value ?? "").trim();
+  const feed=$("exploreFeed");
+  if(!feed)return;
   if(!q){
-    if($("exploreFeed"))$("exploreFeed").innerHTML='<div class="empty-card">اكتب كلمة في البحث لعرض المنشورات.</div>';
+    feed.innerHTML='<div class="empty-card">اكتب كلمة في البحث لعرض النتائج.</div>';
     return;
   }
+  const serial=++searchSerial;
+  feed.innerHTML='<div class="empty-card atta-loading" role="status">جارٍ البحث...</div>';
   try{
-    const d=await api(`/api/explore?token=${encodeURIComponent(token)}&q=${encodeURIComponent(q)}`);
-    const posts=d.posts||[];
-
-    $("exploreFeed").innerHTML=posts.length?posts.map(p=>`
-      <article class="explore-card">
-        ${p.image?`<img src="${safeMediaSrc(p.image)}" alt="">`:`<div class="explore-text">${esc(p.text||"منشور")}</div>`}
-        <div class="explore-overlay">
-          <strong>@${esc(p.authorInfo?.username||p.author)}</strong>
-          <span>⭐ ${p.score||0}</span>
-        </div>
-      </article>
-    `).join(""):`<div class="empty-card">لا توجد منشورات مطابقة للبحث</div>`;
+    const d=await api(`/api/search-advanced?token=${encodeURIComponent(token)}&q=${encodeURIComponent(q)}&type=${encodeURIComponent(searchType)}`);
+    if(serial!==searchSerial)return;
+    const people=d.people||[],posts=d.posts||[];
+    const emptyText={all:"لا توجد نتائج مطابقة للبحث",posts:"لا توجد منشورات مطابقة",people:"لا يوجد أشخاص مطابقون",videos:"لا توجد فيديوهات مطابقة",photos:"لا توجد صور مطابقة"}[searchType];
+    if(!people.length&&!posts.length){
+      feed.innerHTML=`<div class="empty-card">${emptyText} عن «${esc(q)}».</div>`;
+      return;
+    }
+    feed.innerHTML=searchPeopleHtml(people)+
+      (posts.length?`<h3 class="atta-search-heading">${searchType==="videos"?"الفيديوهات":searchType==="photos"?"الصور":"المنشورات"}</h3><div class="atta-search-posts">${posts.map(p=>featurePostCardHtml(p)).join("")}</div>`:"");
+    bindSearchPeopleActions(feed);
+    bindPostMedia(posts,feed);
   }catch(e){
-    $("exploreFeed").innerHTML=`<div class="empty-card">${esc(e.message)}</div>`;
+    if(serial!==searchSerial)return;
+    feed.innerHTML=`<div class="empty-card" role="alert">${esc(e.message)} <button type="button" class="native-button" id="retrySearchBtn">إعادة المحاولة</button></div>`;
+    $("retrySearchBtn").onclick=()=>loadExplore(q);
   }
 }
 
+let savedCollections=[],savedPostsCache=[],savedCollectionFilter="all";
+function normalizeCollections(list){
+  return (Array.isArray(list)?list:[])
+    .filter(c=>c&&(c.id!==undefined&&c.id!==null))
+    .map(c=>({id:String(c.id),name:String(c.name||c.title||"مجموعة")}));
+}
+async function fetchSavedCollections(){
+  const d=await api(`/api/saved-collections?token=${encodeURIComponent(token)}`);
+  savedCollections=normalizeCollections(d.collections||d.items||[]);
+  return savedCollections;
+}
 async function loadSavedPosts(){
+  const list=$("savedPostsList");
+  if(!list)return;
+  list.innerHTML='<div class="empty-card atta-loading" role="status">جارٍ تحميل المحفوظات...</div>';
   try{
     const d=await api(`/api/saved-posts?token=${encodeURIComponent(token)}`);
     const posts=d.posts||[];
-
-    $("savedPostsList").innerHTML=posts.length?posts.map(p=>`
-      <div class="saved-post-card">
-        <div class="saved-post-top"><strong>@${esc(p.authorInfo?.username||p.author)} ${pinnedBadge(p)} ${editedBadge(p)}</strong>${postMenuHtml(p)}</div>
-        ${p.text?`<p>${esc(p.text)}</p>`:""}
-        ${renderPoll(p)}
-        ${p.sharedPost?renderPoll(p.sharedPost):""}
-        ${p.image?`<img src="${safeMediaSrc(p.image)}" alt="">`:""}
-      </div>
-    `).join(""):`<div class="empty-card">لا توجد منشورات محفوظة</div>`;
-    bindPostMedia(posts,$("savedPostsList"));
-  }catch(e){alert(e.message)}
+    savedCollections=normalizeCollections(d.collections||savedCollections);
+    list.innerHTML=posts.length?posts.map(p=>featurePostCardHtml(p,{collectionSelect:true})).join("")
+      :'<div class="empty-card">لا توجد منشورات محفوظة</div>';
+    bindPostMedia(posts,list);
+    bindCollectionAssigns(list);
+  }catch(e){list.innerHTML=`<div class="empty-card" role="alert">${esc(e.message)}</div>`;}
 }
 
-$("refreshExploreBtn").onclick=()=>loadExplore();
-if($("exploreSearchBtn"))$("exploreSearchBtn").onclick=()=>loadExplore();
-if($("exploreSearchInput")){
-  let exploreSearchTimer=null;
-  $("exploreSearchInput").addEventListener("input",()=>{
-    clearTimeout(exploreSearchTimer);
-    const q=$("exploreSearchInput").value.trim();
-    if(!q){resetExploreSearch();return;}
-    exploreSearchTimer=setTimeout(()=>loadExplore(q),320);
-  });
-  $("exploreSearchInput").addEventListener("keydown",e=>{if(e.key==="Enter")loadExplore()});
-}
 $("loadSavedBtn").onclick=loadSavedPosts;
 
 
@@ -4756,27 +4874,91 @@ async function loadDesktopSuggestions(){
   }
 }
 
+function renderSavedCollectionFilters(){
+  const wrap=$("savedCollectionFilters");
+  if(!wrap)return;
+  const chip=(value,label)=>`<button type="button" class="atta-collection-chip${savedCollectionFilter===value?" active":""}" data-collection-filter="${esc(value)}" aria-pressed="${savedCollectionFilter===value}">${esc(label)}</button>`;
+  wrap.innerHTML=chip("all","الكل")+chip("none","بدون مجموعة")+
+    savedCollections.map(c=>`<span class="atta-collection-chip-wrap">${chip(c.id,c.name)}<button type="button" class="atta-collection-delete" data-collection-delete="${esc(c.id)}" aria-label="حذف مجموعة ${esc(c.name)}" title="حذف المجموعة">×</button></span>`).join("");
+  wrap.querySelectorAll("[data-collection-filter]").forEach(btn=>{
+    btn.onclick=()=>{savedCollectionFilter=btn.dataset.collectionFilter;renderSavedCollectionFilters();renderSavedPostsPageList();};
+  });
+  wrap.querySelectorAll("[data-collection-delete]").forEach(btn=>{
+    btn.onclick=async()=>{
+      const collection=savedCollections.find(c=>c.id===btn.dataset.collectionDelete);
+      if(await fbDialog({title:"حذف المجموعة",message:`هل تريد حذف مجموعة «${collection?.name||""}»؟ ستبقى المنشورات محفوظة بدون مجموعة.`,confirmText:"حذف"})===null)return;
+      try{
+        await api("/api/saved-collections-delete",{method:"POST",body:JSON.stringify({token,id:btn.dataset.collectionDelete})});
+        if(savedCollectionFilter===btn.dataset.collectionDelete)savedCollectionFilter="all";
+        showInAppToast("تم حذف المجموعة","");
+        await loadSavedPostsPage();
+      }catch(e){alert(e.message);}
+    };
+  });
+}
+function renderSavedPostsPageList(){
+  const list=$("savedPostsPageList");
+  if(!list)return;
+  const posts=savedPostsCache.filter(p=>
+    savedCollectionFilter==="all"||
+    (savedCollectionFilter==="none"?!p.collectionId:String(p.collectionId)===savedCollectionFilter));
+  list.innerHTML=posts.length?posts.map(p=>featurePostCardHtml(p,{collectionSelect:true})).join("")
+    :`<div class="empty-card">${savedPostsCache.length?"لا توجد منشورات في هذه المجموعة":"لا توجد منشورات محفوظة"}</div>`;
+  bindPostMedia(posts,list);
+  bindCollectionAssigns(list);
+}
+function bindCollectionAssigns(scope){
+  scope.querySelectorAll("[data-collection-assign]").forEach(select=>{
+    select.onchange=async()=>{
+      const postId=select.dataset.collectionAssign;
+      const collectionId=select.value||null;
+      select.disabled=true;
+      try{
+        await api("/api/saved-collections-assign",{method:"POST",body:JSON.stringify({token,postId,collectionId})});
+        const cached=savedPostsCache.find(p=>String(p.id)===String(postId));
+        if(cached)cached.collectionId=collectionId;
+        showInAppToast(collectionId?"تم نقل المنشور إلى المجموعة":"أُخرج المنشور من المجموعة","");
+        if($("savedPage")?.classList.contains("active-page"))renderSavedPostsPageList();
+      }catch(e){alert(e.message);await loadSavedPostsPage();}
+      finally{select.disabled=false;}
+    };
+  });
+}
 async function loadSavedPostsPage(){
-  if(!$("savedPostsPageList"))return;
+  const list=$("savedPostsPageList");
+  if(!list)return;
+  list.innerHTML='<div class="empty-card atta-loading" role="status">جارٍ تحميل المحفوظات...</div>';
   try{
     const d=await api(`/api/saved-posts?token=${encodeURIComponent(token)}`);
-    const posts=d.posts||[];
-    $("savedPostsPageList").innerHTML=posts.length?posts.map(p=>`
-      <article class="saved-page-card">
-        <div class="saved-post-top"><div class="saved-page-author">@${esc(p.authorInfo?.username||p.author)} ${pinnedBadge(p)} ${editedBadge(p)}</div>${postMenuHtml(p)}</div>
-        ${p.text?`<p>${esc(p.text)}</p>`:""}
-        ${renderPoll(p)}
-        ${p.sharedPost?renderPoll(p.sharedPost):""}
-        ${p.image?`<img src="${safeMediaSrc(p.image)}" alt="">`:""}
-      </article>
-    `).join(""):`<div class="empty-card">لا توجد منشورات محفوظة</div>`;
-    bindPostMedia(posts,$("savedPostsPageList"));
+    savedPostsCache=d.posts||[];
+    if(Array.isArray(d.collections))savedCollections=normalizeCollections(d.collections);
+    else await fetchSavedCollections().catch(()=>{});
+    if(savedCollectionFilter!=="all"&&savedCollectionFilter!=="none"&&
+       !savedCollections.some(c=>c.id===savedCollectionFilter))savedCollectionFilter="all";
+    renderSavedCollectionFilters();
+    renderSavedPostsPageList();
   }catch(e){
-    $("savedPostsPageList").innerHTML=`<div class="empty-card">${esc(e.message)}</div>`;
+    list.innerHTML=`<div class="empty-card" role="alert">${esc(e.message)} <button type="button" class="native-button" id="retrySavedBtn">إعادة المحاولة</button></div>`;
+    $("retrySavedBtn").onclick=loadSavedPostsPage;
   }
 }
-
 if($("refreshSavedPageBtn"))$("refreshSavedPageBtn").onclick=loadSavedPostsPage;
+if($("createCollectionBtn")){
+  const createCollection=async()=>{
+    const input=$("newCollectionInput"),name=input.value.trim();
+    if(!name){input.focus();return;}
+    $("createCollectionBtn").disabled=true;
+    try{
+      await api("/api/saved-collections",{method:"POST",body:JSON.stringify({token,name})});
+      input.value="";
+      showInAppToast("تم إنشاء المجموعة",name);
+      await loadSavedPostsPage();
+    }catch(e){alert(e.message);}
+    finally{$("createCollectionBtn").disabled=false;}
+  };
+  $("createCollectionBtn").onclick=createCollection;
+  $("newCollectionInput").addEventListener("keydown",e=>{if(e.key==="Enter")createCollection();});
+}
 
 
 let authMode="login";
@@ -5513,6 +5695,232 @@ async function setupGoogleSignIn(){
 }
 window.addEventListener("load",setupGoogleSignIn);
 
+// ===== حزمة المزايا الثالثة: وضع ليلي، فلاتر بحث، مجموعات، تنبيهات، منشن =====
+
+// -- الوضع الليلي/النهاري: كلاس على html وbody، محفوظ في localStorage --
+const ATTA_THEME_KEY="atta_theme";
+function applyAttaTheme(mode){
+  const dark=mode==="dark";
+  document.documentElement.classList.toggle("atta-dark",dark);
+  document.body?.classList.toggle("atta-dark",dark);
+  try{localStorage.setItem(ATTA_THEME_KEY,dark?"dark":"light");}catch{}
+  document.querySelector('meta[name="theme-color"]')
+    ?.setAttribute("content",dark?"#18191A":"#1877F2");
+  document.querySelectorAll(".atta-theme-glyph").forEach(el=>el.textContent=dark?"☀":"☾");
+  document.querySelectorAll(".atta-theme-label").forEach(el=>
+    el.textContent=dark?"الوضع النهاري":"الوضع الليلي");
+  [$("themeToggleBtn"),$("themeToggleMenuBtn")].forEach(btn=>{
+    if(btn)btn.setAttribute("aria-pressed",String(dark));
+  });
+}
+function currentAttaTheme(){
+  try{return localStorage.getItem(ATTA_THEME_KEY)==="dark"?"dark":"light";}
+  catch{return "light";}
+}
+applyAttaTheme(currentAttaTheme());
+[$("themeToggleBtn"),$("themeToggleMenuBtn")].forEach(btn=>{
+  if(btn)btn.onclick=()=>applyAttaTheme(currentAttaTheme()==="dark"?"light":"dark");
+});
+
+// -- فلاتر البحث المتقدم --
+document.querySelectorAll("[data-search-type]").forEach(btn=>{
+  btn.onclick=()=>{
+    setSearchType(btn.dataset.searchType);
+    if($("exploreSearchInput")?.value.trim())loadExplore();
+  };
+});
+
+// -- روابط المنشن تفتح البروفايل (تفويض يعمل في كل العروض) --
+document.addEventListener("click",e=>{
+  const link=e.target.closest?.("[data-mention-profile]");
+  if(link&&link.dataset.mentionProfile)openUserProfile(link.dataset.mentionProfile);
+});
+
+// -- نقل منشور إلى مجموعة محفوظة من قائمته --
+document.addEventListener("click",async e=>{
+  const btn=e.target.closest?.("[data-assign-collection]");
+  if(!btn)return;
+  document.querySelectorAll(".fb-lite-post-menu").forEach(m=>m.classList.add("hidden"));
+  const postId=btn.dataset.assignCollection;
+  try{
+    await fetchSavedCollections();
+    if(!savedCollections.length){
+      const vals=await fbDialog({title:"مجموعة محفوظة جديدة",
+        message:"لا توجد مجموعات بعد. أنشئ مجموعة وسيُنقل المنشور إليها.",
+        confirmText:"إنشاء ونقل",fields:[{label:"اسم المجموعة",placeholder:"مثال: للقراءة لاحقًا"}]});
+      const name=vals?.[0]?.trim();
+      if(!name)return;
+      await api("/api/saved-collections",{method:"POST",body:JSON.stringify({token,name})});
+      await fetchSavedCollections();
+    }
+    const choice=await fbDialog({title:"نقل إلى مجموعة محفوظة",confirmText:"نقل",
+      chips:[{label:"بدون مجموعة",value:""},
+        ...savedCollections.map(c=>({label:c.name,value:c.id}))]});
+    if(choice===null)return;
+    await api("/api/saved-collections-assign",{method:"POST",
+      body:JSON.stringify({token,postId,collectionId:choice||null})});
+    const cached=savedPostsCache.find(p=>String(p.id)===String(postId));
+    if(cached)cached.collectionId=choice||null;
+    showInAppToast(choice?"تم نقل المنشور إلى المجموعة":"حُفظ المنشور بدون مجموعة","");
+    if($("savedPage")?.classList.contains("active-page"))await loadSavedPostsPage();
+  }catch(err){alert(err.message);}
+});
+
+// -- تنبيهات مخصصة --
+const NOTIF_PREF_TYPES=[
+  ["like","الإعجاب بمنشوراتي"],
+  ["comment","التعليق على منشوراتي"],
+  ["comment-reply","الرد على تعليقاتي"],
+  ["mention","الإشارة إليّ بـ @"],
+  ["friend","طلبات وقبول الصداقة"],
+  ["post","منشورات جديدة من الأصدقاء"],
+  ["message","الرسائل الجديدة"]
+];
+let notifPrefs={types:{},mutedUsers:[]};
+NOTIF_PREF_TYPES.forEach(([key])=>notifPrefs.types[key]=true);
+let notifPrefsLoaded=false;
+function renderNotificationPrefs(){
+  const typesBox=$("notifPrefsTypes");
+  if(!typesBox)return;
+  typesBox.innerHTML=NOTIF_PREF_TYPES.map(([key,label])=>`
+    <label class="atta-notif-pref-row">
+      <span>${label}</span>
+      <input type="checkbox" class="atta-switch" data-notif-pref-type="${key}"
+        ${notifPrefs.types[key]!==false?"checked":""} aria-label="${label}">
+    </label>`).join("");
+  typesBox.querySelectorAll("[data-notif-pref-type]").forEach(input=>{
+    input.onchange=()=>{
+      notifPrefs.types[input.dataset.notifPrefType]=input.checked;
+      $("notifPrefsStatus").textContent="تغييرات غير محفوظة";
+    };
+  });
+  const mutedBox=$("notifMutedList");
+  mutedBox.innerHTML=notifPrefs.mutedUsers.length
+    ?notifPrefs.mutedUsers.map(name=>`<span class="atta-notif-muted-chip" dir="ltr">@${esc(name)}<button type="button" data-notif-unmute="${esc(name)}" aria-label="إلغاء كتم ${esc(name)}">×</button></span>`).join("")
+    :'<span class="atta-notif-prefs-note">لا يوجد مستخدمون مكتومون.</span>';
+  mutedBox.querySelectorAll("[data-notif-unmute]").forEach(btn=>{
+    btn.onclick=()=>{
+      notifPrefs.mutedUsers=notifPrefs.mutedUsers.filter(n=>n!==btn.dataset.notifUnmute);
+      renderNotificationPrefs();
+      $("notifPrefsStatus").textContent="تغييرات غير محفوظة";
+    };
+  });
+}
+async function loadNotificationPrefs(){
+  if(!token||!$("notifPrefsTypes"))return;
+  try{
+    const d=await api(`/api/notification-prefs?token=${encodeURIComponent(token)}`);
+    const prefs=d.prefs||d.notificationPrefs||{};
+    NOTIF_PREF_TYPES.forEach(([key])=>{
+      notifPrefs.types[key]=prefs.types?.[key]!==false;
+    });
+    notifPrefs.mutedUsers=Array.isArray(prefs.mutedUsers)
+      ?prefs.mutedUsers.map(n=>String(n).replace(/^@/,"")):[];
+    notifPrefsLoaded=true;
+    renderNotificationPrefs();
+    $("notifPrefsStatus").textContent="";
+  }catch(e){
+    $("notifPrefsTypes").innerHTML=`<div class="empty-line" role="alert">${esc(e.message)}</div>`;
+  }
+}
+if($("notifPrefsToggleBtn")){
+  $("notifPrefsToggleBtn").onclick=()=>{
+    const body=$("notifPrefsBody");
+    const open=body.classList.toggle("hidden")===false;
+    $("notifPrefsToggleBtn").setAttribute("aria-expanded",String(open));
+    if(open&&!notifPrefsLoaded)loadNotificationPrefs();
+  };
+}
+if($("notifMuteAddBtn")){
+  const addMuted=()=>{
+    const input=$("notifMuteInput");
+    const name=input.value.trim().replace(/^@/,"");
+    if(!name){input.focus();return;}
+    if(name===me?.username){alert("لا يمكنك كتم تنبيهات نفسك");return;}
+    if(!notifPrefs.mutedUsers.includes(name))notifPrefs.mutedUsers.push(name);
+    input.value="";
+    renderNotificationPrefs();
+    $("notifPrefsStatus").textContent="تغييرات غير محفوظة";
+  };
+  $("notifMuteAddBtn").onclick=addMuted;
+  $("notifMuteInput").addEventListener("keydown",e=>{if(e.key==="Enter")addMuted();});
+}
+if($("notifPrefsSaveBtn")){
+  $("notifPrefsSaveBtn").onclick=async()=>{
+    const btn=$("notifPrefsSaveBtn");btn.disabled=true;
+    try{
+      await api("/api/notification-prefs",{method:"POST",
+        body:JSON.stringify({token,prefs:{types:notifPrefs.types,mutedUsers:notifPrefs.mutedUsers}})});
+      $("notifPrefsStatus").textContent="تم حفظ الإعدادات ✓";
+      showInAppToast("تم حفظ إعدادات التنبيهات","");
+    }catch(e){$("notifPrefsStatus").textContent=e.message;}
+    finally{btn.disabled=false;}
+  };
+}
+
+// -- إدراج @ واقتراح أسماء المستخدمين أثناء الكتابة --
+let mentionSuggestBox=null,mentionSuggestTimer=null,mentionSuggestSerial=0;
+function closeMentionSuggest(){
+  mentionSuggestBox?.remove();mentionSuggestBox=null;
+}
+function insertMention(input,username){
+  const caret=input.selectionStart??input.value.length;
+  const before=input.value.slice(0,caret);
+  const replaced=before.replace(/@[\p{L}\p{N}_.-]*$/u,"@"+username+" ");
+  input.value=replaced+input.value.slice(caret);
+  const pos=replaced.length;
+  input.focus();input.setSelectionRange(pos,pos);
+  input.dispatchEvent(new Event("input",{bubbles:true}));
+  closeMentionSuggest();
+}
+document.addEventListener("input",e=>{
+  const input=e.target;
+  if(!(input instanceof HTMLInputElement||input instanceof HTMLTextAreaElement))return;
+  if(!input.matches("#postText,[data-comment-input],[data-reply-input],.post-interactions-compose input"))return;
+  const caret=input.selectionStart??input.value.length;
+  const match=input.value.slice(0,caret).match(/(^|\s)@([\p{L}\p{N}_.-]{0,30})$/u);
+  clearTimeout(mentionSuggestTimer);
+  if(!match){closeMentionSuggest();return;}
+  const partial=match[2];
+  mentionSuggestTimer=setTimeout(async()=>{
+    const serial=++mentionSuggestSerial;
+    try{
+      const d=await api(`/api/users?token=${encodeURIComponent(token)}&q=${encodeURIComponent(partial)}`);
+      if(serial!==mentionSuggestSerial||document.activeElement!==input)return;
+      const users=(d.users||[]).filter(u=>u.username!==me?.username).slice(0,6);
+      closeMentionSuggest();
+      if(!users.length)return;
+      mentionSuggestBox=document.createElement("div");
+      mentionSuggestBox.className="atta-mention-suggest";
+      mentionSuggestBox.innerHTML=users.map(u=>
+        `<button type="button" data-mention-pick="${esc(u.username)}"><img src="${safeMediaSrc(u.avatar||avatarFallback(u.fullName||u.displayName||u.username))}" alt=""><span><strong>${esc(u.fullName||u.displayName||u.username)}</strong><small dir="ltr">@${esc(u.username)}</small></span></button>`).join("");
+      const rect=input.getBoundingClientRect();
+      mentionSuggestBox.style.left=Math.max(8,rect.left)+"px";
+      mentionSuggestBox.style.bottom=(window.innerHeight-rect.top+6)+"px";
+      mentionSuggestBox.style.width=Math.min(rect.width,340)+"px";
+      document.body.append(mentionSuggestBox);
+      mentionSuggestBox.querySelectorAll("[data-mention-pick]").forEach(btn=>{
+        btn.onmousedown=ev=>{ev.preventDefault();insertMention(input,btn.dataset.mentionPick);};
+      });
+    }catch{closeMentionSuggest();}
+  },220);
+});
+document.addEventListener("click",e=>{
+  if(mentionSuggestBox&&!e.target.closest(".atta-mention-suggest"))closeMentionSuggest();
+});
+if($("postMentionBtn")){
+  $("postMentionBtn").onclick=()=>{
+    const input=$("postText");
+    if(!input)return;
+    const caret=input.selectionStart??input.value.length;
+    const prefix=caret>0&&!/\s$/.test(input.value.slice(0,caret))?" ":"";
+    input.value=input.value.slice(0,caret)+prefix+"@"+input.value.slice(caret);
+    const pos=caret+prefix.length+1;
+    input.focus();input.setSelectionRange(pos,pos);
+    input.dispatchEvent(new Event("input",{bubbles:true}));
+  };
+}
+
 window.AttaWeb=Object.freeze({
   navigate:showPage,
   user:()=>({username:me?.username||"",role:me?.role||""}),
@@ -5582,7 +5990,7 @@ window.AttaWeb=Object.freeze({
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("/sw.js?v=14.17", { scope: "/" }).catch(() => {});
+      navigator.serviceWorker.register("/sw.js?v=14.64", { scope: "/" }).catch(() => {});
     });
   }
 

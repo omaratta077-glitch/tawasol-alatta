@@ -87,9 +87,9 @@ class ReelsViewerControlsTest {
         // so the first autoplay command can no longer be dropped.
         assertTrue(player.contains("window.__attaWantPlay"))
         assertTrue(player.contains("YT.PlayerState.CUED"))
-        // The 60% stretch, factor-3 shrunk YouTube UI and bottom rotate
+        // The 85% stretch, factor-3 shrunk YouTube UI and bottom rotate
         // button of the dedicated player stay untouched.
-        assertTrue(player.contains("window.innerHeight*0.6"))
+        assertTrue(player.contains("window.innerHeight*0.85"))
         assertTrue(player.contains("width:300%!important;height:300%!important"))
         assertTrue(player.contains("id=\"rotateBtn\""))
         assertFalse(player.contains("poster"))

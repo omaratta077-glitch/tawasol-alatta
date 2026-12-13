@@ -6,12 +6,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class YouTubeStretchTest {
-    @Test fun portraitPhoneFactorCoversSixtyPercentHeight() {
+    @Test fun portraitPhoneFactorCoversEightyFivePercentHeight() {
         // 1080x2340: الارتفاع الطبيعي 1080*9/16=607.5، والعامل يغطي
-        // 60% من 2340 أي 1404، متمركزًا مع خلفية مموّهة فوقه وتحته.
+        // 85% من 2340 أي 1989 بطلب عمر الأخير، بعرض كامل
+        // وخلفية مموّهة فوقه وتحته.
         val factor = attaYouTubeStretchFactor(1080f, 2340f)
-        assertEquals(1404f / 607.5f, factor, 0.001f)
-        assertEquals(1404f, 1080f * 9f / 16f * factor, 0.1f)
+        assertEquals(1989f / 607.5f, factor, 0.001f)
+        assertEquals(1989f, 1080f * 9f / 16f * factor, 0.1f)
     }
 
     @Test fun exact16x9NeedsNoStretch() {
@@ -29,8 +30,11 @@ class YouTubeStretchTest {
         assertTrue(stretched.contains("window.__attaStretch=1===1"))
         assertTrue(stretched.contains("height:56.25vw"))
         assertTrue(stretched.contains("scaleY("))
-        assertTrue(stretched.contains("window.innerHeight*0.6"))
+        assertTrue(stretched.contains("window.innerHeight*0.85"))
         assertTrue(stretched.contains("window.attaSetStretch"))
+        // عند ظهور التحكم السفلي يُرفع فيديو 85% حتى لا يتداخل الشريط
+        // مع أسفله (حجز 72px أسفل الشاشة).
+        assertTrue(stretched.contains("72-window.innerHeight*0.075"))
         // أيقونات ونصوص يوتيوب مخفية حتى لا تتشوه، والتحكم المخصص
         // غير الممدد يظهر في وضع التمديد فقط.
         assertTrue(stretched.contains("controls:0"))
@@ -89,10 +93,10 @@ class YouTubeStretchTest {
         assertTrue(controls.contains("id=\"pipBtn\""))
         assertTrue(html.contains("emit('PIP')"))
         assertTrue(html.contains("الرجوع للوضع الطولي"))
-        // عامل تصغير واجهة يوتيوب 3 والفيديو 60% طوليًا بلا تغيير.
+        // عامل تصغير واجهة يوتيوب 3 والفيديو 85% طوليًا بلا تغيير.
         assertTrue(html.contains("width:300%!important;height:300%!important"))
         assertTrue(html.contains("transform:scale(0.333333)"))
-        assertTrue(html.contains("window.innerHeight*0.6"))
+        assertTrue(html.contains("window.innerHeight*0.85"))
     }
 
     @Test fun iframeApiStallFallsBackToDirectEmbed() {
@@ -117,12 +121,12 @@ class YouTubeStretchTest {
         assertTrue(html.contains("emit('PLAYER_ERROR:'+String(data.info))"))
         assertTrue(html.contains("emit('ERROR:EMBED_TIMEOUT')"))
         assertTrue(html.contains("},12000);"))
-        // البديل بنفس #player: عامل تصغير الواجهة 3 والتمديد 60%
+        // البديل بنفس #player: عامل تصغير الواجهة 3 والتمديد 85%
         // وزرا التدوير/PiP كما هي، وبلا بوستر.
         assertTrue(html.contains("frame.id='player'"))
         assertTrue(html.contains("width:300%!important;height:300%!important"))
         assertTrue(html.contains("transform:scale(0.333333)"))
-        assertTrue(html.contains("window.innerHeight*0.6"))
+        assertTrue(html.contains("window.innerHeight*0.85"))
         assertTrue(html.contains("id=\"rotateBtn\""))
         assertTrue(html.contains("id=\"pipBtn\""))
         assertFalse(html.contains("poster"))

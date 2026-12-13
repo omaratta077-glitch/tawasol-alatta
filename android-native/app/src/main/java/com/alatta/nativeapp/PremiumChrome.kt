@@ -34,19 +34,20 @@ import androidx.compose.ui.unit.sp
 //
 // أسماء الثوابت تاريخية ومحفوظة لتوافق كل الاستدعاءات في الملفات الأخرى،
 // لكن القيم الآن هي ألوان واجهة الموقع البيضاء/الزرقاء (أسلوب فيسبوك).
-internal val PremiumGold = Color(0xFF1877F2) // الأزرق الأساسي
-// PremiumGoldLight كان نصًا/أيقونة على أسطح داكنة؛ الآن هو لون النص الأساسي
-// #050505 الآمن التباين على الأبيض والأسطح الفاتحة. لا يُستخدم على أسطح
-// داكنة: مواضع الفيديو/الريلز تستخدم الأبيض أو الأزرق صراحةً (انظر
-// PremiumReactionAction بالوضع العمودي).
-internal val PremiumGoldLight = Color(0xFF050505)
-internal val PremiumBackground = Color(0xFFF0F2F5)
-internal val PremiumPanel = Color(0xFFFFFFFF)
-internal val PremiumBorder = Color(0xFFCED0D4)
-internal val PremiumMuted = Color(0xFF65676B)
+// طبقة الألوان المركزية في Features3.kt (وضع ليلي/نهاري): الثوابت
+// التاريخية getters تقرأ حالة الثيم، فقراءتها أثناء التركيب تُعيد
+// تركيب الهيدر والتبويبات والبطاقات عند التبديل. لا تُستخدم ألوان
+// النص الأساسي على أسطح داكنة مقصودة: مواضع الفيديو/الريلز تستخدم
+// الأبيض أو الأزرق صراحةً (انظر PremiumReactionAction بالوضع العمودي).
+internal val PremiumGold: Color get() = attaBlue // الأزرق الأساسي
+internal val PremiumGoldLight: Color get() = attaTextColor
+internal val PremiumBackground: Color get() = attaBackground
+internal val PremiumPanel: Color get() = attaPanelColor
+internal val PremiumBorder: Color get() = attaBorderColor
+internal val PremiumMuted: Color get() = attaMutedColor
 
 // ألوان مساعدة خاصة بهذا الملف: خلفية الأزرار الدائرية وشارة الإشعارات.
-private val PremiumCircleButton = Color(0xFFE4E6EB)
+private val PremiumCircleButton: Color get() = attaCircleColor
 private val PremiumBadgeRed = Color(0xFFE41E3F)
 
 @Composable

@@ -20,13 +20,28 @@ internal fun postTextPreview(text: String): String = text.take(320).let {
     if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it
 }.lineSequence().take(6).joinToString("\n").trimEnd()
 
-/** معاينة موجز مدمجة؛ ويبقى النص الكامل الأصلي داخل قارئه الخاص. */
-@Composable internal fun PostTextContent(text: String, modifier: Modifier = Modifier, color: Color = Color(0xFF050505)) {
+/**
+ * معاينة موجز مدمجة؛ ويبقى النص الكامل الأصلي داخل قارئه الخاص.
+ * منشن @username أزرق قابل للنقر لبروفايل صاحبه (Features3.kt)،
+ * والنقر خارج المنشن على منشور طويل يفتح القارئ كما كان.
+ * اللون الافتراضي من طبقة الثيم فيتبع الوضع الليلي/النهاري.
+ */
+@Composable internal fun PostTextContent(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = PremiumGoldLight,
+    onProfile: ((String) -> Unit)? = null
+) {
     var reading by remember(text) { mutableStateOf(false) }
     val long = needsPostReader(text)
-    if (text.isNotBlank()) Column(modifier.then(if (long) Modifier.clickable { reading = true } else Modifier)) {
-        Text(if (long) postTextPreview(text) else text, color = color,
-            maxLines = if (long) 6 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
+    if (text.isNotBlank()) Column(modifier) {
+        AttaMentionText(
+            if (long) postTextPreview(text) else text,
+            color = color,
+            maxLines = if (long) 6 else Int.MAX_VALUE,
+            onProfile = onProfile,
+            onOtherClick = if (long) ({ reading = true }) else null
+        )
         if (long) TextButton(onClick = { reading = true }) { Text("قراءة المنشور كاملًا", color = PremiumGold) }
     }
     if (reading) Dialog(onDismissRequest = { reading = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -36,7 +51,12 @@ internal fun postTextPreview(text: String): String = text.take(320).let {
                 TextButton(onClick = { reading = false }) { Text("إغلاق", color = PremiumGold) }
             }
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                items(text.split("\n\n")) { paragraph -> Text(paragraph, color = Color(0xFF050505), fontSize = 18.sp) }
+                items(text.split("\n\n")) { paragraph ->
+                    AttaMentionText(paragraph, color = PremiumGoldLight, fontSize = 18.sp,
+                        onProfile = onProfile?.let { profile ->
+                            { username -> reading = false; profile(username) }
+                        })
+                }
             }
         }
     }
