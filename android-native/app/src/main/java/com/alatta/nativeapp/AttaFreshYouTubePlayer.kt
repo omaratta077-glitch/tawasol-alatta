@@ -523,6 +523,7 @@ internal fun AttaYouTubeSwipeStage(
         // طولي: حاوية بملء الشاشة والتمديد الرأسي داخل HTML المشغّل.
         // أفقي: الفيديو 16:9 في المنتصف بعرض لا يتجاوز ما يحفظ ظهوره كاملًا.
         val videoWidth = minOf(maxWidth, maxHeight * 16f / 9f)
+        val stageIsLandscape = maxWidth > maxHeight
         Box(
             when {
                 stretchToFill -> Modifier.fillMaxSize()
@@ -557,7 +558,7 @@ internal fun AttaYouTubeSwipeStage(
                     }
                     StageButton("تدوير الشاشة", {
                         val activity = context.mediaActivity()
-                        val landscape = maxWidth > maxHeight
+                        val landscape = stageIsLandscape
                         val target = if (landscape) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                             else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                         forcedOrientation = target
