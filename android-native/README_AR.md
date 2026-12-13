@@ -1,7 +1,7 @@
 # تواصل العطا — تطبيق أندرويد أصلي
 
 تطبيق **Kotlin + Jetpack Compose** أصلي بالكامل (ليس غلاف WebView للموقع)،
-الحزمة `com.alatta.nativeapp`، الإصدار الحالي `1.0.293` (versionCode ‏393)،
+الحزمة `com.alatta.nativeapp`، الإصدار الحالي `1.0.294` (versionCode ‏394)،
 minSdk ‏26 وtargetSdk ‏36.
 
 ## الميزات الحالية

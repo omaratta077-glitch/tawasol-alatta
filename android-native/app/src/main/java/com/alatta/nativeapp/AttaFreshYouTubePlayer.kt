@@ -38,8 +38,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogWindowProvider
@@ -52,13 +50,16 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 
 /**
- * عامل التمديد الرأسي لملء شاشة طولية بفيديو 16:9 من دون قصّ الجوانب:
- * الارتفاع المطلوب مقسومًا على ارتفاع الفيديو الطبيعي عند العرض الكامل.
- * شاشة 16:9 أو أعرض تعطي 1 (لا تمديد)، و1080x2340 تعطي نحو 3.85.
+ * عامل التمديد الرأسي لفيديو 16:9 على شاشة طولية من دون قصّ الجوانب:
+ * يغطي الفيديو 80% من ارتفاع الشاشة متمركزًا رأسيًا (بطلب عمر، حتى
+ * يظبط الشكل شوية)، وتظهر الخلفية المموّهة في 10% فوقه و10% تحته.
+ * شاشة 16:9 أو أعرض تعطي 1 (لا تمديد ولا انكماش)، و1080x2340 تعطي
+ * نحو 3.08. في أي شاشة طولية فعلية (الارتفاع أكبر من العرض) العامل
+ * أكبر من 1.42 دائمًا، فلا يقل عن 1 إلا في الأفقي حيث لا تمديد أصلًا.
  */
 internal fun attaYouTubeStretchFactor(width: Float, height: Float): Float {
     if (width <= 0f || height <= 0f) return 1f
-    return (height / (width * 9f / 16f)).coerceAtLeast(1f)
+    return (height * 0.8f / (width * 9f / 16f)).coerceAtLeast(1f)
 }
 
 /** مشغّل مستقل يستخدم YouTube IFrame API الرسمي فقط. لا يفتح صفحة العطا أو جسر YouTube القديم. */
@@ -78,12 +79,20 @@ html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}
 #stage{position:absolute;inset:0}
 #player{width:100%;height:100%}
 iframe{width:100%!important;height:100%!important;display:block;border:0}
-/* تمديد رأسي حقيقي بطلب عمر: عنصر 16:9 بعرض الشاشة كاملًا في المنتصف
-   يُمدَّد بـ scaleY حتى يغطي الارتفاع كاملًا من دون قصّ الجوانب؛ الصورة
-   وأزرار تحكم يوتيوب تتمدد معه. المتصفح يحوّل إحداثيات اللمس مع
-   CSS transform، فيبقى النقر وسحب شريط التقدم في مواضعهما الظاهرة. */
+/* تمديد رأسي بطلب عمر: عنصر 16:9 بعرض الشاشة كاملًا في المنتصف
+   يُمدَّد بـ scaleY حتى يغطي 80% من الارتفاع من دون قصّ الجوانب،
+   وتظهر الخلفية المموّهة فوقه وتحته. أيقونات ونصوص يوتيوب مخفية
+   (controls:0) حتى لا تتشوه مع التمديد؛ التحكم المخصص أسفل الصفحة
+   خارج #stage فلا يتمدد أبدًا. */
 body.stretch #stage{inset:auto;left:0;top:50%;width:100%;height:56.25vw;transform-origin:center center}
-</style></head><body><div id="stage"><div id="player"></div></div>
+#tap{position:absolute;inset:0;z-index:2;background:transparent}
+#controls{display:none;position:absolute;left:12px;right:12px;bottom:16px;z-index:3;direction:ltr;align-items:center;gap:10px;padding:8px 12px;border-radius:14px;background:rgba(0,0,0,.45);color:#fff;font:13px system-ui,sans-serif}
+body.stretch #controls{display:flex}
+#playBtn{flex:none;width:38px;height:38px;border:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:15px;line-height:1}
+#seek{flex:1;min-width:0;accent-color:#f03}
+#time{flex:none;font-variant-numeric:tabular-nums;white-space:nowrap}
+</style></head><body><div id="stage"><div id="player"></div></div><div id="tap"></div>
+<div id="controls"><button id="playBtn" type="button" aria-label="تشغيل أو إيقاف">▶</button><input id="seek" type="range" min="0" max="0" step="0.1" value="0" aria-label="تقديم الفيديو"><span id="time">0:00 / 0:00</span></div>
 <script>
 'use strict';
 (function(){
@@ -91,9 +100,26 @@ body.stretch #stage{inset:auto;left:0;top:50%;width:100%;height:56.25vw;transfor
  window.__attaPlayer=null;
  window.__attaCurrentId='$id';
  window.__attaPendingId=null;
+ window.__attaPlaying=false;
+ window.__attaScrubbing=false;
+ const fmt=function(sec){sec=Math.max(0,Math.floor(sec||0));const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=sec%60;const mm=h?String(m).padStart(2,'0'):String(m);return (h?h+':':'')+mm+':'+String(x).padStart(2,'0')};
+ const refreshControls=function(){
+   const btn=document.getElementById('playBtn'),seek=document.getElementById('seek'),time=document.getElementById('time');
+   if(!btn||!seek||!time)return;
+   btn.textContent=window.__attaPlaying?'❚❚':'▶';
+   const p=window.__attaPlayer;let cur=0,dur=0;
+   if(p){try{cur=p.getCurrentTime()||0;dur=p.getDuration()||0}catch(_){}}
+   if(!window.__attaScrubbing){seek.max=dur;seek.value=Math.min(cur,dur||cur)}
+   time.textContent=fmt(window.__attaScrubbing?Number(seek.value):cur)+' / '+fmt(dur);
+ };
+ window.attaToggle=function(){
+   const p=window.__attaPlayer;if(!p)return;
+   try{if(window.__attaPlaying)p.pauseVideo();else p.playVideo()}catch(_){}
+ };
  window.attaSwitchVideo=function(nextId){
    if(!/^[A-Za-z0-9_-]{11}$/.test(nextId) || nextId===window.__attaCurrentId)return;
    window.__attaCurrentId=nextId;
+   window.__attaPlaying=false;refreshControls();
    const player=window.__attaPlayer;
    if(!player){window.__attaPendingId=nextId;return;}
    try{player.loadVideoById(nextId)}catch(_){emit('ERROR:PLAYER_SWITCH')}
@@ -108,7 +134,7 @@ body.stretch #stage{inset:auto;left:0;top:50%;width:100%;height:56.25vw;transfor
    const stage=document.getElementById('stage');
    if(!stage)return;
    if(window.__attaStretch && window.innerHeight>window.innerWidth){
-     const factor=Math.max(1,window.innerHeight/(window.innerWidth*9/16));
+     const factor=Math.max(1,window.innerHeight*0.8/(window.innerWidth*9/16));
      document.body.classList.add('stretch');
      stage.style.transform='translateY(-50%) scaleY('+factor+')';
    }else{
@@ -122,18 +148,31 @@ body.stretch #stage{inset:auto;left:0;top:50%;width:100%;height:56.25vw;transfor
  };
  window.addEventListener('resize',window.attaApplyStretch);
  window.attaApplyStretch();
+ document.getElementById('tap').addEventListener('click',window.attaToggle);
+ document.getElementById('playBtn').addEventListener('click',window.attaToggle);
+ const seekEl=document.getElementById('seek');
+ seekEl.addEventListener('input',function(){window.__attaScrubbing=true;refreshControls()});
+ seekEl.addEventListener('change',function(){
+   const p=window.__attaPlayer,target=Number(seekEl.value);
+   window.__attaScrubbing=false;
+   if(p){try{p.seekTo(target,true)}catch(_){}}
+   refreshControls();
+ });
+ window.setInterval(refreshControls,500);
+ refreshControls();
  window.onYouTubeIframeAPIReady=function(){
    try {
      window.__attaPlayer=new YT.Player('player',{
        videoId:'$id',
        width:'100%',height:'100%',
-       playerVars:{playsinline:1,controls:1,rel:0,autoplay:$autoPlayFlag,fs:1,origin:'$origin',enablejsapi:1},
+       playerVars:{playsinline:1,controls:0,modestbranding:1,rel:0,iv_load_policy:3,autoplay:$autoPlayFlag,fs:0,disablekb:1,origin:'$origin',enablejsapi:1},
        events:{
          onReady:function(){emit('FRAME_LOADED');if($autoPlayFlag===1){try{window.__attaPlayer.playVideo()}catch(_){}}if(window.__attaPendingId){const next=window.__attaPendingId;window.__attaPendingId=null;try{window.__attaPlayer.loadVideoById(next)}catch(_){emit('ERROR:PLAYER_SWITCH')}}},
          onStateChange:function(e){
-           if(e.data===YT.PlayerState.PLAYING)emit('PLAYING');
-           else if(e.data===YT.PlayerState.PAUSED)emit('PAUSED');
-           else if(e.data===YT.PlayerState.ENDED)emit('ENDED');
+           if(e.data===YT.PlayerState.PLAYING){window.__attaPlaying=true;emit('PLAYING')}
+           else if(e.data===YT.PlayerState.PAUSED){window.__attaPlaying=false;emit('PAUSED')}
+           else if(e.data===YT.PlayerState.ENDED){window.__attaPlaying=false;emit('ENDED')}
+           refreshControls();
          },
          onError:function(e){emit('PLAYER_ERROR:'+String(e.data))}
        }
@@ -163,7 +202,7 @@ internal fun AttaFreshYouTubePlayer(
     // والسحب الرأسي فوق الفيديو يتنقل بين الفيديوهات دون حجب سحب شريط التقدم الأفقي.
     autoPlay: Boolean = false,
     verticalSwipeDrag: Boolean = false,
-    // تمديد رأسي لملء الشاشة الطولية بلا قصّ (شاشة السحب فقط، بطلب عمر).
+    // تمديد رأسي لـ80% من الشاشة الطولية بلا قصّ (شاشة السحب فقط، بطلب عمر).
     stretchToFill: Boolean = false
 ) {
     val safeId = id.takeIf { Regex("[A-Za-z0-9_-]{11}").matches(it) } ?: return
@@ -286,7 +325,7 @@ internal fun AttaFreshYouTubePlayer(
     val compact=LocalConfiguration.current.screenHeightDp < 480
     BoxWithConstraints(if(portrait || stretchToFill)Modifier.fillMaxSize() else Modifier.fillMaxWidth()){
         // مشغّل السحب الطولي: سطح بملء الشاشة والفيديو ممدَّد رأسيًا
-        // داخل HTML ليغطي الارتفاع كاملًا بعرض كامل دون قصّ الجوانب.
+        // داخل HTML ليغطي 80% من الارتفاع بعرض كامل دون قصّ الجوانب.
         val surface = when {
             stretchToFill -> Modifier.fillMaxSize()
             portrait -> Modifier.fillMaxSize()
@@ -351,10 +390,11 @@ internal fun attaYouTubeVideoIdFromUrl(value: String): String? {
 /**
  * مشغّل قسم يوتيوب مثل الموقع (openSwipePlayer في youtube-section.js):
  * الضغطة على نتيجة تفتح هذا المشغّل بملء الشاشة ويبدأ التشغيل فورًا.
- * بطلب عمر: في الوضع الطولي يتمدد الفيديو رأسيًا لملء الشاشة كلها
- * بعرض كامل دون قصّ الجوانب (الصورة ولوحة التحكم تتشوهان طوليًا)،
- * وخلفه صورة مصغّرة مموّهة تظهر فقط أثناء سحب التنقل، والعنوان والقناة
- * أسفل الشاشة فوق الفيديو، وزر × أعلى الشاشة. في الوضع الأفقي لا
+ * بطلب عمر: في الوضع الطولي يتمدد الفيديو رأسيًا ليغطي 80% من
+ * ارتفاع الشاشة متمركزًا، بعرض كامل دون قصّ الجوانب، وخلفه صورة
+ * مصغّرة مموّهة تظهر في الشريطين فوقه وتحته وأثناء سحب التنقل.
+ * أيقونات ونصوص يوتيوب مخفية، والتحكم بسيط غير ممدد أسفل الشاشة،
+ * ولا عنوان ولا اسم قناة من التطبيق؛ زر × فقط أعلى الشاشة. في الوضع الأفقي لا
  * تمديد: 16:9 في المنتصف فوق الخلفية المموّهة كما كان.
  * السحب لأعلى ينتقل للفيديو التالي ولأسفل للسابق (مثل تمرير الموقع
  * scroll-snap)، سواء بدأ السحب فوق الفيديو نفسه أو فوق الخلفية المموّهة.
@@ -450,7 +490,7 @@ internal fun AttaYouTubeSwipeStage(
         val stretchToFill = swipeActive && maxHeight > maxWidth
         if (swipeActive && current != null && current.thumbnail.isNotBlank()) {
             // خلفية الموقع: blur(28px) brightness(.55) scale(1.2).
-            // تبقى خلف الفيديو الممدَّد فلا تظهر إلا أثناء سحب التنقل.
+            // تظهر في الشريطين فوق الفيديو (80% ارتفاع) وتحته وأثناء سحب التنقل.
             AsyncImage(
                 model = current.thumbnail,
                 contentDescription = null,
@@ -485,26 +525,6 @@ internal fun AttaYouTubeSwipeStage(
                     contentAlignment = Alignment.Center
                 ) {
                     Text("×", color = Color.White, fontSize = 26.sp, lineHeight = 26.sp)
-                }
-                if (current != null) {
-                    Column(
-                        Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                            .offset { IntOffset(0, dragOffset.roundToInt()) }
-                            .padding(horizontal = 16.dp, vertical = 28.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            current.title.ifBlank { "فيديو" }, color = Color.White,
-                            fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis
-                        )
-                        if (current.channel.isNotBlank()) {
-                            Text(
-                                current.channel, color = Color.White, fontSize = 13.sp,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
                 }
             }
         } else if (!pipMode) {
