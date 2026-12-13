@@ -25,49 +25,91 @@ internal object CallWindow {
     }.getOrDefault(false)
 }
 
-/** الأبعاد والألوان والشعار وترتيب الأزرار RTL مطابقة لبطاقة التطبيق. */
+/**
+ * كرت الاتصال الموحّد الأسود/الذهبي (#050709/#E6B94E) للتراكب وشاشة القفل،
+ * مطابق لحوار التطبيق وتخطيط الإشعار: حرف المتصل في دائرة بإطار ذهبي، اسم
+ * كبير، نوع المكالمة بأيقونة، وزرا رد/رفض متساويان بارتفاع 56dp.
+ */
 internal fun callWindowCard(context: Context, call: PushCall, answer: () -> Unit, reject: () -> Unit): View {
     fun dp(n: Int) = (n * context.resources.displayMetrics.density).toInt()
-    fun shape(color: Int, radius: Int, outlined: Boolean = false) = GradientDrawable().apply {
+    fun shape(color: Int, radius: Int, strokeColor: Int? = null, strokeDp: Int = 1) = GradientDrawable().apply {
         setColor(color)
         cornerRadius = dp(radius).toFloat()
-        if (outlined) setStroke(dp(1), 0xFF1877F2.toInt())
+        if (strokeColor != null) setStroke(dp(strokeDp), strokeColor)
     }
+    val gold = 0xFFE6B94E.toInt()
+    val name = call.displayName.ifBlank { "مستخدم" }
     return LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
-        setPadding(dp(12), dp(12), dp(12), dp(12))
-        background = shape(0xF2202638.toInt(), 18, outlined = true)
+        gravity = Gravity.CENTER_HORIZONTAL
+        setPadding(dp(18), dp(18), dp(18), dp(18))
+        background = shape(0xFF050709.toInt(), 24, gold)
         elevation = dp(10).toFloat()
-        addView(LinearLayout(context).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            addView(ImageView(context).apply {
-                setImageResource(R.drawable.logo_premium); contentDescription = "AL-ATTA MEDIA"
-            }, LinearLayout.LayoutParams(dp(36), dp(36)))
-            addView(LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(TextView(context).apply {
-                    text = if (call.type == "video") "مكالمة فيديو واردة" else "مكالمة صوتية واردة"
-                    textSize = 12f; setTextColor(Color.WHITE)
-                })
-                addView(TextView(context).apply {
-                    text = call.displayName.ifBlank { "مستخدم" }; textSize = 18f
-                    setTextColor(Color.WHITE); setTypeface(typeface, Typeface.BOLD)
-                    maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
-                })
-            }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
-        }, LinearLayout.LayoutParams(-1, -2))
-        addView(LinearLayout(context).apply {
-            fun action(label: String, color: Int, click: () -> Unit) = TextView(context).apply {
-                text = label; textSize = 15f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-                minHeight = dp(44); isClickable = true; isFocusable = true
-                background = shape(color, 16); setOnClickListener { click() }
-                setTypeface(typeface, Typeface.BOLD)
+        // دائرة حرف المتصل بإطار ذهبي (أو الشعار عند غياب الاسم).
+        addView(FrameLayout(context).apply {
+            background = GradientDrawable().apply {
+                this.shape = GradientDrawable.OVAL
+                setColor(0xFF10151C.toInt())
+                setStroke(dp(2), gold)
             }
-            addView(action("رد", 0xFF239B56.toInt(), answer), LinearLayout.LayoutParams(0, dp(44), 1f))
-            addView(Space(context), LinearLayout.LayoutParams(dp(8), 1))
-            addView(action("رفض", 0xFFD32F2F.toInt(), reject), LinearLayout.LayoutParams(0, dp(44), 1f))
+            if (call.displayName.isNotBlank()) {
+                addView(TextView(context).apply {
+                    text = call.displayName.trim().take(1)
+                    textSize = 32f; setTextColor(gold); gravity = Gravity.CENTER
+                    setTypeface(typeface, Typeface.BOLD)
+                    contentDescription = name
+                }, FrameLayout.LayoutParams(-1, -1))
+            } else {
+                addView(ImageView(context).apply {
+                    setImageResource(R.drawable.logo_premium); contentDescription = "AL-ATTA MEDIA"
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    val pad = dp(14); setPadding(pad, pad, pad, pad)
+                }, FrameLayout.LayoutParams(-1, -1))
+            }
+        }, LinearLayout.LayoutParams(dp(80), dp(80)))
+        addView(TextView(context).apply {
+            text = name; textSize = 23f; setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER; setTypeface(typeface, Typeface.BOLD)
+            maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        addView(LinearLayout(context).apply {
+            gravity = Gravity.CENTER
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            addView(ImageView(context).apply {
+                setImageResource(if (call.type == "video") R.drawable.atta_ic_video else R.drawable.atta_ic_phone)
+                setColorFilter(gold); contentDescription = null
+            }, LinearLayout.LayoutParams(dp(19), dp(19)))
+            addView(TextView(context).apply {
+                text = if (call.type == "video") "مكالمة فيديو واردة" else "مكالمة صوتية واردة"
+                textSize = 14f; setTextColor(gold)
+            }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+        addView(LinearLayout(context).apply {
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            fun action(label: String, icon: Int, color: Int, click: () -> Unit) = LinearLayout(context).apply {
+                gravity = Gravity.CENTER
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+                minimumHeight = dp(56)
+                isClickable = true; isFocusable = true
+                contentDescription = label
+                background = shape(color, 16)
+                setOnClickListener { click() }
+                addView(ImageView(context).apply {
+                    setImageResource(icon); setColorFilter(Color.WHITE); contentDescription = null
+                }, LinearLayout.LayoutParams(dp(22), dp(22)))
+                addView(TextView(context).apply {
+                    text = label; textSize = 16f; setTextColor(Color.WHITE)
+                    gravity = Gravity.CENTER; setTypeface(typeface, Typeface.BOLD)
+                    isClickable = true; setOnClickListener { click() }
+                }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
+            }
+            addView(action("رد", R.drawable.atta_ic_phone, 0xFF1E9E57.toInt(), answer),
+                LinearLayout.LayoutParams(0, dp(56), 1f))
+            addView(Space(context), LinearLayout.LayoutParams(dp(12), 1))
+            addView(action("رفض", R.drawable.atta_ic_phone_off, 0xFFD32F2F.toInt(), reject),
+                LinearLayout.LayoutParams(0, dp(56), 1f))
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
     }
 }
 
@@ -110,8 +152,10 @@ class IncomingCallOverlayService : Service() {
     override fun onBind(intent: Intent?) = null
     override fun onCreate() { super.onCreate(); current = this }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val invitation = intent?.let(PushCall::fromIntent)
-        if (invitation == null || AttaPush.pendingIncoming(this)?.callId != invitation.callId || !AttaPush.canNotify(this)) {
+        val hint = intent?.let(PushCall::fromIntent)
+        // pending المخزّنة هي المرجع للاسم والنوع؛ إضافات Intent مجرد تلميح.
+        val invitation = hint?.let { AttaPush.pendingIncoming(this)?.takeIf { stored -> stored.callId == it.callId } }
+        if (invitation == null || !AttaPush.canNotify(this)) {
             stopSelf(); return START_NOT_STICKY
         }
         // التطبيق المفتوح يملك نافذة الرد/الرفض. لا تُنشئ بطاقة عائمة ثانية.
@@ -168,16 +212,28 @@ class IncomingCallLockActivity : Activity() {
     private var call: PushCall? = null
     private val check = object : Runnable {
         override fun run() {
-            if (AttaPush.pendingIncoming(this@IncomingCallLockActivity)?.callId != call?.callId ||
-                !(getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked) finish()
-            else handler.postDelayed(this, 300)
+            val invitation = call
+            when {
+                invitation == null ||
+                    AttaPush.pendingIncoming(this@IncomingCallLockActivity)?.callId != invitation.callId ->
+                    finish()
+                // زال القفل والمكالمة ما زالت معلّقة: افتح التطبيق على المكالمة
+                // بدل الاختفاء الصامت حتى لا تضيع الدعوة.
+                !(getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked -> {
+                    startActivity(AttaPush.intentFor(this@IncomingCallLockActivity, invitation, AttaPush.ACTION_VIEW))
+                    finish()
+                }
+                else -> handler.postDelayed(this, 300)
+            }
         }
     }
     override fun onCreate(state: Bundle?) { super.onCreate(state); show(intent) }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); show(intent) }
     private fun show(intent: Intent) {
-        val invitation = PushCall.fromIntent(intent)
-        if (invitation == null || AttaPush.pendingIncoming(this)?.callId != invitation.callId) { finish(); return }
+        val hint = PushCall.fromIntent(intent)
+        // pending المخزّنة هي المرجع للاسم والنوع؛ إضافات Intent مجرد تلميح.
+        val invitation = hint?.let { AttaPush.pendingIncoming(this)?.takeIf { stored -> stored.callId == it.callId } }
+        if (invitation == null) { finish(); return }
         call = invitation
         if (!(getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked) {
             startActivity(AttaPush.intentFor(this, invitation, AttaPush.ACTION_VIEW)); finish(); return

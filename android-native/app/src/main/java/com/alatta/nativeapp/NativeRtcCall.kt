@@ -66,6 +66,62 @@ import java.net.URLEncoder
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
+// ---- منطق مكالمة قابل للعزل والاختبار (أسباب/مهلات/تنسيق) ----
+internal const val CALL_NO_RING_TIMEOUT_MS = 25_000L
+internal const val CALL_RINGING_TIMEOUT_MS = 55_000L
+internal const val ICE_DISCONNECT_GRACE_MS = 9_000L
+internal const val MAX_ICE_RESTART_ATTEMPTS = 3
+internal const val CALL_END_MESSAGE_MS = 2_000L
+
+/** رسالة عربية واضحة لكل سبب رفض مميز يصل من الطرف الآخر. */
+internal fun callRejectMessage(reason: String): String = when (reason.trim().lowercase()) {
+    "busy" -> "الطرف الآخر مشغول في مكالمة أخرى"
+    "permission-denied" -> "لم يسمح الطرف الآخر بالميكروفون أو الكاميرا، فتعذرت المكالمة"
+    "error" -> "حدث خطأ عند الطرف الآخر فتعذرت المكالمة"
+    else -> "تم رفض المكالمة"
+}
+
+/** مهلة عدم الرد من أول start(): أقصر إن لم يصل رنين إطلاقًا. */
+internal fun callNoAnswerDeadlineMs(startAtMs: Long, ringingReceived: Boolean): Long =
+    startAtMs + if (ringingReceived) CALL_RINGING_TIMEOUT_MS else CALL_NO_RING_TIMEOUT_MS
+
+internal fun callNoAnswerMessage(incoming: Boolean, ringingReceived: Boolean): String = when {
+    incoming -> "تعذر إتمام الاتصال بالمتصل"
+    ringingReceived -> "لم يتم الرد على المكالمة"
+    else -> "لا رد — قد يكون الطرف الآخر غير متصل الآن"
+}
+
+/** مدة المكالمة: mm:ss ثم h:mm:ss بعد ساعة. */
+internal fun formatCallDuration(totalSeconds: Int): String {
+    val t = totalSeconds.coerceAtLeast(0)
+    return if (t >= 3600) "%d:%02d:%02d".format(t / 3600, (t % 3600) / 60, t % 60)
+    else "%02d:%02d".format(t / 60, t % 60)
+}
+
+/** المتصل فقط يبدأ إعادة التفاوض، وبحد أقصى ثلاث محاولات لكل انقطاع. */
+internal fun shouldAttemptIceRestart(isCaller: Boolean, attemptsSoFar: Int, ended: Boolean): Boolean =
+    !ended && isCaller && attemptsSoFar < MAX_ICE_RESTART_ATTEMPTS
+
+internal fun callMediaPermissionMessage(type: String): String =
+    if (type == "video") "يجب السماح للتطبيق بالكاميرا والميكروفون لإجراء مكالمة الفيديو"
+    else "يجب السماح للتطبيق بالميكروفون لإجراء المكالمة الصوتية"
+
+/** نص فشل بدء المكالمة حسب نوعها، بلا مصطلحات تقنية للمستخدم. */
+internal fun callStartFailureMessage(type: String, detail: String?): String {
+    val d = detail.orEmpty()
+    return when {
+        d.contains("السماح") || d.contains("permission", true) -> callMediaPermissionMessage(type)
+        d.contains("الكاميرا غير متاحة") -> "الكاميرا غير متاحة الآن — جرّب مكالمة صوتية أو أعد المحاولة"
+        else -> if (type == "video") "تعذر بدء مكالمة الفيديو — تحقق من الاتصال وحاول مجددًا"
+            else "تعذر بدء المكالمة الصوتية — تحقق من الاتصال وحاول مجددًا"
+    }
+}
+
+/** حالات تستحق كبسولة مرئية دائمة أعلى الشاشة حتى أثناء الفيديو القائم. */
+internal fun isCallAlertStatus(status: String): Boolean =
+    listOf("إعادة الاتصال", "ضعيف", "انقطع", "فشل", "تعذر", "لم يتم الرد", "لا رد",
+        "مشغول", "رفض", "انتهت المكالمة", "غير متاح").any { status.contains(it) }
+
 /**
  * تنفيذ مكالمة WebRTC أصلي مخصص لنظام Android.
  * لا تُحمّل هنا صفحة HTML أو WebView أو Canvas أو صفحة مكالمات الموقع.
@@ -197,6 +253,17 @@ internal class NativeRtcCall(
     private var videoSender: RtpSender? = null
     private var pollJob: Job? = null
     private var callTimeoutJob: Job? = null
+    private var startAtMs = 0L
+    @Volatile private var ringingReceived = false
+    private var finishing = false
+    // إعادة اتصال ICE: المتصل فقط يرسل offer جديدًا بـIceRestart.
+    private var reconnecting = false
+    private var restartAttempts = 0
+    private var restartInFlight = false
+    private var disconnectGraceJob: Job? = null
+    private var restartWatchdogJob: Job? = null
+    @Volatile private var lastIceState: PeerConnection.IceConnectionState? = null
+    @Volatile private var lastConnectionState: PeerConnection.PeerConnectionState? = null
     private var speaker = session.type == "video"
     private var routeChosenByUser = false
     private var audioRouteReady = false
@@ -242,9 +309,14 @@ internal class NativeRtcCall(
     fun start() {
         if (started || ended) return
         started = true
+        startAtMs = System.currentTimeMillis()
+        // مهلة عدم الرد تبدأ من أول start() لا من اكتمال التهيئة،
+        // حتى لا تبقى مكالمة زومبي إن علقت التهيئة أو لم يرد الطرف الآخر.
+        scheduleNoAnswerTimeout()
         scope.launch {
             try {
-                report("جارٍ تشغيل الكاميرا والميكروفون...")
+                report(if (session.type == "video") "جارٍ تشغيل الكاميرا والميكروفون..."
+                    else "جارٍ تشغيل الميكروفون...")
                 // ابدأ طلب الشبكة بالتوازي مع تهيئة الكاميرا؛ وغالبًا يُخدم من التهيئة المسبقة.
                 val pendingServers = async(Dispatchers.IO) { loadIceServers() }
                 initializeNativeMedia()
@@ -261,30 +333,61 @@ internal class NativeRtcCall(
                     report("جارٍ الاتصال...")
                     sendSignal("call-request")
                 }
-                callTimeoutJob = scope.launch {
-                    delay(55000L)
-                    if (!ended && peer?.connectionState() != PeerConnection.PeerConnectionState.CONNECTED) {
-                        report("لم يتم الرد أو تعذر اتصال الوسائط")
-                        hangup()
-                    }
-                }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (e: Exception) {
-                report("تعذر بدء المكالمة: ${e.message?.take(90) ?: "خطأ في الوسائط"}")
-                // أبقِ عناصر التحكم الأصلية ظاهرة حتى يستطيع المستخدم إنهاء المكالمة.
+                if (ended) return@launch
+                // لا مكالمة زومبي: أخبر الطرف الآخر بأفضل جهد ثم أغلق
+                // بعد بقاء رسالة النهاية ظاهرة نحو ثانيتين.
+                report(callStartFailureMessage(session.type, e.message))
+                callTimeoutJob?.cancel()
+                if (session.incoming) endWithSignalBestEffort("call-reject", "error")
+                else endWithSignalBestEffort("hangup", null)
             }
+        }
+    }
+
+    private fun scheduleNoAnswerTimeout() {
+        callTimeoutJob = scope.launch {
+            while (true) {
+                val remaining = callNoAnswerDeadlineMs(startAtMs, ringingReceived) -
+                    System.currentTimeMillis()
+                if (remaining <= 0L) break
+                delay(remaining)
+                // وصل الرنين أثناء الانتظار؟ مدد للمهلة الكاملة من البداية.
+                if (!ringingReceived || mediaConnected.get()) break
+            }
+            if (!ended && !mediaConnected.get() &&
+                peer?.connectionState() != PeerConnection.PeerConnectionState.CONNECTED) {
+                report(callNoAnswerMessage(session.incoming, ringingReceived))
+                endWithSignalBestEffort("hangup", null)
+            }
+        }
+    }
+
+    /** أرسل إشارة إنهاء بأفضل جهد ثم أغلق بعد مهلة قراءة الرسالة. */
+    private fun endWithSignalBestEffort(kind: String, reason: String?) {
+        scope.launch {
+            withTimeoutOrNull(1200L) {
+                runCatching {
+                    if (reason == null) sendSignal(kind)
+                    else sendSignal(kind, JSONObject().put("reason", reason))
+                }
+            }
+            finishAfterDelay()
         }
     }
 
     private fun initializeNativeMedia() {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ||
             (session.type == "video" && ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)) {
-            error("يجب السماح للتطبيق بالكاميرا والميكروفون")
+            error(callMediaPermissionMessage(session.type))
         }
         factory = mediaFactory(context, egl)
         val pf = requireNotNull(factory)
         audioSource = pf.createAudioSource(MediaConstraints())
         localAudio = pf.createAudioTrack("atta-audio", audioSource)
+        // الخصوصية: كتم مبكر قبل إنشاء التراك يجب أن ينعكس عليه فورًا.
+        localAudio?.setEnabled(!muted)
         if (session.type == "video") {
             val enumerator = if (Camera2Enumerator.isSupported(context)) Camera2Enumerator(context)
                 else Camera1Enumerator(false)
@@ -299,7 +402,8 @@ internal class NativeRtcCall(
             helper = SurfaceTextureHelper.create("AttaCamera", egl.eglBaseContext)
             capture.initialize(helper, context, requireNotNull(videoSource).capturerObserver)
             localVideo = pf.createVideoTrack("atta-video", videoSource)
-            localVideo?.setEnabled(true)
+            // إيقاف كاميرا مبكر قبل إنشاء التراك يجب أن ينعكس عليه فورًا.
+            localVideo?.setEnabled(!cameraOff)
             localVideo?.addSink(localFrameProbe)
             localView?.let { localVideo?.addSink(it) }
             // يخدم التقاط كاميرا أصلي واحد كلاً من PiP ومرسل WebRTC.
@@ -370,33 +474,29 @@ internal class NativeRtcCall(
         audioRouteChanged(speaker)
     }
 
-    private suspend fun loadIceServers(): List<PeerConnection.IceServer> {
+    private suspend fun loadIceServers(fresh: Boolean = false): List<PeerConnection.IceServer> {
+        if (fresh) clearIceCache()
         return try {
             parseRtcIceServers(turnCredentials(token))
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) {
-            // يحافظ البديل المباشر عبر STUN على الصوت والفيديو في الشبكات المفتوحة.
-            report("TURN غير متاح — جارٍ تجربة STUN")
+            // يحافظ البديل المباشر على الصوت والفيديو في الشبكات المفتوحة،
+            // من دون مصطلحات تقنية في رسالة المستخدم.
             fallbackRtcIceServers()
         }
     }
 
     private fun createPeer(ice: List<PeerConnection.IceServer>) {
-        val options = PeerConnection.RTCConfiguration(ice).apply {
-            sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
-            bundlePolicy = PeerConnection.BundlePolicy.MAXBUNDLE
-            rtcpMuxPolicy = PeerConnection.RtcpMuxPolicy.REQUIRE
-            iceCandidatePoolSize = 2
-        }
+        val options = rtcConfiguration(ice)
         peer = requireNotNull(factory).createPeerConnection(options, object : PeerConnection.Observer {
             override fun onSignalingChange(state: PeerConnection.SignalingState?) {}
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) {
+                lastIceState = state
                 when (state) {
                     PeerConnection.IceConnectionState.CONNECTED,
-                    PeerConnection.IceConnectionState.COMPLETED -> confirmMediaConnected()
-                    PeerConnection.IceConnectionState.FAILED -> scope.launch {
-                        report("فشل اتصال الوسائط — راجع إعداد TURN")
-                    }
+                    PeerConnection.IceConnectionState.COMPLETED -> onTransportConnected()
+                    PeerConnection.IceConnectionState.DISCONNECTED -> onTransportDisconnected()
+                    PeerConnection.IceConnectionState.FAILED -> onTransportFailed()
                     else -> Unit
                 }
             }
@@ -427,10 +527,11 @@ internal class NativeRtcCall(
                 (transceiver?.receiver?.track() as? VideoTrack)?.let(::attachRemoteTrack)
             }
             override fun onConnectionChange(state: PeerConnection.PeerConnectionState?) {
+                lastConnectionState = state
                 when (state) {
-                    PeerConnection.PeerConnectionState.CONNECTED -> confirmMediaConnected()
-                    PeerConnection.PeerConnectionState.DISCONNECTED -> scope.launch { report("الاتصال ضعيف — جارٍ إعادة المحاولة") }
-                    PeerConnection.PeerConnectionState.FAILED -> scope.launch { report("تعذر توصيل الوسائط — تحقق من TURN") }
+                    PeerConnection.PeerConnectionState.CONNECTED -> onTransportConnected()
+                    PeerConnection.PeerConnectionState.DISCONNECTED -> onTransportDisconnected()
+                    PeerConnection.PeerConnectionState.FAILED -> onTransportFailed()
                     else -> Unit
                 }
             }
@@ -440,6 +541,135 @@ internal class NativeRtcCall(
         if (session.type == "video") peer?.setBitrate(null, 300_000, 750_000)
         applyVideoPolicy()
     }
+
+    private fun onTransportConnected() {
+        disconnectGraceJob?.cancel(); disconnectGraceJob = null
+        restartWatchdogJob?.cancel(); restartWatchdogJob = null
+        val wasReconnecting = reconnecting
+        reconnecting = false; restartInFlight = false; restartAttempts = 0
+        confirmMediaConnected()
+        if (wasReconnecting && !ended) scope.launch { if (!ended) report("متصل") }
+    }
+
+    private fun transportDown(): Boolean =
+        lastIceState == PeerConnection.IceConnectionState.DISCONNECTED ||
+            lastIceState == PeerConnection.IceConnectionState.FAILED ||
+            lastConnectionState == PeerConnection.PeerConnectionState.DISCONNECTED ||
+            lastConnectionState == PeerConnection.PeerConnectionState.FAILED
+
+    private fun onTransportDisconnected() {
+        if (ended || peer == null) return
+        scope.launch {
+            if (ended) return@launch
+            reconnecting = true
+            report("الاتصال ضعيف — جارٍ إعادة الاتصال...")
+            armReconnectWatchdog()
+            // مهلة سماح قبل إعادة التفاوض؛ كثير من الانقطاعات عابرة.
+            if (disconnectGraceJob?.isActive == true) return@launch
+            disconnectGraceJob = scope.launch {
+                delay(ICE_DISCONNECT_GRACE_MS)
+                if (!ended && transportDown()) attemptIceRestart()
+            }
+        }
+    }
+
+    private fun onTransportFailed() {
+        if (ended || peer == null) return
+        scope.launch {
+            if (ended) return@launch
+            reconnecting = true
+            report("انقطع الاتصال — جارٍ إعادة الاتصال...")
+            armReconnectWatchdog()
+            disconnectGraceJob?.cancel(); disconnectGraceJob = null
+            attemptIceRestart()
+        }
+    }
+
+    /**
+     * سقف زمني لإعادة الاتصال كلها: المجيب لا يبدأ التفاوض بنفسه،
+     * فبدون هذا السقف قد ينتظر عرض إعادة اتصال لا يأتي أبدًا.
+     */
+    private fun armReconnectWatchdog() {
+        if (restartWatchdogJob?.isActive == true) return
+        restartWatchdogJob = scope.launch {
+            delay(45_000L)
+            if (!ended && reconnecting && transportDown()) giveUpReconnect()
+        }
+    }
+
+    private fun giveUpReconnect() {
+        if (ended) return
+        reconnecting = false; restartInFlight = false
+        disconnectGraceJob?.cancel(); restartWatchdogJob?.cancel()
+        report("انقطع الاتصال ولم تنجح إعادة الاتصال")
+        endWithSignalBestEffort("hangup", null)
+    }
+
+    /**
+     * إعادة اتصال حقيقية على النظير نفسه: التراكات والمرسلات لا تُمس،
+     * فقط offer جديد بـIceRestart (المتصل فقط) وخوادم اتصال محدثة بعد
+     * مسح الكاش. المجيب يرد عبر مسار offer الحالي في processSignal.
+     */
+    private fun attemptIceRestart() {
+        if (ended || restartInFlight) return
+        if (session.incoming) return // المجيب ينتظر عرض المتصل؛ السقف الزمني يحميه.
+        if (!offerStarted) return // لم يبدأ التفاوض الأول بعد؛ مهلة عدم الرد تتولاه.
+        if (!shouldAttemptIceRestart(isCaller = true, restartAttempts, ended)) {
+            giveUpReconnect(); return
+        }
+        restartAttempts++
+        restartInFlight = true
+        reconnecting = true
+        val attempt = restartAttempts
+        report("جارٍ إعادة الاتصال... (محاولة $attempt من $MAX_ICE_RESTART_ATTEMPTS)")
+        scope.launch {
+            try {
+                val conn = peer ?: return@launch
+                // خوادم محدثة بعد مسح الكاش قبل إعادة التفاوض.
+                runCatching {
+                    val fresh = loadIceServers(fresh = true)
+                    if (!ended) conn.setConfiguration(rtcConfiguration(fresh))
+                }
+                if (ended) return@launch
+                if (conn.signalingState() != PeerConnection.SignalingState.STABLE) {
+                    // عرض سابق بلا رد: تراجع عنه قبل عرض إعادة الاتصال.
+                    runCatching {
+                        setDescription(conn, SessionDescription(
+                            SessionDescription.Type.ROLLBACK, ""), local = true)
+                    }
+                }
+                val offer = createDescription(conn, offer = true, iceRestart = true)
+                setDescription(conn, offer, local = true)
+                sendSignal("offer", JSONObject().put("sdp", JSONObject()
+                    .put("type", "offer")
+                    .put("sdp", conn.localDescription?.description ?: offer.description)))
+                // إن لم يعد الاتصال خلال مهلة، حاول مجددًا حتى الحد الأقصى.
+                delay(12_000L)
+                // لا تتداخل مع محاولة أحدث بدأت بعد تعافٍ ثم انقطاع جديد.
+                if (!ended && reconnecting && transportDown() && restartAttempts == attempt) {
+                    restartInFlight = false
+                    attemptIceRestart()
+                }
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) {
+                if (restartAttempts == attempt) restartInFlight = false
+                if (!ended && reconnecting) {
+                    delay(2_000L)
+                    if (ended || !reconnecting) return@launch
+                    if (!shouldAttemptIceRestart(true, restartAttempts, ended)) giveUpReconnect()
+                    else if (transportDown()) attemptIceRestart()
+                }
+            }
+        }
+    }
+
+    private fun rtcConfiguration(ice: List<PeerConnection.IceServer>) =
+        PeerConnection.RTCConfiguration(ice).apply {
+            sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
+            bundlePolicy = PeerConnection.BundlePolicy.MAXBUNDLE
+            rtcpMuxPolicy = PeerConnection.RtcpMuxPolicy.REQUIRE
+            iceCandidatePoolSize = 2
+        }
 
     private fun applyVideoPolicy() {
         val sender = videoSender ?: return
@@ -506,8 +736,11 @@ internal class NativeRtcCall(
         if (!seen.add(key)) return
         while (seen.size > 400) seen.remove(seen.first())
         when (kind) {
-            "call-ringing" -> if (!session.incoming && !offerStarted) report("يرن الآن...")
-            "call-reject" -> { report(if (s.optString("reason") == "busy") "المستخدم مشغول في مكالمة أخرى" else "تم رفض المكالمة"); finishAfterDelay() }
+            "call-ringing" -> if (!session.incoming && !offerStarted) {
+                ringingReceived = true
+                report("يرن الآن...")
+            }
+            "call-reject" -> { report(callRejectMessage(s.optString("reason"))); finishAfterDelay() }
             "hangup" -> { report("انتهت المكالمة"); finishAfterDelay() }
             "call-accept" -> if (!session.incoming && !offerStarted) {
                 offerStarted = true
@@ -521,20 +754,37 @@ internal class NativeRtcCall(
                         .put("type", "offer").put("sdp", conn.localDescription?.description ?: offer.description)))
                 } catch (e: Exception) {
                     offerStarted = false
-                    report("فشل إنشاء الاتصال: ${e.message?.take(75)}")
+                    // لا تترك الطرف الآخر ينتظر في مكالمة زومبي.
+                    report("تعذر إنشاء الاتصال — حاول مجددًا")
+                    endWithSignalBestEffort("hangup", null)
                 }
             }
             "offer" -> {
                 val conn = peer ?: return
                 val desc = s.optJSONObject("sdp") ?: return
-                setDescription(conn, SessionDescription(SessionDescription.Type.OFFER, desc.optString("sdp")), local = false)
-                flushIce()
-                val answer = createDescription(conn, false)
-                setDescription(conn, answer, local = true)
-                // تقبل الوجهة البعيدة ICE المتدرج؛ فأرسل الإجابة سريعًا.
-                sendSignal("answer", JSONObject().put("sdp", JSONObject()
-                    .put("type", "answer").put("sdp", conn.localDescription?.description ?: answer.description)))
-                report("جارٍ إتمام اتصال الفيديو والصوت...")
+                try {
+                    // عرض إعادة اتصال: مرشحو الجولة السابقة المعلّقون لم يعودوا صالحين.
+                    if (reconnecting) pendingIce.clear()
+                    setDescription(conn, SessionDescription(SessionDescription.Type.OFFER, desc.optString("sdp")), local = false)
+                    flushIce()
+                    val answer = createDescription(conn, false)
+                    setDescription(conn, answer, local = true)
+                    // تقبل الوجهة البعيدة ICE المتدرج؛ فأرسل الإجابة سريعًا.
+                    sendSignal("answer", JSONObject().put("sdp", JSONObject()
+                        .put("type", "answer").put("sdp", conn.localDescription?.description ?: answer.description)))
+                    report(if (reconnecting) "جارٍ إتمام إعادة الاتصال..."
+                        else if (session.type == "video") "جارٍ إتمام اتصال الفيديو والصوت..."
+                        else "جارٍ إتمام اتصال الصوت...")
+                } catch (e: Exception) {
+                    if (reconnecting) {
+                        // عرض إعادة اتصال فاشل لا يقتل مكالمة قائمة؛
+                        // السقف الزمني لإعادة الاتصال يتولى الإنهاء إن لزم.
+                        report("الاتصال ضعيف — جارٍ إعادة الاتصال...")
+                    } else {
+                        report(callStartFailureMessage(session.type, e.message))
+                        endWithSignalBestEffort("call-reject", "error")
+                    }
+                }
             }
             "answer" -> {
                 val conn = peer ?: return
@@ -542,7 +792,8 @@ internal class NativeRtcCall(
                     val desc = s.optJSONObject("sdp") ?: return
                     setDescription(conn, SessionDescription(SessionDescription.Type.ANSWER, desc.optString("sdp")), local = false)
                     flushIce()
-                    report("جارٍ إتمام الاتصال...")
+                    restartInFlight = false
+                    report(if (reconnecting) "جارٍ إتمام إعادة الاتصال..." else "جارٍ إتمام الاتصال...")
                 }
             }
             "ice" -> {
@@ -560,7 +811,8 @@ internal class NativeRtcCall(
         pendingIce.clear()
     }
 
-    private suspend fun createDescription(conn: PeerConnection, offer: Boolean): SessionDescription {
+    private suspend fun createDescription(conn: PeerConnection, offer: Boolean,
+        iceRestart: Boolean = false): SessionDescription {
         val result = CompletableDeferred<SessionDescription>()
         val observer = object : SdpObserver {
             override fun onCreateSuccess(sdp: SessionDescription?) {
@@ -573,6 +825,7 @@ internal class NativeRtcCall(
         val constraints = MediaConstraints().apply {
             mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveAudio", "true"))
             mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveVideo", (session.type == "video").toString()))
+            if (iceRestart) mandatory.add(MediaConstraints.KeyValuePair("IceRestart", "true"))
         }
         if (offer) conn.createOffer(observer, constraints) else conn.createAnswer(observer, constraints)
         return withTimeoutOrNull(12000L) { result.await() } ?: error("مهلة إنشاء SDP")
@@ -647,7 +900,10 @@ internal class NativeRtcCall(
     }
 
     private fun finishAfterDelay() {
-        scope.launch { delay(900L); if (!ended) finished() }
+        if (finishing) return
+        finishing = true
+        // رسالة النهاية تبقى ظاهرة نحو ثانيتين قبل إغلاق الشاشة.
+        scope.launch { delay(CALL_END_MESSAGE_MS); if (!ended) finished() }
     }
 
     fun hangup() {
@@ -663,6 +919,8 @@ internal class NativeRtcCall(
         if (ended) return
         ended = true
         callTimeoutJob?.cancel()
+        disconnectGraceJob?.cancel()
+        restartWatchdogJob?.cancel()
         pollJob?.cancel()
         scope.cancel()
         localVideo?.let { track ->

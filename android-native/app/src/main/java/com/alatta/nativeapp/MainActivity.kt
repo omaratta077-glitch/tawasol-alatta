@@ -1164,6 +1164,11 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
     var callMinimized by remember { mutableStateOf(false) }
     var incomingCall by remember { mutableStateOf<NativeCallSession?>(null) }
     var pendingPermissionCall by remember { mutableStateOf<NativeCallSession?>(null) }
+    // قبول الحوار يتحقق من الخادم حديثًا قبل فتح الميك/الكاميرا.
+    var verifyingIncomingCallId by remember { mutableStateOf("") }
+    var incomingVerifyMessage by remember { mutableStateOf("") }
+    // رفض الكاميرا فقط في مكالمة فيديو: عرض المتابعة صوتية.
+    var audioFallbackCall by remember { mutableStateOf<NativeCallSession?>(null) }
     val knownCalls = remember(token) { mutableSetOf<String>() }
     var profilePeer by remember { mutableStateOf("") }
     var publicProfile by remember { mutableStateOf<JSONObject?>(null) }
@@ -1213,6 +1218,25 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
             youtubePlayRequested = false
             activeYoutubePostId = ""
         }
+        // فوق شاشة القفل فقط أثناء مكالمة واردة/جارية موثّقة، لا التطبيق كله.
+        val activity = ctx as? ComponentActivity
+        val showOnLock = activeCall != null || incomingCall != null
+        if (android.os.Build.VERSION.SDK_INT >= 27) {
+            activity?.setShowWhenLocked(showOnLock)
+            activity?.setTurnScreenOn(showOnLock)
+        }
+        if (showOnLock) activity?.window?.addFlags(
+            android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+        else activity?.window?.clearFlags(
+            android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+        // خدمة مقدمة للمكالمة الجارية: خلفية/إطفاء شاشة بلا قطع ميك/كاميرا.
+        val current = activeCall
+        if (current != null) ActiveCallService.start(
+            ctx.applicationContext, current.callId, current.peer,
+            current.displayName, current.type == "video")
+        else ActiveCallService.stop(ctx.applicationContext)
     }
     LaunchedEffect(tab, profilePeer) {
         // يتوقف المنشور عند مغادرة شاشته أو تغطيته بملف شخصي؛ ولا يتحول إلى مشغّل مصغّر.
@@ -1295,7 +1319,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
     }
     fun clearLocalSession() {
         WatchRoomController.stop(ctx)
-        activeCall = null; incomingCall = null; pendingPermissionCall = null
+        activeCall = null; incomingCall = null; pendingPermissionCall = null; audioFallbackCall = null
         AttaPush.activeCallId = ""
         NativeRtcCall.clearIceCache()
         chatWith = ""; messages = emptyList(); inboxPreviews = emptyList(); hiddenChatPeers = emptySet(); recentChatPeers.clear()
@@ -1385,10 +1409,23 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
             AttaPush.activeCallId = next.callId
             activeCall = next
             callMinimized = false
+        } else if (next != null && next.type == "video" &&
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) !=
+                PackageManager.PERMISSION_GRANTED) {
+            // رُفضت الكاميرا فقط والميكروفون مسموح: اعرض المتابعة صوتية
+            // بدل قتل المكالمة، مع بقاء حجز معرّفها ضد رنين مكرر.
+            AttaPush.activeCallId = next.callId
+            audioFallbackCall = next
         }
         else {
             if (next != null && AttaPush.activeCallId == next.callId) AttaPush.activeCallId = ""
-            featureMessage = "يجب السماح بالميكروفون والكاميرا عند مكالمة الفيديو. لو لم يظهر طلب الإذن، افتح إعدادات التطبيق ← الأذونات وفعّل الكاميرا والميكروفون."
+            if (next == null) return@rememberLauncherForActivityResult
+            featureMessage = if (next.type == "video")
+                "يجب السماح بالميكروفون والكاميرا عند مكالمة الفيديو. لو لم يظهر طلب الإذن، افتح إعدادات التطبيق ← الأذونات وفعّل الكاميرا والميكروفون."
+            else
+                "يجب السماح بالميكروفون للمكالمة الصوتية. لو لم يظهر طلب الإذن، افتح إعدادات التطبيق ← الأذونات وفعّل الميكروفون."
             if (next?.incoming == true) scope.launch {
                 try {
                     val packet = JSONObject().put("type", "call-reject").put("to", next.peer)
@@ -1404,10 +1441,12 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
             }
         }
     }
-    fun openCall(peer: String, type: String, incoming: Boolean = false, callId: String = UUID.randomUUID().toString()) {
+    fun openCall(peer: String, type: String, incoming: Boolean = false, callId: String = UUID.randomUUID().toString(),
+        displayName: String = "", invitedAt: Long = 0L, verified: Boolean = false) {
         if (peer.isBlank() || token.isBlank()) return
         if (activeCall != null || WatchRoomController.active || WatchRoomController.closing) { featureMessage = "غادر المكالمة أو غرفة المشاهدة الحالية أولًا"; return }
-        val session = NativeCallSession(peer.lowercase(), type, callId, incoming)
+        val session = NativeCallSession(peer.lowercase(), type, callId, incoming,
+            displayName = displayName, invitedAt = invitedAt, verified = verified)
         val permissionNames = if (type == "video")
             arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA)
             else arrayOf(Manifest.permission.RECORD_AUDIO)
@@ -1495,7 +1534,9 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
         knownCalls.add(id)
         if (incomingCall?.callId == id) incomingCall = null
         AttaPush.dismiss(ctx, id)
-        openCall(invitation.peer, invitation.type, true, id)
+        openCall(invitation.peer, invitation.type, true, id,
+            displayName = invitation.displayName, invitedAt = invitation.invitedAt,
+            verified = invitation.verified)
     }
 
     fun sendSelectedChatMedia(uri: Uri, requiredType: String) {
@@ -1744,7 +1785,8 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
             val age = System.currentTimeMillis() - timestamp
             if (age !in 0..45000L || !knownCalls.add(callId)) return
             val invite = NativeCallSession(sender,
-                if (signal.optString("callType") == "video") "video" else "audio", callId, true, invitedAt = timestamp)
+                if (signal.optString("callType") == "video") "video" else "audio", callId, true,
+                displayName = signal.optString("fromName").trim(), invitedAt = timestamp)
             if (!WatchRoomController.active && !WatchRoomController.closing && activeCall == null && incomingCall == null && pendingPermissionCall == null) {
                 incomingCall = invite
                 sendCallRinging(invite) // Ringback only after the incoming dialog is created.
@@ -1796,7 +1838,8 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
         AttaPush.markCallAlerted(ctx, confirmed.callId)
         AttaPush.dismiss(ctx, confirmed.callId, ended = false)
         val session = NativeCallSession(confirmed.from, confirmed.type, confirmed.callId, incoming = true,
-            displayName = confirmed.displayName, invitedAt = confirmed.createdAt)
+            displayName = confirmed.displayName, invitedAt = confirmed.createdAt,
+            verified = confirmed.verified)
         if (confirmed.action == AttaPush.ACTION_ACCEPT) {
             acceptIncomingInvite(session)
         } else if (activeCall?.callId == confirmed.callId ||
@@ -1821,6 +1864,37 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
         if (incomingCall?.callId == invitation.callId) {
             incomingCall = null
             AttaPush.dismiss(ctx, invitation.callId)
+        }
+    }
+
+    // إلغاء/انتهاء يصل عبر Push يغلق حوار الرنين فورًا بدل انتظار المهلة.
+    // المقارنة بالمعرّف المعروض إلزامية: رفض busy لمكالمة أخرى يسجّل
+    // معرّفها هي ولا يمسّ الحوار القائم.
+    LaunchedEffect(Unit) {
+        AttaPush.endedCallId.collect { endedId ->
+            if (endedId.isBlank()) return@collect
+            when (endedId) {
+                incomingCall?.callId -> {
+                    incomingCall = null
+                    incomingVerifyMessage = ""
+                    AttaPush.acknowledgeEndedCall(endedId)
+                }
+                activeCall?.callId -> {
+                    // إنهاء من إشعار الخدمة المقدمة أو إلغاء Push أثناء مكالمة جارية.
+                    activeCall = null
+                    callMinimized = false
+                    if (AttaPush.activeCallId == endedId) AttaPush.activeCallId = ""
+                    AttaPush.acknowledgeEndedCall(endedId)
+                }
+                // انتهت أثناء طلب الإذن أو عرض المتابعة الصوتية: لا تفتحها.
+                pendingPermissionCall?.callId, audioFallbackCall?.callId -> {
+                    pendingPermissionCall = null
+                    audioFallbackCall = null
+                    if (AttaPush.activeCallId == endedId) AttaPush.activeCallId = ""
+                    featureMessage = "انتهت المكالمة الواردة. يمكنك الاتصال بالشخص من المحادثات."
+                    AttaPush.acknowledgeEndedCall(endedId)
+                }
+            }
         }
     }
 
@@ -2146,13 +2220,90 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
             runCatching { get("/api/profile-public?username=${enc(invitation.peer)}").optJSONObject("user")?.name() }
                 .getOrNull()?.takeIf { it.isNotBlank() }?.let { callerName = it }
         }
+        // invitedAt الحقيقي وverified كما في الجلسة: الرنين لا يمدد المهلة
+        // ولا يستبدل دعوة موثّقة محفوظة.
         IncomingCallRingtone(PushCall(invitation.peer, myUsername.lowercase(), invitation.callId,
-            invitation.type, System.currentTimeMillis(), AttaPush.ACTION_VIEW, callerName))
+            invitation.type,
+            invitation.invitedAt.takeIf { it > 0L } ?: System.currentTimeMillis(),
+            AttaPush.ACTION_VIEW, callerName, verified = invitation.verified))
         IncomingCallDialog(callerName, invitation.type,
-            onClick = { acceptIncomingInvite(invitation) },
+            onClick = {
+                // تحقق خادم حديث قبل فتح الميك/الكاميرا: عند unavailable
+                // لا تُفتح الوسائط ويبقى الحوار لرسالة إعادة المحاولة.
+                if (verifyingIncomingCallId != invitation.callId) {
+                    verifyingIncomingCallId = invitation.callId
+                    incomingVerifyMessage = ""
+                    scope.launch {
+                        val verification = withContext(Dispatchers.IO) {
+                            AttaPush.verifyCall(ctx, PushCall(invitation.peer,
+                                myUsername.lowercase(), invitation.callId, invitation.type,
+                                invitation.invitedAt.takeIf { it > 0L }
+                                    ?: System.currentTimeMillis(),
+                                AttaPush.ACTION_ACCEPT, callerName,
+                                verified = invitation.verified))
+                        }
+                        if (verifyingIncomingCallId == invitation.callId)
+                            verifyingIncomingCallId = ""
+                        when (verification.status) {
+                            "verified" -> if (incomingCall?.callId == invitation.callId) {
+                                val confirmed = verification.call
+                                acceptIncomingInvite(invitation.copy(
+                                    type = confirmed?.type ?: invitation.type,
+                                    displayName = callerName,
+                                    invitedAt = confirmed?.createdAt?.takeIf { it > 0L }
+                                        ?: invitation.invitedAt,
+                                    verified = true))
+                            }
+                            "rejected" -> if (incomingCall?.callId == invitation.callId) {
+                                incomingCall = null
+                                AttaPush.dismiss(ctx, invitation.callId)
+                                featureMessage = "انتهت المكالمة الواردة. يمكنك الاتصال بالشخص من المحادثات."
+                            }
+                            else -> if (incomingCall?.callId == invitation.callId)
+                                incomingVerifyMessage =
+                                    "تعذر التحقق من المكالمة الآن — تحقق من اتصالك بالإنترنت ثم اضغط «رد» للمحاولة مجددًا."
+                        }
+                    }
+                }
+            },
             onReject = { sendCallResponse(invitation, "rejected"); incomingCall = null })
+        if (incomingVerifyMessage.isNotBlank()) AlertDialog(
+            onDismissRequest = { incomingVerifyMessage = "" },
+            title = { Text(AttaLocale.tr("تعذر التحقق من المكالمة")) },
+            text = { Text(incomingVerifyMessage) },
+            confirmButton = {
+                TextButton(onClick = { incomingVerifyMessage = "" }) {
+                    Text(AttaLocale.tr("حسنًا"))
+                }
+            }
+        )
     }
 
+    audioFallbackCall?.let { fallback ->
+        fun cancelAudioFallback() {
+            audioFallbackCall = null
+            if (AttaPush.activeCallId == fallback.callId) AttaPush.activeCallId = ""
+            if (fallback.incoming) sendCallResponse(fallback, "permission-denied")
+        }
+        AlertDialog(
+            onDismissRequest = { cancelAudioFallback() },
+            title = { Text(AttaLocale.tr("الكاميرا غير مسموح بها")) },
+            text = { Text("لم يتم السماح بالكاميرا، لكن الميكروفون مسموح. يمكنك المتابعة بمكالمة صوتية فقط.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    audioFallbackCall = null
+                    AttaPush.activeCallId = fallback.callId
+                    activeCall = fallback.copy(type = "audio")
+                    callMinimized = false
+                }) { Text(AttaLocale.tr("متابعة صوتية")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { cancelAudioFallback() }) {
+                    Text(AttaLocale.tr("إلغاء المكالمة"))
+                }
+            }
+        )
+    }
     if (featureMessage.isNotBlank()) AlertDialog(
         onDismissRequest = { featureMessage = "" },
         title = { Text(AttaLocale.tr("معلومة")) }, text = { Text(featureMessage) },

@@ -6,6 +6,7 @@ import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import android.app.KeyguardManager
 import android.graphics.drawable.GradientDrawable
 import org.junit.Assert.*
 import org.junit.Before
@@ -41,10 +42,16 @@ class CallWindowTest {
         assertTrue(labels.any { it.text.toString() == "عمر عطا" })
         val answer = labels.single { it.text.toString() == "رد" }
         val reject = labels.single { it.text.toString() == "رفض" }
-        assertEquals(answer.width, reject.width)
-        assertTrue(answer.width > 0)
-        assertNull(answer.compoundDrawablesRelative[0])
-        assertNull(reject.compoundDrawablesRelative[0])
+        // زرا رد/رفض متساويان وكبيران (>=52dp) داخل حاويتين قابلتين للضغط.
+        val answerBox = answer.parent as View
+        val rejectBox = reject.parent as View
+        assertEquals(answerBox.width, rejectBox.width)
+        assertTrue(answerBox.width > 0)
+        val min52 = (52 * context.resources.displayMetrics.density).toInt()
+        assertTrue(answerBox.height >= min52)
+        assertTrue(rejectBox.height >= min52)
+        assertTrue(labels.any { it.text.toString() == "ع" })
+        assertTrue(labels.any { it.text.toString() == "مكالمة صوتية واردة" })
         assertTrue(card.background is GradientDrawable)
         answer.performClick(); reject.performClick()
         assertEquals(1, answered); assertEquals(1, rejected)
@@ -72,6 +79,22 @@ class CallWindowTest {
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(incoming.callId, AttaPush.pendingIncoming(context)?.callId)
         assertTrue(shadowOf(controller.get()).isStoppedBySelf)
+        controller.destroy()
+    }
+    @Test fun lockActivityOpensAppWhenUnlockedWhileCallStillPending() {
+        val incoming = call()
+        AttaPush.rememberIncoming(context, incoming)
+        shadowOf(context.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(false)
+        val controller = Robolectric.buildActivity(IncomingCallLockActivity::class.java,
+            AttaPush.intentFor(context, incoming, AttaPush.ACTION_VIEW)
+                .setClass(context, IncomingCallLockActivity::class.java))
+        controller.create()
+        val next = shadowOf(controller.get()).nextStartedActivity
+        assertEquals(MainActivity::class.java.name, next?.component?.className)
+        assertEquals(AttaPush.ACTION_OPEN_CALL, next?.action)
+        assertTrue(controller.get().isFinishing)
+        // المكالمة ما زالت معلّقة لتظهر في التطبيق بدل الاختفاء الصامت.
+        assertEquals(incoming.callId, AttaPush.pendingIncoming(context)?.callId)
         controller.destroy()
     }
 }

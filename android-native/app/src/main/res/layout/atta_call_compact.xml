@@ -1,25 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="48dp"
-    android:orientation="vertical" android:padding="6dp"
-    android:background="@drawable/atta_call_notification_bg" android:layoutDirection="rtl">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="36dp"
-        android:orientation="horizontal" android:gravity="center_vertical" android:layoutDirection="rtl">
-        <ImageView android:id="@+id/call_logo" android:layout_width="36dp" android:layout_height="36dp"
-            android:layout_marginEnd="8dp" android:src="@drawable/logo_premium"
+    android:layout_width="match_parent" android:layout_height="64dp"
+    android:orientation="horizontal" android:gravity="center_vertical"
+    android:padding="8dp" android:layoutDirection="rtl"
+    android:background="@drawable/atta_call_notification_bg">
+    <FrameLayout android:id="@+id/call_avatar" android:layout_width="48dp" android:layout_height="48dp"
+        android:layout_marginEnd="10dp" android:background="@drawable/atta_call_avatar_bg">
+        <TextView android:id="@+id/call_initial" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:gravity="center" android:textSize="22sp" android:textStyle="bold"
+            android:textColor="#E6B94E" android:includeFontPadding="false" />
+        <ImageView android:id="@+id/call_logo" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:padding="9dp" android:src="@drawable/logo_premium" android:visibility="gone"
             android:contentDescription="شعار العطا" android:scaleType="fitCenter" />
-        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
-            android:orientation="vertical" android:gravity="center_vertical">
-            <TextView android:id="@+id/call_name" android:layout_width="match_parent" android:layout_height="16dp"
-                android:textSize="14sp" android:textStyle="bold" android:textColor="#FFFFFF"
+    </FrameLayout>
+    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+        android:orientation="vertical" android:gravity="center_vertical">
+        <TextView android:id="@+id/call_name" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textSize="17sp" android:textStyle="bold" android:textColor="#FFFFFF"
+            android:gravity="start|center_vertical" android:textDirection="locale" android:includeFontPadding="false"
+            android:maxLines="1" android:ellipsize="end" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical" android:layoutDirection="rtl"
+            android:layout_marginTop="2dp">
+            <ImageView android:id="@+id/call_kind_icon" android:layout_width="15dp" android:layout_height="15dp"
+                android:layout_marginEnd="4dp" android:src="@drawable/atta_ic_phone"
+                android:tint="#E6B94E" android:contentDescription="@null" />
+            <TextView android:id="@+id/call_kind" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="مكالمة صوتية واردة" android:textSize="12sp" android:textColor="#E6B94E"
                 android:gravity="start|center_vertical" android:textDirection="locale" android:includeFontPadding="false"
-                android:maxLines="1" android:ellipsize="end" android:autoSizeTextType="uniform"
-                android:autoSizeMinTextSize="10sp" android:autoSizeMaxTextSize="14sp" android:autoSizeStepGranularity="1sp" />
-            <TextView android:id="@+id/call_kind" android:layout_width="match_parent" android:layout_height="14dp"
-                android:text="مكالمة صوتية واردة" android:textSize="11sp" android:textColor="#E8C766"
-                android:gravity="start|center_vertical" android:textDirection="locale" android:includeFontPadding="false"
-                android:maxLines="1" android:ellipsize="end" android:autoSizeTextType="uniform"
-                android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="11sp" android:autoSizeStepGranularity="1sp" />
+                android:maxLines="1" android:ellipsize="end" />
         </LinearLayout>
     </LinearLayout>
+    <ImageView android:layout_width="22dp" android:layout_height="22dp"
+        android:src="@drawable/logo_premium" android:contentDescription="تواصل العطا"
+        android:scaleType="fitCenter" />
 </LinearLayout>

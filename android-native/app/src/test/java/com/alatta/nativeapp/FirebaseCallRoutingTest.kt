@@ -70,14 +70,29 @@ class FirebaseCallRoutingTest {
         assertEquals("audio", routed.getStringExtra("callType"))
     }
 
+    @Test fun cancellationPushesAlsoStripAutoDisplayKeys() {
+        // hangup/call-reject يجب ألا يعرضهما النظام كإشعار تلقائي؛ تصل البيانات
+        // إلى خدمتنا فتُلغى المكالمة وتُبلَّغ الواجهة عبر AttaPush.endedCallId.
+        for (type in listOf("hangup", "call-reject")) {
+            val original = invitation().putExtra("type", type)
+            val routed = brandedIncomingCallIntent(original)
+            assertNotSame(original, routed)
+            assertFalse(routed.hasExtra("gcm.n.e"))
+            assertFalse(routed.hasExtra("gcm.n.title"))
+            assertFalse(routed.hasExtra("gcm.n.icon"))
+            assertEquals("1", original.getStringExtra("gcm.n.e"))
+            assertEquals(type, routed.getStringExtra("type"))
+            assertEquals("background-logo-165", routed.getStringExtra("callId"))
+            assertEquals(original.getStringExtra("google.message_id"), routed.getStringExtra("google.message_id"))
+        }
+    }
+
     @Test fun dataOnlyCallsOtherMessagesAndTokenRefreshAreUntouched() {
         val dataOnly = Intent("com.google.android.c2dm.intent.RECEIVE").putExtra("type", "call-request")
         assertSame(dataOnly, brandedIncomingCallIntent(dataOnly))
-        for (type in listOf("chat", "hangup", "call-reject")) {
-            val message = invitation().putExtra("type", type)
-            assertSame(message, brandedIncomingCallIntent(message))
-            assertEquals("1", message.getStringExtra("gcm.n.e"))
-        }
+        val chat = invitation().putExtra("type", "chat")
+        assertSame(chat, brandedIncomingCallIntent(chat))
+        assertEquals("1", chat.getStringExtra("gcm.n.e"))
         val token = Intent("com.google.firebase.messaging.NEW_TOKEN").putExtra("token", "test-token")
         assertSame(token, brandedIncomingCallIntent(token))
     }

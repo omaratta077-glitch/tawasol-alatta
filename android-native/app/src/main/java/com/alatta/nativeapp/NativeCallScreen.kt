@@ -32,8 +32,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -91,25 +94,53 @@ private class IncomingCallAlert(private val context: Context) {
     }
 }
 
-/** استعد نغمة الرنين المحلية v145 أثناء ظهور إشعار المكالمة الواردة. */
+/**
+ * رنين واجهة موحّد: لا يستبدل دعوة موثّقة محفوظة ولا يمدد مهلتها
+ * (invitedAt الحقيقي يأتي من MainActivity)، وعند مغادرة الواجهة أثناء
+ * الرنين يعيد نشر إشعار المكالمة رنّانًا حتى لا يموت الرنين في الخلفية.
+ */
 @Composable
 internal fun IncomingCallRingtone(call: PushCall) {
     val context = LocalContext.current
     val lifecycleOwner = context as? LifecycleOwner
     val callId = call.callId
     DisposableEffect(context, lifecycleOwner, callId) {
+        // احتفظ بالأقدم/الموثّق: إعادة إنشاء الحوار لا تمدد مهلة الرنين
+        // ولا تستبدل دعوة أكّدها الخادم بنسخة غير موثّقة.
+        val existing = AttaPush.pendingIncoming(context)?.takeIf { it.callId == callId }
+        val effective = when {
+            existing == null -> call
+            existing.verified && !call.verified ->
+                existing.copy(displayName = call.displayName.ifBlank { existing.displayName })
+            else -> call.copy(
+                createdAt = listOf(existing.createdAt, call.createdAt)
+                    .filter { it > 0L }.minOrNull() ?: call.createdAt,
+                verified = existing.verified || call.verified)
+        }
         AttaPush.foregroundRingCallId = callId
-        AttaPush.rememberIncoming(context, call)
+        AttaPush.rememberIncoming(context, effective)
         val alert = IncomingCallAlert(context.applicationContext)
         fun startVisibleAlert() {
             // انتقل من إشعار النظام في الخلفية قبل تشغيل الصوت المحلي.
             AttaPush.dismiss(context, callId, ended = false)
             alert.start()
         }
+        fun stopAndRepostRinging() {
+            alert.stop()
+            if (AttaPush.foregroundRingCallId == callId) AttaPush.foregroundRingCallId = ""
+            // ما زالت الدعوة حية وغير مقبولة؟ أعد نشرها رنّانة في الخلفية
+            // بنفس مهلتها الأصلية حتى لا يموت الرنين بمغادرة الواجهة.
+            if (AttaPush.activeCallId != callId &&
+                AttaPush.pendingIncoming(context)?.callId == callId &&
+                remainingIncomingCallMillis(effective.createdAt) > 0L) {
+                AttaPush.postStandardIncoming(context, effective, CallAlertDecision.RING)
+            }
+        }
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START -> startVisibleAlert()
-                Lifecycle.Event.ON_STOP, Lifecycle.Event.ON_DESTROY -> alert.stop()
+                Lifecycle.Event.ON_STOP -> stopAndRepostRinging()
+                Lifecycle.Event.ON_DESTROY -> alert.stop()
                 else -> Unit
             }
         }
@@ -158,7 +189,9 @@ internal data class NativeCallSession(
     val callId: String,
     val incoming: Boolean,
     val displayName: String = "",
-    val invitedAt: Long = 0L
+    val invitedAt: Long = 0L,
+    // أكّد الخادم هذه الدعوة (AttaPush.verifyCall)؛ لا تُضبط من Intent.
+    val verified: Boolean = false
 )
 
 private val CallGold = Color(0xFFE6B94E)
@@ -182,7 +215,9 @@ internal fun NativeCallScreen(
     val latestClose by rememberUpdatedState(onClose)
     val videoCall = session.type == "video"
     var callStatus by remember(session.callId) { mutableStateOf("جارٍ بدء المكالمة...") }
-    var peerDisplayName by remember(session.peer) { mutableStateOf("جهة الاتصال") }
+    var peerDisplayName by remember(session.peer) {
+        mutableStateOf(session.displayName.trim().ifBlank { "جهة الاتصال" })
+    }
     var peerAvatar by remember(session.peer) { mutableStateOf("") }
     LaunchedEffect(session.peer, token) {
         try {
@@ -238,13 +273,19 @@ internal fun NativeCallScreen(
     val bluetoothPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted -> if (granted) engine.refreshAudioRoute() }
-    // قد تكون قائمة أجهزة Bluetooth فارغة قبل منح BLUETOOTH_CONNECT.
-    // اطلب الإذن مرة عند دخول مكالمة أصلية، ثم أعد تقييم توجيه الصوت بعد الموافقة.
-    LaunchedEffect(engine) {
+    // إذن البلوتوث لا يُطلب فوق الرنين/الرد: يؤجل لما بعد الاتصال
+    // (أو أول حاجة فعلية كضغط زر السماعة)، ثم يعاد تقييم توجيه الصوت.
+    fun requestBluetoothIfNeeded() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) !=
             PackageManager.PERMISSION_GRANTED) {
             bluetoothPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+        }
+    }
+    LaunchedEffect(connectedAt) {
+        if (connectedAt > 0L) {
+            kotlinx.coroutines.delay(1500L)
+            requestBluetoothIfNeeded()
         }
     }
 
@@ -302,17 +343,30 @@ internal fun NativeCallScreen(
                     .border(2.dp, CallGold.copy(alpha = .85f), RoundedCornerShape(13.dp))
             ) {
                 AndroidView(factory = { localRenderer }, modifier = Modifier.fillMaxSize())
-                if (!localReady) {
+                if (cameraOff) {
+                    // طبقة واضحة بدل السواد عند إيقاف الكاميرا محليًا.
+                    Column(Modifier.fillMaxSize().background(CallPanel),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center) {
+                        SiteIcon("camera-off", tint = CallGold, size = 26.dp)
+                        Spacer(Modifier.height(4.dp))
+                        Text(AttaLocale.tr("الكاميرا متوقفة"), color = CallWhite,
+                            fontSize = 11.sp, textAlign = TextAlign.Center)
+                    }
+                } else if (!localReady) {
                     Text(AttaLocale.tr("جارٍ تشغيل كاميرتك..."), modifier = Modifier.align(Alignment.Center)
                         .padding(5.dp), textAlign = TextAlign.Center,
                         color = CallGold, fontSize = 10.sp)
                 }
-                Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(32.dp)
+                Box(Modifier.align(Alignment.TopEnd).padding(2.dp).size(48.dp)
                     .clip(CircleShape).background(Color(0xB0050709))
-                    .semantics { contentDescription = "تبديل الكاميرا" }
+                    .semantics {
+                        contentDescription = "تبديل الكاميرا"
+                        role = Role.Button
+                    }
                     .clickable { engine.switchCamera { front -> localRenderer.post { localRenderer.setMirror(front) } } },
                     contentAlignment = Alignment.Center) {
-                    SiteIcon("repeat", tint = CallWhite, size = 22.dp)
+                    SiteIcon("repeat", tint = CallWhite, size = 24.dp)
                 }
                 Text(AttaLocale.tr("أنت"), color = CallWhite, fontSize = 11.sp,
                     modifier = Modifier.align(Alignment.BottomStart)
@@ -320,9 +374,37 @@ internal fun NativeCallScreen(
             }
         }
 
+        // كبسولة حالة صغيرة أعلى الشاشة: ظاهرة عند إعادة الاتصال/الضعف/
+        // الفشل حتى أثناء الفيديو القائم، ومعها مدة المكالمة دائمًا.
+        if (!minimized && (isCallAlertStatus(callStatus) ||
+                (videoCall && videoEstablished && connectedAt > 0L))) {
+            val capsuleText = when {
+                isCallAlertStatus(callStatus) && connectedAt > 0L ->
+                    "$callStatus • ${formatCallDuration(elapsed)}"
+                isCallAlertStatus(callStatus) -> callStatus
+                else -> formatCallDuration(elapsed)
+            }
+            Box(Modifier.align(Alignment.TopCenter)
+                .padding(top = 52.dp, start = 12.dp, end = 12.dp)
+                .widthIn(max = 260.dp)
+                .clip(RoundedCornerShape(50))
+                .background(Color(0xCC050709))
+                .border(1.dp, CallGold.copy(alpha = .55f), RoundedCornerShape(50))
+                .semantics { contentDescription = "حالة المكالمة: $capsuleText" }
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center) {
+                Text(capsuleText, color = CallWhite, fontSize = 13.sp,
+                    textAlign = TextAlign.Center, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis)
+            }
+        }
+
         if (minimized) {
             Box(Modifier.fillMaxSize().background(CallPanel, CircleShape).border(2.dp, CallGold, CircleShape)
-                .semantics { contentDescription = "العودة لمكالمة $peerDisplayName؛ اسحب لتحريكها" }
+                .semantics {
+                    contentDescription = "العودة لمكالمة $peerDisplayName؛ اسحب لتحريكها"
+                    role = Role.Button
+                }
                 .clickable { onRestore() }, contentAlignment = Alignment.Center) {
                 if (peerAvatar.isNotBlank()) ProfileMediaImage(peerAvatar, peerDisplayName, Modifier.fillMaxSize().clip(CircleShape), profile = true)
                 else Text(peerDisplayName.take(1), color = CallGold, fontSize = 27.sp)
@@ -336,7 +418,9 @@ internal fun NativeCallScreen(
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onMinimize) {
+                    TextButton(onClick = onMinimize,
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            .semantics { contentDescription = "تصغير المكالمة" }) {
                         SiteIcon("chevron-left", tint = CallGold, size = 23.dp)
                     }
                 }
@@ -383,7 +467,8 @@ internal fun NativeCallScreen(
                     }
                     if (!videoCall || !videoEstablished) {
                         Text(
-                            if (connectedAt > 0L) "%02d:%02d".format(elapsed / 60, elapsed % 60)
+                            if (isCallAlertStatus(callStatus)) callStatus
+                            else if (connectedAt > 0L) formatCallDuration(elapsed)
                             else callStatus,
                             color = if (connectedAt > 0L) CallWhite else CallGold,
                             fontSize = 17.sp, textAlign = TextAlign.Center, maxLines = 2
@@ -396,16 +481,29 @@ internal fun NativeCallScreen(
                     horizontalArrangement = Arrangement.spacedBy(if (videoCall) 12.dp else 20.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically) {
                     // صف RTL: يظهر العنصر الأول عند أقصى اليمين في المكالمات الصوتية والمرئية.
-                    CallControl("phone", "إنهاء", danger = true) { endCall() }
-                    CallControl(if (muted) "mic-off" else "mic", "الميكروفون", active = muted) {
+                    CallControl("phone", "إنهاء", danger = true,
+                        description = "إنهاء المكالمة") { endCall() }
+                    CallControl(if (muted) "mic-off" else "mic", "الميكروفون", active = muted,
+                        description = if (muted) "إلغاء كتم الميكروفون" else "كتم الميكروفون",
+                        state = if (muted) "الميكروفون مكتوم" else "الميكروفون يعمل") {
                         muted = engine.toggleMute()
                     }
                     if (videoCall) {
-                        CallControl(if (cameraOff) "camera-off" else "video", "الكاميرا", active = cameraOff) {
+                        CallControl(if (cameraOff) "camera-off" else "video", "الكاميرا", active = cameraOff,
+                            description = if (cameraOff) "تشغيل الكاميرا" else "إيقاف الكاميرا",
+                            state = if (cameraOff) "الكاميرا متوقفة" else "الكاميرا تعمل") {
                             cameraOff = engine.toggleCamera()
                         }
                     }
-                    CallControl("volume", "السماعة", active = speakerOn) {
+                    CallControl("volume", "السماعة", active = speakerOn,
+                        description = if (speakerOn) "إيقاف السماعة الخارجية" else "تشغيل السماعة الخارجية",
+                        state = when {
+                            bluetoothConnected -> "الصوت على البلوتوث"
+                            speakerOn -> "السماعة الخارجية تعمل"
+                            else -> "سماعة الأذن تعمل"
+                        }) {
+                        // أول حاجة فعلية لأجهزة البلوتوث: اطلب الإذن عندها فقط.
+                        requestBluetoothIfNeeded()
                         speakerOn = engine.toggleSpeaker()
                     }
                 }
@@ -421,6 +519,8 @@ private fun CallControl(
     label: String,
     active: Boolean = false,
     danger: Boolean = false,
+    description: String = label,
+    state: String = "",
     onClick: () -> Unit
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -428,6 +528,11 @@ private fun CallControl(
             Modifier.size(if (danger) 64.dp else 59.dp).shadow(if (danger) 6.dp else 0.dp, CircleShape).clip(CircleShape)
                 .background(if (danger) Color(0xFFDC2736) else if (active) Color(0xFF665029) else CallPanel)
                 .border(BorderStroke(1.dp, if (danger) CallGold.copy(alpha = .92f) else CallGold.copy(alpha = .3f)), CircleShape)
+                .semantics {
+                    contentDescription = description
+                    if (state.isNotBlank()) stateDescription = state
+                    role = Role.Button
+                }
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center
         ) {

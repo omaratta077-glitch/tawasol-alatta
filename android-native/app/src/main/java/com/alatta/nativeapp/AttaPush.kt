@@ -28,6 +28,9 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 // معرّفات Firebase لأندرويد إعدادات عامة وليست بيانات اعتماد لحساب خدمة.
 // تبقى بيانات اعتماد حساب الخدمة على الخادم سرًا في Cloudflare.
@@ -71,7 +74,10 @@ internal data class PushCall(
                 if (intent.getStringExtra("atta_call_type") == "video") "video" else "audio",
                 intent.getLongExtra("atta_call_created", 0L),
                 intent.getStringExtra("atta_call_action") ?: AttaPush.ACTION_VIEW,
-                intent.getStringExtra("atta_call_name").orEmpty())
+                // لا يُعتمد اسم العرض من Intent أبدًا: MainActivity مُصدَّرة وأي تطبيق
+                // يستطيع تزوير الإضافات. الاسم الموثوق يأتي فقط من pending المخزّنة
+                // على الجهاز أو من fromName في Push الخادم (انظر verifyCall/receive).
+                "")
         }
     }
 }
@@ -83,6 +89,24 @@ internal object AttaPush {
     @Volatile var foregroundRingCallId = ""
     // يجب ألا يؤدي تكرار متأخر لدعوة FCM قُبلت بالفعل إلى رنين جديد.
     @Volatile var activeCallId = ""
+
+    /**
+     * آخر callId انتهت مكالمته (إلغاء/رفض/انتهاء/مشغول) على هذا الجهاز.
+     * عقد للواجهة: تراقبه MainActivity لاحقًا لإغلاق حوار المكالمة الواردة فور
+     * وصول Push الإلغاء بدل انتظار انتهاء المهلة. يجب مقارنة القيمة بمعرّف
+     * المكالمة المعروضة قبل الإغلاق، لأن رفض مكالمة واردة بسبب busy يسجّل
+     * معرّفها هي هنا ولا يمسّ المكالمة القائمة. لا يُضبط عند dismiss(ended=false)
+     * (تسليم الواجهة الأمامية). بعد معالجته يمكن تصفيره بـ[acknowledgeEndedCall].
+     */
+    private val _endedCallId = MutableStateFlow("")
+    val endedCallId: StateFlow<String> = _endedCallId.asStateFlow()
+
+    fun acknowledgeEndedCall(callId: String) {
+        if (_endedCallId.value == callId) _endedCallId.value = ""
+    }
+
+    // يحمي قراءة/تعديل مجموعات المعرّفات وpending من خيوط Push والواجهة معًا.
+    private val callStateLock = Any()
     const val ACTION_OPEN_CALL = "com.alatta.nativeapp.OPEN_CALL"
     const val ACTION_REJECT = "com.alatta.nativeapp.REJECT_CALL"
     const val ACTION_ACCEPT = "accept"
@@ -148,12 +172,65 @@ internal object AttaPush {
     }
 
     private fun prefs(context: Context) = context.getSharedPreferences("alatta_native", 0)
-    private fun validSession(context: Context, call: PushCall): Boolean {
+    private fun validSession(context: Context, call: PushCall): Boolean =
+        accountMatches(context, call.to) && SessionStore.read(context).isNotBlank() &&
+            callAgeValid(call.createdAt, System.currentTimeMillis())
+
+    private fun accountMatches(context: Context, to: String): Boolean =
+        to.isNotBlank() && prefs(context).getString("username", "")?.lowercase() == to.lowercase()
+
+    /**
+     * مجموعات محدودة (آخر 20 مع الوقت) للمعرّفات المنتهية/المنبّهة بدل قيمة
+     * مفردة، فلا يرنّ تكرار متأخر لأي مكالمة منتهية حديثًا. تُرحَّل القيمة
+     * المفردة القديمة عند أول قراءة، ويستمر كتابة المفتاح القديم بأحدث معرّف
+     * توافقًا مع أي قارئ سابق.
+     */
+    private fun callIdSet(context: Context, key: String, legacyKey: String): Map<String, Long> {
         val values = prefs(context)
-        return values.getString("username", "")?.lowercase() == call.to &&
-            SessionStore.read(context).isNotBlank() &&
-            System.currentTimeMillis() - call.createdAt in 0..45000L
+        val now = System.currentTimeMillis()
+        var ids = decodeCallIds(values.getString(key, ""))
+        val legacy = values.getString(legacyKey, "").orEmpty()
+        if (legacy.isNotBlank() && legacy !in ids) ids = ids + (legacy to now)
+        val pruned = pruneCallIds(ids, now)
+        if (pruned != ids || values.getString(key, "").isNullOrBlank() && pruned.isNotEmpty()) {
+            values.edit().putString(key, encodeCallIds(pruned)).apply()
+        }
+        return pruned
     }
+
+    private fun recordCallId(context: Context, key: String, legacyKey: String, callId: String) {
+        if (callId.isBlank()) return
+        synchronized(callStateLock) {
+            val ids = rememberCallId(callIdSet(context, key, legacyKey), callId, System.currentTimeMillis())
+            prefs(context).edit().putString(key, encodeCallIds(ids))
+                .putString(legacyKey, callId).apply()
+        }
+    }
+
+    private fun endedCallIds(context: Context): Set<String> =
+        callIdSet(context, "ended_call_alert_ids", "ended_call_alert_id").keys
+
+    private fun alertedCallIds(context: Context): Set<String> =
+        callIdSet(context, "alerted_call_ids", "last_call_alert_id").keys
+
+    internal fun isCallEnded(context: Context, callId: String): Boolean =
+        callId.isNotBlank() && callId in endedCallIds(context)
+
+    /** pending المخزّنة كما هي بلا فحص عمر/انتهاء؛ للرفض المتأخر واسم العرض الموثوق. */
+    internal fun rawPendingIncoming(context: Context): PushCall? = runCatching {
+        val data = JSONObject(prefs(context).getString("pending_incoming_call", "").orEmpty())
+        PushCall(data.getString("from"), data.getString("to"), data.getString("id"), data.getString("type"),
+            data.getLong("created"), ACTION_VIEW, data.optString("name"),
+            data.optBoolean("verified", false))
+    }.getOrNull()
+
+    /** هل يسمح النظام فعليًا بنشر إشعار الآن (إذن + تفعيل)؟ */
+    internal fun notificationsAllowed(context: Context): Boolean =
+        AttaPrivacy.notifications(context) &&
+        (Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED) &&
+            NotificationManagerCompat.from(context).areNotificationsEnabled()
 
     // يُرسل رمز تسجيل الدخول إلى واجهة التطبيق المصادق عليها فقط، ولا يُرسل إلى FCM.
     private fun post(context: Context, path: String, body: JSONObject) {
@@ -220,7 +297,8 @@ internal object AttaPush {
         if (provider == "hms") AttaHuaweiPush.stop(context)
         pendingIncoming(context)?.let { dismiss(context, it.callId) }
         (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancelAll()
-        prefs(context).edit().remove("push_device_token").remove("push_registered_at").remove("push_registered_user").remove("pending_incoming_call").apply()
+        prefs(context).edit().remove("push_device_token").remove("push_registered_at").remove("push_registered_user").remove("pending_incoming_call")
+            .remove("ended_call_alert_ids").remove("ended_call_alert_id").remove("alerted_call_ids").remove("last_call_alert_id").apply()
         if (session.isBlank() || device.isBlank()) return
         io.execute {
             runCatching { post(context, "/api/push/unregister", JSONObject()
@@ -242,7 +320,15 @@ internal object AttaPush {
      * such live call: forged or already ended), "unavailable" (network error
      * or a server too old to know /api/call-verify).
      */
-    fun verifyCall(context: Context, call: PushCall): CallVerification {
+    fun verifyCall(context: Context, call: PushCall): CallVerification =
+        verifyCall(context, call, trustedDisplayName = "")
+
+    /**
+     * [trustedDisplayName] هو fromName القادم في Push الخادم فقط (مسار receive).
+     * اسم العرض في [call] نفسه لا يُعتمد أبدًا لأنه قد يأتي من Intent مُزوَّرة؛
+     * الاسم المعتمد: pending المخزّنة لنفس المكالمة، ثم [trustedDisplayName].
+     */
+    fun verifyCall(context: Context, call: PushCall, trustedDisplayName: String): CallVerification {
         val session = SessionStore.read(context)
         if (session.isBlank() || !validSession(context, call))
             return CallVerification("rejected")
@@ -266,18 +352,31 @@ internal object AttaPush {
                 when {
                     code in 200..299 && result?.optBoolean("verified") == true -> {
                         val server = result.optJSONObject("call")
-                        if (server == null || server.optString("state") != "ringing")
+                        // التأكيد يجب أن يخص هذه الدعوة بعينها: أي اختلاف في
+                        // from/to (أو callId إن أرسله الخادم) عن التلميح = رفض.
+                        if (server == null || server.optString("state") != "ringing" ||
+                            !serverCallMatchesHint(server.optString("from"), server.optString("to"),
+                                call.from, call.to) ||
+                            (server.has("callId") && server.optString("callId") != call.callId))
                             CallVerification("rejected")
-                        else CallVerification(
-                            "verified",
-                            call.copy(
-                                from = server.optString("from", call.from),
-                                to = server.optString("to", call.to),
-                                type = if (server.optString("callType") == "video") "video" else "audio",
-                                createdAt = server.optLong("createdAt", call.createdAt),
-                                verified = true
+                        else {
+                            val stored = rawPendingIncoming(context)
+                                ?.takeIf { it.callId == call.callId }
+                            val serverCreated = server.optLong("createdAt", call.createdAt)
+                            CallVerification(
+                                "verified",
+                                call.copy(
+                                    from = server.optString("from").trim().lowercase(),
+                                    to = server.optString("to").trim().lowercase(),
+                                    type = if (server.optString("callType") == "video") "video" else "audio",
+                                    createdAt = if (callAgeValid(serverCreated, System.currentTimeMillis()))
+                                        serverCreated else call.createdAt,
+                                    displayName = stored?.displayName?.ifBlank { trustedDisplayName }
+                                        ?: trustedDisplayName,
+                                    verified = true
+                                )
                             )
-                        )
+                        }
                     }
                     // Explicit verified:false = forged or ended. A bare 404
                     // without the field is an old server that predates the
@@ -292,21 +391,35 @@ internal object AttaPush {
     }
 
     fun receive(context: Context, d: Map<String, String>) {
-        if (!canNotify(context)) return
         val type = d["type"] ?: return
         if (type == "chat-deleted") {
+            if (!canNotify(context)) return
             val local = prefs(context)
             if (d["to"].orEmpty().equals(local.getString("username", ""), ignoreCase = true) && SessionStore.read(context).isNotBlank())
                 cancelMessage(context, d["messageId"].orEmpty())
             return
         }
-        if (type !in setOf("call-request", "hangup", "call-reject")) { notifyActivity(context, d); return }
+        if (type !in setOf("call-request", "hangup", "call-reject")) {
+            if (canNotify(context)) notifyActivity(context, d)
+            return
+        }
+        // مكالمات: لا بوابة canNotify هنا. rememberIncoming يحدث قبل فحوص إذن
+        // الإشعارات/تفعيلها، فتظهر المكالمة عند فتح التطبيق خلال مهلتها حتى لو
+        // الإشعار ممنوع؛ والبوابة تُطبق فقط عند نشر التنبيه فعليًا في incoming.
         val id = d["callId"] ?: return
-        if (type == "hangup" || type == "call-reject") { dismiss(context, id); return }
+        if (type == "hangup" || type == "call-reject") {
+            // إلغاء لحساب آخر على نفس الجهاز لا يمسّ مكالمات هذا الحساب.
+            val to = d["to"].orEmpty().trim().lowercase()
+            if (to.isBlank() || accountMatches(context, to)) dismiss(context, id)
+            return
+        }
         val from = (d["sender"] ?: d["from"]).orEmpty().trim().lowercase()
         val to = d["to"].orEmpty().trim().lowercase()
         val created = d["createdAt"]?.toLongOrNull() ?: return
         if (from.isBlank() || to.isBlank() || id.length !in 8..128) return
+        // تكرار متأخر لمكالمة منتهية، أو دعوة تملكها الواجهة/مكالمة نشطة أصلًا:
+        // لا تحقق ولا رنين، حتى لا يُلغي رفض الخادم (state=answered) مكالمة قائمة.
+        if (id == activeCallId || id == foregroundRingCallId || isCallEnded(context, id)) return
         try {
             val hint = PushCall(from, to, id, if (d["callType"] == "video") "video" else "audio", created, ACTION_VIEW, d["fromName"].orEmpty())
             // Push data is server-originated, but confirm anyway: an explicit
@@ -314,7 +427,8 @@ internal object AttaPush {
             // and must not ring. If verification is unavailable we still ring
             // the notification from the trusted push, but the call stays
             // unverified, so accepting it re-verifies before opening the mic.
-            val verification = verifyCall(context, hint)
+            // fromName هنا موثوق لأنه من Push الخادم، لا من Intent.
+            val verification = verifyCall(context, hint, trustedDisplayName = d["fromName"].orEmpty())
             when (verification.status) {
                 "verified" -> incoming(context, verification.call ?: hint.copy(verified = true))
                 "rejected" -> dismiss(context, id)
@@ -324,34 +438,42 @@ internal object AttaPush {
     }
 
     internal fun rememberIncoming(context: Context, call: PushCall) {
-        if (!validSession(context, call)) return
-        val data = JSONObject().put("from", call.from).put("to", call.to).put("id", call.callId)
-            .put("type", call.type).put("created", call.createdAt).put("name", call.displayName)
-            .put("verified", call.verified)
-        prefs(context).edit().putString("pending_incoming_call", data.toString()).apply()
+        if (!validSession(context, call) || isCallEnded(context, call.callId)) return
+        synchronized(callStateLock) {
+            // تكرار لنفس المكالمة لا يُنزّل verified ولا يمحو الاسم الموثوق المخزّن.
+            val stored = rawPendingIncoming(context)?.takeIf { it.callId == call.callId }
+            val merged = call.copy(
+                displayName = call.displayName.ifBlank { stored?.displayName.orEmpty() },
+                verified = call.verified || stored?.verified == true
+            )
+            val data = JSONObject().put("from", merged.from).put("to", merged.to).put("id", merged.callId)
+                .put("type", merged.type).put("created", merged.createdAt).put("name", merged.displayName)
+                .put("verified", merged.verified)
+            prefs(context).edit().putString("pending_incoming_call", data.toString()).apply()
+        }
     }
     fun pendingIncoming(context: Context): PushCall? {
-        val call = runCatching {
-            val data = JSONObject(prefs(context).getString("pending_incoming_call", "").orEmpty())
-            PushCall(data.getString("from"), data.getString("to"), data.getString("id"), data.getString("type"),
-                data.getLong("created"), ACTION_VIEW, data.optString("name"),
-                data.optBoolean("verified", false))
-        }.getOrNull()
+        val call = rawPendingIncoming(context)
         if (call != null && validSession(context, call) && call.callId != activeCallId &&
-            call.callId != prefs(context).getString("ended_call_alert_id", "")) return call
-        prefs(context).edit().remove("pending_incoming_call").apply()
+            !isCallEnded(context, call.callId)) return call
+        if (call != null) prefs(context).edit().remove("pending_incoming_call").apply()
         return null
     }
     fun markCallAlerted(context: Context, callId: String) {
-        prefs(context).edit().putString("last_call_alert_id", callId).apply()
+        recordCallId(context, "alerted_call_ids", "last_call_alert_id", callId)
     }
 
     fun dismiss(context: Context, callId: String, ended: Boolean = true) {
         IncomingCallOverlayService.dismiss(callId)
         if (ended) {
-            val local = prefs(context)
-            val pendingId = runCatching { JSONObject(local.getString("pending_incoming_call", "").orEmpty()).optString("id") }.getOrDefault("")
-            local.edit().putString("ended_call_alert_id", callId).apply { if (pendingId == callId) remove("pending_incoming_call") }.apply()
+            synchronized(callStateLock) {
+                val pendingId = rawPendingIncoming(context)?.callId.orEmpty()
+                if (pendingId == callId)
+                    prefs(context).edit().remove("pending_incoming_call").apply()
+            }
+            recordCallId(context, "ended_call_alert_ids", "ended_call_alert_id", callId)
+            // إبلاغ الواجهة فورًا (Push إلغاء/رفض/انتهاء) بدل انتظار المهلة.
+            _endedCallId.value = callId
         }
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         // دعوة بيانات تُنشأ محليًا في الواجهة الأمامية.
@@ -440,24 +562,36 @@ internal object AttaPush {
     @Synchronized
     fun incoming(context: Context, call: PushCall): Boolean {
         if (!validSession(context, call)) return true
+        if (isCallEnded(context, call.callId)) return true // تكرار متأخر لمكالمة منتهية: لا رنين.
         if (IncomingCallOverlayService.owns(call.callId)) return true
         if (activeCallId == call.callId) return true // Same accepted call, not another incoming call.
         // للمكالمات في الواجهة الأمامية مربع حوار أصلي ونغمة عبر
         // WebSocket/HTTP المصادق عليهما؛ لا ترنّ على الجهاز نفسه مرتين.
-        if (appVisible && foregroundRingCallId == call.callId) return true
+        if (foregroundRingCallId == call.callId) return true
+        // مكالمة جديدة أثناء رنين/نشاط/تعليق مكالمة مختلفة: رفض تلقائي busy عبر
+        // مسار الرفض نفسه، من دون إزعاج المكالمة القائمة أو الكتابة فوق pending.
+        val pendingId = pendingIncoming(context)?.callId
+        if (isBusyWithDifferentCall(call.callId, foregroundRingCallId, activeCallId, pendingId)) {
+            // سجّل الانتهاء فورًا حتى لا يرنّ تكرار، ثم أرسل عبر مسار الرفض
+            // الحالي نفسه (مع إعادة محاولته) خارج الخيط الحالي.
+            dismiss(context, call.callId)
+            io.execute {
+                runCatching { reject(context, call, "busy") }
+                    .onFailure { android.util.Log.w("AttaPush", "Busy reject failed", it) }
+            }
+            return true
+        }
+        // الحفظ قبل أي فحص إذن/تفعيل إشعارات: تظهر المكالمة عند فتح التطبيق
+        // خلال مهلتها حتى لو الإشعار ممنوع، ولا call-ringing بلا تنبيه فعلي.
+        rememberIncoming(context, call)
+        if (!notificationsAllowed(context)) return true
         createChannel(context)
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED) return true
-        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return true
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val present = manager.activeNotifications.any {
             (it.tag == "alatta-call-${call.callId}" && it.id == 0) || it.id == call.callId.hashCode()
         }
-        val decision = callAlertDecision(call.callId, prefs(context).getString("last_call_alert_id", "").orEmpty(),
-            prefs(context).getString("ended_call_alert_id", "").orEmpty(), present)
+        val decision = callAlertDecision(call.callId, alertedCallIds(context), endedCallIds(context), present)
         if (decision == CallAlertDecision.IGNORE || decision == CallAlertDecision.KEEP) return true
-        rememberIncoming(context, call)
         // Use one incoming-call notification path in the background. Starting a
         // foreground overlay service also creates a persistent app notification,
         // duplicates the call UI and may be denied by Android background limits.
@@ -466,6 +600,9 @@ internal object AttaPush {
 
     internal fun postStandardIncoming(context: Context, call: PushCall,
         decision: CallAlertDecision = CallAlertDecision.RING): Boolean {
+        // لا نشر ولا call-ringing إذا سُحب الإذن/عُطّلت الإشعارات في هذه الأثناء؛
+        // تبقى pending محفوظة لتظهر عند فتح التطبيق.
+        if (!notificationsAllowed(context)) return false
         val code = call.callId.hashCode()
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         val view = PendingIntent.getActivity(context, code, intentFor(context, call, ACTION_VIEW)
@@ -493,10 +630,13 @@ internal object AttaPush {
         return true
     }
 
+    /**
+     * call-ringing للمتصل. لا تُستدعى إلا بعد نشر تنبيه فعلي (إشعار مسموح نُشر
+     * في postStandardIncoming/خدمة التراكب) أو حوار ظاهر يملكه مسار الواجهة.
+     */
     internal fun acknowledgeIncoming(context: Context, call: PushCall) {
-        // لا يسمع المتصل نغمة الانتظار إلا بعد أن يعرض الهاتف فعليًا
-        // إشعار المكالمة الواردة أو مربع الحوار المفتوح أصلًا.
         val session = SessionStore.read(context)
+        if (session.isBlank()) return
         io.execute {
             runCatching { post(context, "/api/call-signal", JSONObject()
                 .put("token", session).put("to", call.from)
@@ -504,14 +644,49 @@ internal object AttaPush {
         }
     }
 
-    fun reject(context: Context, call: PushCall) {
-        dismiss(context, call.callId)
-        if (!validSession(context, call)) return
-        val session = SessionStore.read(context)
-        post(context, "/api/call-signal", JSONObject()
+    /** إرسال call-reject مع إعادة محاولة واحدة عند الفشل. متزامن: خارج الخيط الرئيسي. */
+    private fun sendCallReject(context: Context, session: String, call: PushCall, reason: String) {
+        val body = JSONObject()
             .put("token", session).put("to", call.from)
             .put("signal", JSONObject().put("type", "call-reject")
-                .put("reason", "rejected").put("callId", call.callId)))
+                .put("reason", reason).put("callId", call.callId))
+        try {
+            post(context, "/api/call-signal", body)
+        } catch (failure: Exception) {
+            Thread.sleep(400)
+            post(context, "/api/call-signal", body)
+        }
+    }
+
+    /**
+     * رفض مكالمة واردة (من الإشعار أو busy). يُقبل حتى بعد تجاوز 45 ثانية بقليل
+     * (حتى 90 ثانية) ما دامت تطابق pending المخزّنة والحساب والجلسة، لأن ضغطة
+     * الرفض قد تتأخر عن مهلة الرنين. متزامن: خارج الخيط الرئيسي.
+     */
+    fun reject(context: Context, call: PushCall, reason: String = "rejected"): Boolean {
+        val stored = rawPendingIncoming(context)?.takeIf { it.callId == call.callId }
+        // pending المخزّنة هي المرجع للطرفين ووقت الإنشاء، لا إضافات Intent.
+        val target = stored ?: call
+        dismiss(context, call.callId)
+        val session = SessionStore.read(context)
+        val eligible = session.isNotBlank() && accountMatches(context, target.to) &&
+            (validSession(context, target) ||
+                (stored != null && stored.from == call.from && stored.to == call.to &&
+                    callAgeValid(stored.createdAt, System.currentTimeMillis(), CALL_REJECT_MAX_AGE_MS)))
+        if (!eligible) return false
+        sendCallReject(context, session, target, reason)
+        return true
+    }
+
+    /** إنهاء مكالمة جارية من إشعار الخدمة المقدمة. متزامن: خارج الخيط الرئيسي. */
+    fun hangupActive(context: Context, peer: String, callId: String) {
+        val session = SessionStore.read(context)
+        if (session.isBlank() || peer.isBlank() || callId.isBlank()) return
+        val body = JSONObject()
+            .put("token", session).put("to", peer.lowercase())
+            .put("signal", JSONObject().put("type", "hangup").put("callId", callId))
+        try { post(context, "/api/call-signal", body) }
+        catch (_: Exception) { Thread.sleep(400); post(context, "/api/call-signal", body) }
     }
 }
 
@@ -521,8 +696,13 @@ class AttaCallRejectReceiver : BroadcastReceiver() {
         val from = intent.getStringExtra("atta_call_from").orEmpty()
         val to = intent.getStringExtra("atta_call_to").orEmpty()
         val id = intent.getStringExtra("atta_call_id").orEmpty()
-        if (from.isBlank() || to.isBlank() || id.isBlank()) return
-        val call = PushCall(from, to, id, "audio", intent.getLongExtra("atta_call_created", 0L), "reject")
+        if (id.isBlank()) return
+        // pending المخزّنة لنفس المكالمة هي المرجع؛ إضافات Intent مجرد تلميح،
+        // ويُقبل الرفض المتأخر حتى 90 ثانية ما دام يطابقها (انظر AttaPush.reject).
+        val stored = AttaPush.rawPendingIncoming(context)?.takeIf { it.callId == id }
+        if (stored == null && (from.isBlank() || to.isBlank())) return
+        val call = stored ?: PushCall(from, to, id, "audio",
+            intent.getLongExtra("atta_call_created", 0L), "reject")
         val pending = goAsync()
         Thread {
             try { AttaPush.reject(context.applicationContext, call) }
@@ -536,7 +716,7 @@ class AttaCallRejectReceiver : BroadcastReceiver() {
 internal fun brandedIncomingCallIntent(intent: Intent): Intent {
     if (intent.action !in setOf("com.google.android.c2dm.intent.RECEIVE",
             "com.google.firebase.messaging.RECEIVE_DIRECT_BOOT") ||
-        intent.getStringExtra("type") != "call-request") return intent
+        intent.getStringExtra("type") !in setOf("call-request", "hangup", "call-reject")) return intent
     val notificationKeys = intent.extras?.keySet().orEmpty().filter {
         it.startsWith("gcm.n.") || it.startsWith("gcm.notification.")
     }

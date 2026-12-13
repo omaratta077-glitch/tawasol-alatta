@@ -51,6 +51,71 @@ function appVersion(request){
   const value=String(request.headers.get("x-app-version")||"").trim();
   return /^[A-Za-z0-9 .()_-]{1,40}$/.test(value)?value:"";
 }
+// Call-signal whitelist: clients (web + Android 1.0.294) send type, callId,
+// callType, signalId, optional reason, sdp {type,sdp} on offer/answer and
+// candidate {candidate,sdpMid?,sdpMLineIndex?} on ice. Everything else the
+// client claims (from/to/token/fromName/createdAt/...) is dropped; identity
+// and time always come from the authenticated session and the server.
+// Returns null for a signal that must be rejected, not stored or relayed.
+const CALL_SIGNAL_TYPES=new Set([
+  "call-request","call-ringing","call-accept","call-reject",
+  "offer","answer","ice","hangup"
+]);
+// State signals whose side effects are gated on recordCallEvent applying them.
+const CALL_STATE_TYPES=new Set(["call-request","call-accept","call-reject","hangup"]);
+const CALL_SIGNAL_REASONS=new Set([
+  "busy","rejected","permission-denied","error","no-answer","cancelled"
+]);
+function normalizeCallSignal(raw,from,to){
+  if(!raw||typeof raw!=="object"||Array.isArray(raw))return null;
+  const type=typeof raw.type==="string"?raw.type:"";
+  if(!CALL_SIGNAL_TYPES.has(type))return null;
+  let callId=raw.callId;
+  if(callId===undefined||callId===null||callId===""){
+    // Legacy callers may omit callId; mint one so the signal still has a
+    // well-formed id instead of breaking them. A malformed id is rejected.
+    callId=crypto.randomUUID();
+  }else if(typeof callId!=="string"||!/^[A-Za-z0-9_-]{8,128}$/.test(callId)){
+    return null;
+  }
+  const signal={
+    type,
+    callId,
+    // Android's push reject/ringing path omits callType; default to audio.
+    callType:raw.callType==="video"?"video":"audio",
+    signalId:typeof raw.signalId==="string"&&/^[A-Za-z0-9_-]{8,128}$/.test(raw.signalId)
+      ?raw.signalId:crypto.randomUUID(),
+    from,
+    to,
+    createdAt:Date.now()
+  };
+  // Unknown reasons (e.g. web "timeout"/"media-unavailable") are dropped,
+  // not fatal, so current clients keep working.
+  if(CALL_SIGNAL_REASONS.has(raw.reason))signal.reason=raw.reason;
+  if((type==="offer"||type==="answer")&&raw.sdp!==undefined&&raw.sdp!==null){
+    const sdp=raw.sdp;
+    if(!sdp||typeof sdp!=="object"||Array.isArray(sdp)||sdp.type!==type||
+      typeof sdp.sdp!=="string"||!sdp.sdp||sdp.sdp.length>131072)return null;
+    signal.sdp={type:sdp.type,sdp:sdp.sdp};
+  }
+  if(type==="ice"&&raw.candidate!==undefined&&raw.candidate!==null){
+    const candidate=raw.candidate;
+    if(!candidate||typeof candidate!=="object"||Array.isArray(candidate)||
+      typeof candidate.candidate!=="string"||candidate.candidate.length>4096)return null;
+    const clean={candidate:candidate.candidate};
+    if(candidate.sdpMid!==undefined&&candidate.sdpMid!==null){
+      if(typeof candidate.sdpMid!=="string"||candidate.sdpMid.length>256)return null;
+      clean.sdpMid=candidate.sdpMid;
+    }
+    if(candidate.sdpMLineIndex!==undefined&&candidate.sdpMLineIndex!==null){
+      if(!Number.isInteger(candidate.sdpMLineIndex)||
+        candidate.sdpMLineIndex<0||candidate.sdpMLineIndex>1000)return null;
+      clean.sdpMLineIndex=candidate.sdpMLineIndex;
+    }
+    signal.candidate=clean;
+  }
+  return signal;
+}
 // BEGIN نقل البريد عبر Google Apps Script (على الخادم فقط)
 async function sendViaGoogleAppsScript(env,email,code,type,fetcher=fetch){
   const endpoint=String(env.GAS_EMAIL_WEBAPP_URL||"").trim();
@@ -1325,6 +1390,21 @@ export class SignalingRoom extends DurableObject {
       if(this.meta(ws).user===username)return ws;
     }
     return null;
+  }
+
+  findUsers(username){
+    return this.sockets().filter(ws=>this.meta(ws).user===username);
+  }
+
+  // Call signals go to every socket of the user (phone + web), not just the
+  // first. send() returns false when the socket throws; online means at
+  // least one socket accepted the message.
+  sendToUser(username,obj){
+    let delivered=false;
+    for(const ws of this.findUsers(username)){
+      if(this.send(ws,obj))delivered=true;
+    }
+    return delivered;
   }
 
   async accountState(user){
@@ -3106,66 +3186,60 @@ export class SignalingRoom extends DurableObject {
       if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
 
       const to=String(body.to||"").trim().toLowerCase();
-      const signal=body.signal && typeof body.signal==="object" ? body.signal : {};
-      const type=String(signal.type||"");
-
-      const allowed=new Set([
-        "call-request",
-        "call-ringing",
-        "call-accept",
-        "call-reject",
-        "offer",
-        "answer",
-        "ice",
-        "hangup"
-      ]);
-
       if(!to)return j({ok:false,error:"المستخدم المطلوب غير محدد"},400);
-      if(!allowed.has(type))return j({ok:false,error:"إشارة مكالمة غير صالحة"},400);
 
       if(!await this.user(to))return j({ok:false,error:"المستخدم غير موجود"},404);
       if(!await this.canCommunicate(s.username,to))return j({ok:false,error:"المكالمات متاحة للأصدقاء فقط"},403);
+      // Whitelist-normalize: identity/time from the session and server, the
+      // client's valid signalId is preserved for dual-transport dedup.
+      const event=normalizeCallSignal(body.signal,s.username,to);
+      if(!event)return j({ok:false,error:"إشارة مكالمة غير صالحة"},400);
+      const type=event.type;
       this.watchSweep();
       if(type==="call-request"&&(this.watchMembers.has(s.username)||this.watchMembers.has(to)))return j({ok:false,error:"المستخدم في غرفة مشاهدة؛ حاول بعد انتهاء المكالمة"},409);
 
-      const now=Date.now();
-      const event={
-        ...signal,
-        type,
-        signalId:crypto.randomUUID(),
-        from:s.username,
-        to,
-        createdAt:now
-      };
-
-      // احتفظ بقائمة انتظار قصيرة الأجل كبديل لاستطلاع HTTP.
-      const key=`callSignals:${to}`;
-      const oldQueue=await this.ctx.storage.get(key)||[];
-      const freshQueue=oldQueue.filter(x=>now-Number(x.createdAt||0)<120000);
-      freshQueue.push(event);
-      await this.ctx.storage.put(key,freshQueue.slice(-500));
-
-      await this.recordCallEvent(s.username,to,event);
-      // أرسل تنبيهًا إلى Android حتى إن لم تكن عملية التطبيق تعمل.
-      this.scheduleCallPush(to,event);
-
-      // المسار السريع: إذا كان WebSocket متصلًا، فأرسل إليه فورًا أيضًا.
-      const target=this.findUser(to);
-      if(target)this.send(target,event);
-
-      if(type==="call-request"){
-        await this.addCallLog(s.username,to,signal.callType||"video","outgoing");
-      }else if(type==="call-reject"){
-        await this.addCallLog(s.username,to,signal.callType||"video","rejected");
-      }else if(type==="hangup"){
-        await this.addCallLog(s.username,to,signal.callType||"video","ended");
+      // State signals only take effect when recordCallEvent applies them:
+      // a caller cannot accept their own call, a third friend cannot cancel
+      // someone else's call, and a duplicate request while ringing does not
+      // queue, push or log again. Media/ringing signals pass through.
+      const result=CALL_STATE_TYPES.has(type)
+        ?await this.recordCallEvent(s.username,to,event)
+        :{applied:true,record:null};
+      if(!result.applied&&!result.duplicate){
+        return j({ok:true,signalId:event.signalId,online:false,queued:false,applied:false});
       }
+
+      let queued=false;
+      if(result.applied){
+        // احتفظ بقائمة انتظار قصيرة الأجل كبديل لاستطلاع HTTP.
+        const now=Date.now();
+        const key=`callSignals:${to}`;
+        const oldQueue=await this.ctx.storage.get(key)||[];
+        const freshQueue=oldQueue.filter(x=>now-Number(x.createdAt||0)<120000);
+        freshQueue.push(event);
+        await this.ctx.storage.put(key,freshQueue.slice(-500));
+        queued=true;
+        // أرسل تنبيهًا إلى Android حتى إن لم تكن عملية التطبيق تعمل.
+        this.scheduleCallPush(to,event);
+        if(type==="call-request"){
+          await this.addCallLog(s.username,to,event.callType,"outgoing",event.callId,result.record);
+        }else if(type==="call-reject"){
+          await this.addCallLog(s.username,to,event.callType,"rejected",event.callId,result.record);
+        }else if(type==="hangup"){
+          await this.addCallLog(s.username,to,event.callType,"ended",event.callId,result.record);
+        }
+      }
+
+      // المسار السريع: أرسل لكل sockets المستخدم فورًا أيضًا.
+      const online=this.sendToUser(to,event);
 
       return j({
         ok:true,
         signalId:event.signalId,
-        online:!!target,
-        queued:true
+        online,
+        queued,
+        applied:result.applied,
+        ...(result.duplicate?{duplicate:true}:{})
       });
     }
 
@@ -3211,19 +3285,24 @@ export class SignalingRoom extends DurableObject {
       const messages=await this.ctx.storage.get(`messages:${key}`)||[];
       const record=messages.find(m=>m.mediaType==="call-event"&&m.callId===callId);
       let call=null;
-      if(record&&record.from===from&&record.to===s.username&&!record.deletedForEveryone){
-        const age=now-Number(record.ts||0);
-        if(age>=0&&age<=55000&&["ringing","answered"].includes(record.callStatus)){
-          call={callId,from,to:s.username,
-            callType:record.callType==="video"?"video":"audio",
-            createdAt:Number(record.ts),state:record.callStatus};
+      if(record){
+        // An existing call-event record is the only truth for this callId:
+        // a cancelled/rejected/missed record must not verify through a
+        // still-live queue entry, and vice versa.
+        if(record.from===from&&record.to===s.username&&!record.deletedForEveryone){
+          const age=now-Number(record.ts||0);
+          if(age>=0&&age<=55000&&["ringing","answered"].includes(record.callStatus)){
+            call={callId,from,to:s.username,
+              callType:record.callType==="video"?"video":"audio",
+              createdAt:Number(record.ts),state:record.callStatus};
+          }
         }
-      }
-      if(!call){
+      }else{
         // Fallback: the short-lived authenticated signal queue, in case the
         // call-event record was evicted from a very busy conversation.
         const queue=await this.ctx.storage.get(`callSignals:${s.username}`)||[];
-        const ended=queue.some(x=>x.callId===callId&&["hangup","call-reject"].includes(x.type));
+        const ended=queue.some(x=>x.callId===callId&&x.from===from&&x.to===s.username&&
+          ["hangup","call-reject"].includes(x.type));
         const queued=!ended&&queue.find(x=>x.type==="call-request"&&x.callId===callId&&
           x.from===from&&x.to===s.username&&now-Number(x.createdAt||0)>=0&&
           now-Number(x.createdAt||0)<45000);
@@ -3686,10 +3765,14 @@ export class SignalingRoom extends DurableObject {
 
       const target=this.findUser(to);
       const mediaRaw=String(body.media||"");
+      let callEvent=null;
       if(body.mediaType==="call-signal"){
         let signal;try{signal=JSON.parse(mediaRaw);}catch{}
+        callEvent=normalizeCallSignal(signal,s.username,to);
+        // An invalid call signal is rejected, never stored or relayed.
+        if(!callEvent)return j({ok:false,error:"إشارة مكالمة غير صالحة"},400);
         this.watchSweep();
-        if(signal?.type==="call-request"&&(this.watchMembers.has(s.username)||this.watchMembers.has(to)))return j({ok:false,error:"المستخدم في غرفة مشاهدة؛ حاول لاحقًا"},409);
+        if(callEvent.type==="call-request"&&(this.watchMembers.has(s.username)||this.watchMembers.has(to)))return j({ok:false,error:"المستخدم في غرفة مشاهدة؛ حاول لاحقًا"},409);
       }
       if(mediaRaw.length>950000){
         return j({ok:false,error:"حجم المرفق كبير جدًا. اختر صورة أصغر أو دع التطبيق يضغطها تلقائيًا."},413);
@@ -3701,7 +3784,8 @@ export class SignalingRoom extends DurableObject {
         from:s.username,
         to,
         text:String(body.text||"").slice(0,6000),
-        media:mediaRaw,
+        // Stored call-signal media is the normalized signal only.
+        media:callEvent?JSON.stringify(callEvent):mediaRaw,
         mediaType:String(body.mediaType||"text"),
         ts:Date.now(),
         read:false,
@@ -3712,34 +3796,46 @@ export class SignalingRoom extends DurableObject {
       const list=await this.ctx.storage.get(`messages:${key}`)||[];
       const existing=list.find(m=>m.id===payload.id);
       if(existing)return j({ok:true,message:existing,delivered:!!target,stored:true,duplicate:true});
-      list.push(payload);
-      await this.ctx.storage.put(`messages:${key}`,list.slice(-300));
+
+      // State signals take effect only when applied (see /api/call-signal).
+      // A non-applied state signal is not stored or relayed either, so a
+      // forged hangup/accept cannot reach the peer through stored-signal
+      // polling. A duplicate request while ringing is stored/relayed as a
+      // fallback copy but does not queue, push or log again.
+      let result=null;
+      if(callEvent&&CALL_STATE_TYPES.has(callEvent.type)){
+        result=await this.recordCallEvent(s.username,to,callEvent);
+        if(!result.applied&&!result.duplicate){
+          return j({ok:true,message:payload,delivered:false,stored:false,applied:false});
+        }
+      }
+
+      // recordCallEvent may have written the call-event record meanwhile.
+      const fresh=callEvent?await this.ctx.storage.get(`messages:${key}`)||[]:list;
+      fresh.push(payload);
+      await this.ctx.storage.put(`messages:${key}`,fresh.slice(-300));
       if(payload.mediaType!=="call-signal")this.scheduleUserPush(to,{
         type:"chat",from:s.username,eventId:payload.id,createdAt:payload.ts
       });
 
-      if(payload.mediaType==="call-signal"){
-        try{
-          const signal=JSON.parse(mediaRaw);
-          const event={
-            type:String(signal.type||""), from:s.username, to,
-            callId:String(signal.callId||""), callType:signal.callType==="video"?"video":"audio",
-            signalId:String(signal.signalId||payload.id), createdAt:Date.now()
-          };
-          await this.queuePhoneCallEvent(to,event);
-          await this.recordCallEvent(s.username,to,{...event,reason:String(signal.reason||'')});
-          this.scheduleCallPush(to,event);
-        }catch(_){/* Non-call chat messages are unaffected. */}
+      if(callEvent&&(!result||result.applied)){
+        await this.queuePhoneCallEvent(to,callEvent);
+        this.scheduleCallPush(to,callEvent);
       }
-      if(target){
+      let delivered=!!target;
+      if(callEvent){
+        delivered=this.sendToUser(to,payload);
+        if(delivered)payload.deliveredAt=Date.now();
+      }else if(target){
         this.send(target,payload);
       }
 
       return j({
         ok:true,
         message:payload,
-        delivered:!!target,
-        stored:true
+        delivered,
+        stored:true,
+        ...(result?{applied:result.applied,...(result.duplicate?{duplicate:true}:{})}:{})
       });
     }
 
@@ -3757,7 +3853,12 @@ export class SignalingRoom extends DurableObject {
         try{
           const packet=JSON.parse(m.media);
           if(packet.callId!==callId)continue;
-          signals.push({...packet,from:m.from,to:m.to,createdAt:m.ts,signalId:String(packet.signalId||m.id)});
+          // Re-normalize on read so signals stored before whitelisting
+          // cannot leak client-claimed fields to the peer.
+          const clean=normalizeCallSignal(packet,m.from,m.to);
+          if(!clean)continue;
+          signals.push({...clean,createdAt:m.ts,
+            signalId:/^[A-Za-z0-9_-]{8,128}$/.test(String(packet.signalId||""))?String(packet.signalId):String(m.id)});
         }catch{}
       }
       const response=j({ok:true,signals});response.headers.set("cache-control","no-store");return response;
@@ -4646,31 +4747,68 @@ export class SignalingRoom extends DurableObject {
 
   // ملخص موحد واحد لكل مكالمة داخل المحادثة الخاصة الحالية، لا
   // رسائل إشارات متكررة. تشترك نسختا HTTP وWebSocket في معرّف المكالمة.
+  // Applies a state signal to the call record and reports whether it took
+  // effect: {applied,record,duplicate?}. Direction, state and age are
+  // enforced here so callers can gate queue/push/log/relay on `applied`:
+  // - call-accept/call-reject only from record.to to record.from, only
+  //   while ringing and within 55s of the request;
+  // - hangup only from one of the two parties, only before a terminal state;
+  // - a repeated call-request in the same direction while ringing is a
+  //   duplicate (no change); after a terminal state, while answered, or in
+  //   the opposite direction it is not applied.
+  // Media signals and call-ringing are not enforced here.
   async recordCallEvent(from,to,event){
     const id=String(event.callId||'').trim();
-    if(!/^[A-Za-z0-9_-]{8,128}$/.test(id))return;
+    if(!/^[A-Za-z0-9_-]{8,128}$/.test(id))return {applied:false,record:null};
     const type=String(event.type||'');
-    if(!['call-request','call-accept','call-reject','hangup'].includes(type))return;
+    if(!CALL_STATE_TYPES.has(type))return {applied:false,record:null};
     const key=[from,to].sort().join(':');
     const storageKey='messages:'+key;
     const messages=await this.ctx.storage.get(storageKey)||[];
     let record=messages.find(m=>m.mediaType==='call-event' && m.callId===id);
-    if(record?.deletedForEveryone)return;
+    if(record?.deletedForEveryone)return {applied:false,record};
+    const now=Date.now();
+    // Lazy expiry: a ringing call older than 55s is missed before judging.
+    let changed=false;
+    if(record&&record.callStatus==='ringing'&&now-Number(record.ts||0)>55000){
+      record.callStatus='missed';changed=true;
+    }
+    const finish=async result=>{
+      if(changed)await this.ctx.storage.put(storageKey,messages.slice(-300));
+      return result;
+    };
     if(!record){
       // لا يكفي الرد أو الإنهاء وحده لإثبات هوية المتصل أو المتلقي.
-      if(type!=='call-request')return;
+      if(type!=='call-request')return finish({applied:false,record:null});
       record={type:'chat',id:'call:'+id,from,to,mediaType:'call-event',
         media:'',text:'',callId:id,callType:event.callType==='video'?'video':'audio',
-        callStatus:'ringing',ts:Date.now(),read:false,deliveredAt:0};
-      messages.push(record);
-    }else if(type==='call-accept' && record.callStatus==='ringing'){
-      record.callStatus='answered';
-    }else if(type==='call-reject' && !['completed','rejected','missed','cancelled'].includes(record.callStatus)){
-      record.callStatus=event.reason==='busy'?'busy':'rejected';
-    }else if(type==='hangup' && !['completed','rejected','missed','cancelled','busy'].includes(record.callStatus)){
-      record.callStatus=record.callStatus==='answered'?'completed':'cancelled';
+        callStatus:'ringing',ts:now,read:false,deliveredAt:0};
+      messages.push(record);changed=true;
+      return finish({applied:true,record});
     }
-    await this.ctx.storage.put(storageKey,messages.slice(-300));
+    if(type==='call-request'){
+      if(from===record.from&&to===record.to&&record.callStatus==='ringing')
+        return finish({applied:false,duplicate:true,record});
+      return finish({applied:false,record});
+    }
+    if(type==='call-accept'||type==='call-reject'){
+      if(from!==record.to||to!==record.from)return finish({applied:false,record});
+      if(record.callStatus!=='ringing'||now-Number(record.ts||0)>55000)
+        return finish({applied:false,record});
+      record.callStatus=type==='call-accept'?'answered'
+        :(event.reason==='busy'?'busy':'rejected');
+      changed=true;
+      return finish({applied:true,record});
+    }
+    // hangup
+    const party=(from===record.from&&to===record.to)||
+      (from===record.to&&to===record.from);
+    if(!party)return finish({applied:false,record});
+    if(['completed','rejected','missed','cancelled','busy'].includes(record.callStatus))
+      return finish({applied:false,record});
+    record.callStatus=record.callStatus==='answered'?'completed':'cancelled';
+    changed=true;
+    return finish({applied:true,record});
   }
 
   // تصبح المكالمة التي لم يُرد عليها قبل انتهاء الدعوة إدخالًا لمكالمة فائتة.
@@ -4863,8 +5001,15 @@ export class SignalingRoom extends DurableObject {
 
   // لا يُرسل إشعار دفع اجتماعي أو رسالة إلا بعد تخزين الحدث المصادق عليه.
   // ولا تتضمن حمولة FCM نص المحادثة أو رمز المستخدم.
+  // Push is schedulable when either provider is configured; an HMS-only
+  // deployment must still wake Huawei devices.
+  pushConfigured(){
+    return !!(this.env.FIREBASE_SERVICE_ACCOUNT_JSON||
+      (this.env.HUAWEI_PUSH_APP_ID&&this.env.HUAWEI_PUSH_APP_SECRET));
+  }
+
   scheduleUserPush(to,event){
-    if(!this.env.FIREBASE_SERVICE_ACCOUNT_JSON)return;
+    if(!this.pushConfigured())return;
     if(!['chat','friend-request','friend-accepted','like','reaction','comment',
       'comment-reply','follow','share','new-post'].includes(event.type))return;
     this.ctx.waitUntil(this.trackOperation(()=>this.deliverUserPush(to,event)));
@@ -4894,7 +5039,7 @@ export class SignalingRoom extends DurableObject {
   scheduleCallPush(to,event){
     // تجنب تكرار الإشعارات عند إرسال المكالمة عبر HTTP وWS معًا.
     // لا تؤخر إشارات المكالمة الفعلية ولا تفشلها عند تعذر الإشعارات الفورية.
-    if(!this.env.FIREBASE_SERVICE_ACCOUNT_JSON ||
+    if(!this.pushConfigured() ||
       !['call-request','hangup','call-reject'].includes(event.type))return;
     const now=Date.now();
     if(!this.recentPush)this.recentPush=new Map();
@@ -4907,15 +5052,26 @@ export class SignalingRoom extends DurableObject {
     this.ctx.waitUntil(this.trackOperation(()=>this.deliverCallPush(to,event)));
   }
 
-  async addCallLog(a,b,kind,status){
+  // One log entry per owner per transition: dual-transport copies of the
+  // same signal share callId+status and must not duplicate the entry.
+  // Direction is per owner (caller outgoing, callee incoming) using the
+  // call record when available; kind defaults to audio, never video.
+  async addCallLog(a,b,kind,status,callId="",record=null){
     const ts=Date.now();
+    const cleanKind=kind==="video"?"video":"audio";
+    const caller=record?.from||(status==="rejected"?b:a);
     for(const [owner,other] of [[a,b],[b,a]]){
       const list=await this.ctx.storage.get(`calls:${owner}`)||[];
+      const direction=owner===caller?"outgoing":"incoming";
+      const ownerStatus=status==="outgoing"&&direction==="incoming"?"incoming":status;
+      if(callId&&list.some(entry=>entry.callId===callId&&entry.status===ownerStatus))continue;
       list.push({
         id:crypto.randomUUID(),
+        ...(callId?{callId}:{}),
         with:other,
-        kind,
-        status,
+        kind:cleanKind,
+        status:ownerStatus,
+        direction,
         ts
       });
       await this.ctx.storage.put(`calls:${owner}`,list.slice(-200));
@@ -4969,18 +5125,43 @@ export class SignalingRoom extends DurableObject {
         this.send(ws,{type:"error",message:"حجم المرفق كبير جدًا"});
         return;
       }
+      // A chat-carried call signal is a full call signal: normalized
+      // storage plus queue/record/push, exactly like /api/message-send.
+      let callEvent=null;
+      if(msg.mediaType==="call-signal"){
+        let signal;try{signal=JSON.parse(mediaRaw);}catch{}
+        callEvent=normalizeCallSignal(signal,from,to);
+        if(!callEvent){
+          this.send(ws,{type:"error",message:"إشارة مكالمة غير صالحة"});
+          return;
+        }
+        this.watchSweep();
+        if(callEvent.type==="call-request"&&(this.watchMembers.has(from)||this.watchMembers.has(to))){
+          this.send(ws,{type:"call-reject",from:to,to:from,callId:callEvent.callId,reason:"busy",signalId:crypto.randomUUID(),createdAt:Date.now()});
+          return;
+        }
+      }
       const payload={
         type:"chat",
         id:crypto.randomUUID(),
         from,
         to,
         text:String(msg.text||"").slice(0,6000),
-        media:mediaRaw,
+        media:callEvent?JSON.stringify(callEvent):mediaRaw,
         mediaType:String(msg.mediaType||"text"),
         ts:Date.now(),
         read:false,
         deliveredAt:target?Date.now():0
       };
+
+      let result=null;
+      if(callEvent&&CALL_STATE_TYPES.has(callEvent.type)){
+        result=await this.recordCallEvent(from,to,callEvent);
+        if(!result.applied&&!result.duplicate){
+          this.send(ws,{...payload,stored:false,delivered:false,applied:false});
+          return;
+        }
+      }
 
       const key=[from,to].sort().join(":");
       const list=await this.ctx.storage.get(`messages:${key}`)||[];
@@ -4989,8 +5170,15 @@ export class SignalingRoom extends DurableObject {
       if(payload.mediaType!=="call-signal")this.scheduleUserPush(to,{
         type:"chat",from,eventId:payload.id,createdAt:payload.ts
       });
+      if(callEvent&&(!result||result.applied)){
+        await this.queuePhoneCallEvent(to,callEvent);
+        this.scheduleCallPush(to,callEvent);
+      }
 
-      if(target){
+      let delivered=!!target;
+      if(callEvent){
+        delivered=this.sendToUser(to,payload);
+      }else if(target){
         this.send(target,payload);
       }
 
@@ -4998,7 +5186,8 @@ export class SignalingRoom extends DurableObject {
       this.send(ws,{
         ...payload,
         stored:true,
-        delivered:!!target
+        delivered,
+        ...(result?{applied:result.applied,...(result.duplicate?{duplicate:true}:{})}:{})
       });
       return;
     }
@@ -5038,38 +5227,42 @@ export class SignalingRoom extends DurableObject {
       return;
     }
 
-    if(["offer","answer","ice","call-request","call-ringing","call-accept","call-reject","hangup"].includes(msg.type)){
+    if(CALL_SIGNAL_TYPES.has(msg.type)){
       const to=String(msg.to||"").trim().toLowerCase();
 
       if(!await this.canCommunicate(from,to)){
         this.send(ws,{type:"error",message:"المكالمات متاحة للأصدقاء فقط"});return;
       }
+      const event=normalizeCallSignal(msg,from,to);
+      if(!event){
+        this.send(ws,{type:"error",message:"إشارة مكالمة غير صالحة"});return;
+      }
       this.watchSweep();
-      if(msg.type==="call-request"&&(this.watchMembers.has(from)||this.watchMembers.has(to))){
-        this.send(ws,{type:"call-reject",from:to,to:from,callId:String(msg.callId||""),reason:"busy",signalId:crypto.randomUUID(),createdAt:Date.now()});return;
+      if(event.type==="call-request"&&(this.watchMembers.has(from)||this.watchMembers.has(to))){
+        this.send(ws,{type:"call-reject",from:to,to:from,callId:event.callId,reason:"busy",signalId:crypto.randomUUID(),createdAt:Date.now()});return;
       }
-      const target=this.findUser(to);
-      // ضع الدعوات الواردة في قائمة الانتظار حتى عند تعذر الإرسال للمرسل إلا عبر WebSocket.
-      // تشترك نسخة HTTP في signalId نفسه ويزيل queuePhoneCallEvent تكرارها.
-      const event={
-        type:msg.type, from, to, callId:String(msg.callId||""),
-        callType:msg.callType==="video"?"video":"audio",
-        signalId:String(msg.signalId||crypto.randomUUID()), createdAt:Date.now()
-      };
-      await this.queuePhoneCallEvent(to,event);
-      await this.recordCallEvent(from,to,{...event,reason:String(msg.reason||'')});
-      this.scheduleCallPush(to,event);
-
-      if(msg.type==="call-request"){
-        await this.addCallLog(from,to,msg.callType||"video","outgoing");
-      }else if(msg.type==="call-reject"){
-        await this.addCallLog(from,to,msg.callType||"video","rejected");
-      }else if(msg.type==="hangup"){
-        await this.addCallLog(from,to,msg.callType||"video","ended");
+      // State signals take effect only when applied (see /api/call-signal);
+      // a duplicate request while ringing is relayed but does not queue,
+      // push or log again. Media/ringing signals pass through normalized.
+      const result=CALL_STATE_TYPES.has(event.type)
+        ?await this.recordCallEvent(from,to,event)
+        :{applied:true,record:null};
+      if(!result.applied&&!result.duplicate)return;
+      if(result.applied){
+        // ضع الدعوات الواردة في قائمة الانتظار حتى عند تعذر الإرسال للمرسل إلا عبر WebSocket.
+        // تشترك نسخة HTTP في signalId نفسه ويزيل queuePhoneCallEvent تكرارها.
+        await this.queuePhoneCallEvent(to,event);
+        this.scheduleCallPush(to,event);
+        if(event.type==="call-request"){
+          await this.addCallLog(from,to,event.callType,"outgoing",event.callId,result.record);
+        }else if(event.type==="call-reject"){
+          await this.addCallLog(from,to,event.callType,"rejected",event.callId,result.record);
+        }else if(event.type==="hangup"){
+          await this.addCallLog(from,to,event.callType,"ended",event.callId,result.record);
+        }
       }
 
-      if(target)this.send(target,{...msg,from});
-      else this.send(ws,{type:"user-offline",user:to});
+      if(!this.sendToUser(to,event))this.send(ws,{type:"user-offline",user:to});
     }
   }
 
@@ -5123,7 +5316,7 @@ export default {
       return Response.json({
         ok:true,
         app:"تواصل العطا",
-        version:"V13.89-Phase1"
+        version:"V13.90-Calls"
       });
     }
 
