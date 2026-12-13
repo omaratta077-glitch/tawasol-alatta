@@ -1,5 +1,6 @@
 package com.alatta.nativeapp
 
+import android.content.Context
 import android.content.Intent
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceError
