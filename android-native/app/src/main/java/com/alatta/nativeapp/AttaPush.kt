@@ -111,7 +111,7 @@ internal object AttaPush {
     const val ACTION_ACCEPT = "accept"
     const val ACTION_VIEW = "view"
     private const val BASE = "https://tawasol-alatta.omaratta077-4fd.workers.dev"
-    internal const val CHANNEL = "alatta_incoming_call_v2"
+    internal const val CHANNEL = "alatta_incoming_call_v3"
     private const val CHAT_CHANNEL = "alatta_messages_v1"
     private const val SOCIAL_CHANNEL = "alatta_social_v1"
     const val ACTION_OPEN_NOTIFICATION = "com.alatta.nativeapp.OPEN_NOTIFICATION"
@@ -142,8 +142,10 @@ internal object AttaPush {
                 .setApiKey(BuildConfig.PUSH_API_KEY).build()
             if (FirebaseApp.getApps(context).isEmpty()) FirebaseApp.initializeApp(context, options)
             FirebaseMessaging.getInstance().apply {
-                // يجب أن تصل المكالمات إلى خدمتنا لعرض البطاقة نفسها بعلامة التطبيق في الخلفية.
-                setNotificationDelegationEnabled(false)
+                // تفويض الإشعار للنظام: في الخلفية يعرض Android إشعار
+                // المكالمة ويرنّ حتى لو قُتلت عملية التطبيق، وفي الواجهة
+                // تصل البيانات لخدمتنا فتعرض البطاقة نفسها بلا تكرار.
+                setNotificationDelegationEnabled(true)
                 isAutoInitEnabled = true
             }
         } catch (error: Exception) { android.util.Log.w("AttaPush", "Push initialization unavailable", error) }
@@ -157,6 +159,7 @@ internal object AttaPush {
         val channel = NotificationChannel(CHANNEL, "مكالمات AL-ATTA الواردة", NotificationManager.IMPORTANCE_HIGH).apply {
             description = "تنبيهات صوتية وفيديو عند وصول المكالمة"
             enableVibration(true)
+            vibrationPattern = longArrayOf(0, 400, 200, 400, 200, 400)
             setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE), attrs)
             lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
         }
@@ -711,19 +714,13 @@ class AttaCallRejectReceiver : BroadcastReceiver() {
     }
 }
 
-/** احتفظ بإقرار حزمة SDK ومنع تكرار معرّف الرسالة مع تولّي رسم واجهة المكالمة. */
-internal fun brandedIncomingCallIntent(intent: Intent): Intent {
-    if (intent.action !in setOf("com.google.android.c2dm.intent.RECEIVE",
-            "com.google.firebase.messaging.RECEIVE_DIRECT_BOOT") ||
-        intent.getStringExtra("type") !in setOf("call-request", "hangup", "call-reject")) return intent
-    val notificationKeys = intent.extras?.keySet().orEmpty().filter {
-        it.startsWith("gcm.n.") || it.startsWith("gcm.notification.")
-    }
-    if (notificationKeys.isEmpty()) return intent
-    // أزل تلميحات العرض التلقائي المحلية للحزمة فقط. احتفظ ببيانات المكالمة والنقل
-    // ومعرّف الرسالة والأولوية والمدة الأصلية؛ فما زالت super.handleIntent تعالج التسليم.
-    return Intent(intent).apply { notificationKeys.forEach { removeExtra(it) } }
-}
+/**
+ * لا تحذف مفاتيح إشعار FCM: حذفها كان يجعل رسالة المكالمة بيانات فقط،
+ * فإذا قتل النظام/Honor عملية التطبيق في الخلفية لا يستيقظ ولا يرنّ أبدًا.
+ * بإبقائها يعرض النظام الإشعار ويرنّ في الخلفية/القفل، وفي الواجهة تصل
+ * البيانات إلى onMessageReceived فتعرض البطاقة الموحدة بنفس الوسم بلا تكرار.
+ */
+internal fun brandedIncomingCallIntent(intent: Intent): Intent = intent
 
 open class AttaFirebaseMessagingService : FirebaseMessagingService() {
     override fun handleIntent(intent: Intent) {

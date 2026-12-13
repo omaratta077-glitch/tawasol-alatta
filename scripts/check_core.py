@@ -159,7 +159,7 @@ check("FCM reserved data key converted safely", "fcmData.sender=String(fcmData.f
 
 # استعد تسليم المهام في خلفية النظام من الإصدار 145 والرنين المباشر في الواجهة؛ وأبقِ أدوات التحكم الآمنة بالمكالمة.
 check("v145 background notification and local ringtone restored",
-      "const android={priority:'HIGH',ttl}" in worker and "android.notification={" in worker and "alatta_incoming_call_v2" in worker and "val alert = IncomingCallAlert(context.applicationContext)" in video_native and
+      "const android={priority:'HIGH',ttl}" in worker and "android.notification={" in worker and "alatta_incoming_call_v3" in worker and "val alert = IncomingCallAlert(context.applicationContext)" in video_native and
       'lastCallPushResult:' in worker and
       'intent.getStringExtra("type") == "call-request"' in main and
       'manager.cancel("alatta-call-$callId", 0)' in push_source and

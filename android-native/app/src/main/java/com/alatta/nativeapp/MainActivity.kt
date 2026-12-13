@@ -2100,6 +2100,18 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
             } else AttaPush.register(ctx.applicationContext, token, myUsername)
         }
     }
+    // أندرويد 14+: إذن الشاشة الكاملة للمكالمات لا يُمنح تلقائيًا، وبدونه
+    // قد يرنّ الإشعار دون ظهور كرت الرد/الرفض على القفل. نبّه مرة واحدة.
+    var fullScreenHintShown by remember { mutableStateOf(false) }
+    LaunchedEffect(token, myUsername) {
+        if (!fullScreenHintShown && token.isNotBlank() && myUsername.isNotBlank() &&
+            android.os.Build.VERSION.SDK_INT >= 34 &&
+            !(ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager)
+                .canUseFullScreenIntent()) {
+            fullScreenHintShown = true
+            featureMessage = "عشان كرت المكالمة يظهر على شاشة القفل ويرن في الخلفية: افتح القائمة ثم «إظهار المكالمات والأذان على شاشة القفل» واسمح لـ AL-ATTA، وخلّي إشعارات التطبيق مسموحة وغير مقيدة بالبطارية."
+        }
+    }
     LaunchedEffect(token) {
         if (token.isNotBlank()) try {
             post("/api/legal-consent", JSONObject().put("version", AttaPrivacy.VERSION).put("accepted", true))

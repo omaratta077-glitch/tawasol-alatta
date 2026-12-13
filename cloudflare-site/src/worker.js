@@ -5587,10 +5587,15 @@ export class SignalingRoom extends DurableObject {
           const android={priority:'HIGH',ttl};
           // لا تنشئ البطاقة الدائمة بنفسها إلا التطبيقات الأصلية القادرة التي فعّلها المستخدم صراحةً.
           // وتحتفظ الإصدارات القديمة بطريقة تسليم إشعار النظام المثبتة.
-          const callWindow=await this.ctx.storage.get('fcmCallWindow:'+deviceToken)===true;
-          if(fcmData.type==='call-request' && !callWindow){
+          // Always attach a system notification to call-request, even when
+          // the overlay card is enabled: if Honor/Android killed the app
+          // process, a data-only push may never wake it and the call never
+          // rings. In background the system rings/displays this; in
+          // foreground FCM hands data to the app, which posts the branded
+          // card with the same tag, so there is no duplicate ring.
+          if(fcmData.type==='call-request'){
             android.notification={
-              channel_id:'alatta_incoming_call_v2',
+              channel_id:'alatta_incoming_call_v3',
               title:String(fcmData.fromName||'').replace(/[\r\n\t]+/g,' ').trim().slice(0,120)||'مكالمة واردة',
               body:fcmData.callType==='video'?'مكالمة فيديو واردة':'مكالمة صوتية واردة',
               icon:'atta_notification_icon',color:'#D8B451',
@@ -6015,7 +6020,7 @@ export default {
       return Response.json({
         ok:true,
         app:"AL-ATTA",
-        version:"V14.04-Features"
+        version:"V14.05-Calls"
       });
     }
 

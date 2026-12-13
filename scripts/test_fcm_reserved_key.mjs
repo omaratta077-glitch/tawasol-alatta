@@ -37,7 +37,7 @@ try{
     assert.equal(item.android.priority,'HIGH');
     assert.ok(item.android.ttl.endsWith('s'));
   }
-  assert.equal(captured[0].android.notification.channel_id,'alatta_incoming_call_v2');
+  assert.equal(captured[0].android.notification.channel_id,'alatta_incoming_call_v3');
   assert.equal(captured[0].android.notification.visibility,'PUBLIC');
   assert.equal(captured[0].android.notification.notification_priority,'PRIORITY_MAX');
   assert.equal(captured[0].android.notification.tag,'alatta-call-call-abc123');
@@ -66,7 +66,8 @@ try{
   assert.equal(captured[2].data.sender,'');
   await ctx.storage.put('fcmCallWindow:'+device,true);
   await room.sendFcmToUser('bob',{type:'call-request',to:'bob',from:'alice',callId:'call-overlay-abc123'},'45s');
-  assert.equal(captured.at(-1).android.notification,undefined,'opted-in card must reach the native receiver in background');
+  assert.ok(captured.at(-1).android.notification,'call-request always carries a system notification so it rings even if the app process was killed');
+  assert.equal(captured.at(-1).android.notification.channel_id,'alatta_incoming_call_v3');
   assert.equal(captured.at(-1).android.priority,'HIGH');
   assert.equal(captured.at(-1).android.ttl,'45s');
   await ctx.storage.put('fcmCallWindow:'+device,false);
