@@ -3376,9 +3376,20 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                         onDismiss = { navigate("الرئيسية") },
                                         rejectedShortIds = rejectedShortIds,
                                         youtubeShortContent = { shortId, command, shouldPlay, changed, onShortsDrag, shortFormat ->
+                                            // autoPlay=true is load-bearing in reels:
+                                            // without it the WebView keeps
+                                            // mediaPlaybackRequiresUserGesture=true
+                                            // and HTML autoplay=0, so every
+                                            // programmatic play (viewer autoplay
+                                            // command, tap toggle, loadVideoById
+                                            // on swipe) is silently blocked and
+                                            // YouTube reels never start. The
+                                            // YouTube section passes autoPlay the
+                                            // same way (autoPlay = swipeActive).
                                             YouTubePlayer(shortId, onMiniDrag = onShortsDrag,
                                                 portrait = true, videoIsShort = shortFormat, playbackCommand = command,
-                                                commandShouldPlay = shouldPlay, onPlaybackChanged = changed)
+                                                commandShouldPlay = shouldPlay, onPlaybackChanged = changed,
+                                                autoPlay = true)
                                         },
                                         nextReelsCursor = reelCursor,
                                         reelsLoading = reelMoreLoading,

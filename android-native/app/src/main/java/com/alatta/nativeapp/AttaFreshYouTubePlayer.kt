@@ -126,6 +126,7 @@ body.controls #controls{display:flex}
  window.__attaCurrentId='$id';
  window.__attaPendingId=null;
  window.__attaPlaying=false;
+ window.__attaWantPlay=$autoPlayFlag===1;
  window.__attaScrubbing=false;
  const fmt=function(sec){sec=Math.max(0,Math.floor(sec||0));const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=sec%60;const mm=h?String(m).padStart(2,'0'):String(m);return (h?h+':':'')+mm+':'+String(x).padStart(2,'0')};
  const refreshControls=function(){
@@ -138,18 +139,27 @@ body.controls #controls{display:flex}
    time.textContent=fmt(window.__attaScrubbing?Number(seek.value):cur)+' / '+fmt(dur);
  };
  window.attaToggle=function(){
+   window.__attaWantPlay=!window.__attaPlaying;
    const p=window.__attaPlayer;if(!p)return;
    try{if(window.__attaPlaying)p.pauseVideo();else p.playVideo()}catch(_){}
  };
  window.attaSwitchVideo=function(nextId){
    if(!/^[A-Za-z0-9_-]{11}$/.test(nextId) || nextId===window.__attaCurrentId)return;
    window.__attaCurrentId=nextId;
+   // A swipe to a new clip always wants playback (loadVideoById intent);
+   // remember it so a play command racing the load is not lost.
+   window.__attaWantPlay=true;
    window.__attaPlaying=false;refreshControls();
    const player=window.__attaPlayer;
    if(!player){window.__attaPendingId=nextId;return;}
    try{player.loadVideoById(nextId)}catch(_){emit('ERROR:PLAYER_SWITCH')}
  };
  window.attaCommand=function(cmd){
+   // Remember the intent even before the IFrame player exists: the
+   // first autoplay command used to be dropped here when it arrived
+   // before onReady, leaving the reel paused forever.
+   if(cmd==='play')window.__attaWantPlay=true;
+   if(cmd==='pause')window.__attaWantPlay=false;
    const p=window.__attaPlayer;
    if(!p)return;
    try{
@@ -210,14 +220,15 @@ body.controls #controls{display:flex}
        width:'100%',height:'100%',
        playerVars:{playsinline:1,controls:0,showinfo:0,modestbranding:1,rel:0,iv_load_policy:3,autoplay:$autoPlayFlag,fs:0,disablekb:1,origin:'$origin',enablejsapi:1},
        events:{
-         onReady:function(){emit('FRAME_LOADED');if($autoPlayFlag===1){try{window.__attaPlayer.playVideo()}catch(_){}}if(window.__attaPendingId){const next=window.__attaPendingId;window.__attaPendingId=null;try{window.__attaPlayer.loadVideoById(next)}catch(_){emit('ERROR:PLAYER_SWITCH')}}},
+         onReady:function(){emit('FRAME_LOADED');if(window.__attaPendingId){const next=window.__attaPendingId;window.__attaPendingId=null;window.__attaWantPlay=true;try{window.__attaPlayer.loadVideoById(next)}catch(_){emit('ERROR:PLAYER_SWITCH')}}else if(window.__attaWantPlay){try{window.__attaPlayer.playVideo()}catch(_){}}},
          onStateChange:function(e){
            if(e.data===YT.PlayerState.PLAYING){window.__attaPlaying=true;emit('PLAYING')}
            else if(e.data===YT.PlayerState.PAUSED){window.__attaPlaying=false;emit('PAUSED')}
-           else if(e.data===YT.PlayerState.ENDED){window.__attaPlaying=false;emit('ENDED')}
+           else if(e.data===YT.PlayerState.ENDED){window.__attaPlaying=false;window.__attaWantPlay=false;emit('ENDED')}
+           else if((e.data===YT.PlayerState.CUED||e.data===YT.PlayerState.UNSTARTED)&&window.__attaWantPlay){try{window.__attaPlayer.playVideo()}catch(_){}}
            refreshControls();
          },
-         onError:function(e){emit('PLAYER_ERROR:'+String(e.data))}
+         onError:function(e){window.__attaWantPlay=false;emit('PLAYER_ERROR:'+String(e.data))}
        }
      });
    }catch(e){emit('ERROR:PLAYER_INIT')}

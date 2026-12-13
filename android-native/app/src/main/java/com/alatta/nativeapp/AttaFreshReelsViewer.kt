@@ -5,19 +5,28 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -97,8 +106,9 @@ internal fun AttaFreshReelsViewer(
     val isUploaded=reel.videoUrl.isNotBlank()
     val youtubeId=reel.youtubeId
     val social=reel.social
-    // Controls/interactions live in a permanent panel below the video;
-    // nothing auto-hides (Omar: no visible control over the reel).
+    // Facebook-style reels (Omar: «عايز شريط التفاعل زي بتاع فيسبوك»):
+    // full-screen video, vertical action rail on the physical left,
+    // author/caption over a bottom gradient, no panel below the video.
     var muted by remember{mutableStateOf(false)}
     var error by remember(reel.key){mutableStateOf("")}
     var playbackError by remember(reel.key){mutableStateOf(false)}
@@ -113,8 +123,13 @@ internal fun AttaFreshReelsViewer(
         post.optString("myReaction").ifBlank{if(post.optBoolean("likedByMe"))"like" else ""})}
     var captionExpanded by remember(reel.key){mutableStateOf(false)}
     var youtubePlaying by remember(reel.key){mutableStateOf(false)}
-    var youtubeCommand by remember(reel.key){mutableIntStateOf(0)}
-    var youtubeCommandPlay by remember(reel.key){mutableStateOf(true)}
+    // The command counter must stay monotonic across reels: resetting it
+    // per reel (0 -> 1 every swipe) made the player effect see the same
+    // value again and could drop the play command after a swipe.
+    var youtubeCommand by remember{mutableIntStateOf(0)}
+    var youtubeCommandPlay by remember{mutableStateOf(true)}
+    var flashIcon by remember(reel.key){mutableStateOf<String?>(null)}
+    var flashNonce by remember(reel.key){mutableIntStateOf(0)}
     var progress by remember(reel.key){mutableFloatStateOf(0f)}
     var scrubbing by remember(reel.key){mutableStateOf(false)}
     var duration by remember(reel.key){mutableLongStateOf(0L)}
@@ -175,27 +190,25 @@ internal fun AttaFreshReelsViewer(
         }
     }
     LaunchedEffect(player,muted){player?.volume=if(muted)0f else 1f}
-    var youtubeAutoplaySent by remember(reel.key){mutableStateOf(false)}
     // يوتيوب داخل الريلز: لا أمر إيقاف عند الخلفية أيضًا؛ PiP يُبقيه
     // ظاهرًا، وقفل الشاشة قد يوقفه من جهة يوتيوب/WebView (حدّ منصة).
-    LaunchedEffect(reel.key,player){
+    // Autoplay + stats run once per reel. They must not be keyed on the
+    // Media3 player identity: when the uploaded-video source finished
+    // loading and the player appeared, this effect used to re-run and
+    // reset youtubePlaying=false under a playing YouTube reel, so the
+    // next tap/PiP toggle sent "play" instead of "pause".
+    LaunchedEffect(reel.key){
         error=""
-        youtubePlaying=false
-        // The embedded YouTube player starts paused (autoplay=0) and only
-        // obeys explicit commands, so send play once when the reel opens;
-        // without this every YouTube reel waited for a manual tap.
-        if(youtubeId!=null && !youtubeAutoplaySent){
-            youtubeAutoplaySent=true
+        if(youtubeId!=null){
+            // The embedded player only obeys explicit commands; send play
+            // once when the reel opens or is swiped to. The command is
+            // delivered when the WebView reports ready (the player effect
+            // is keyed on ready), and the JS side remembers the intent
+            // even if it arrives before the IFrame player exists.
+            youtubePlaying=true
             youtubeCommandPlay=true
             youtubeCommand++
         }
-        if(isUploaded && player!=null){
-            player.pause()
-            player.setMediaItem(MediaItem.fromUri(reel.videoUrl))
-            player.prepare()
-            player.playWhenReady=true
-            player.play()
-        }else{player?.pause();player?.clearMediaItems()}
         if(loadInteractions!=null)try{
             val stats=loadInteractions(id,"reactions",0)
             reactions=stats.optInt("reactionCount",reactions)
@@ -203,6 +216,18 @@ internal fun AttaFreshReelsViewer(
             myReaction=stats.optString("myReaction",myReaction)
             onStats(id,stats)
         }catch(cancelled:CancellationException){throw cancelled}catch(_:Exception){}
+    }
+    LaunchedEffect(reel.key,player){
+        if(isUploaded && player!=null){
+            player.pause()
+            player.setMediaItem(MediaItem.fromUri(reel.videoUrl))
+            player.prepare()
+            player.playWhenReady=true
+            player.play()
+        }else{player?.pause();player?.clearMediaItems()}
+    }
+    LaunchedEffect(flashNonce){
+        if(flashIcon!=null){delay(650);flashIcon=null}
     }
     LaunchedEffect(player,reel.key){
         if(player==null || !isUploaded)return@LaunchedEffect
@@ -221,7 +246,14 @@ internal fun AttaFreshReelsViewer(
             val next=index+delta
             if(next in reels.indices){
                 player?.pause()
-                if(youtubeId!=null){youtubeCommandPlay=false;youtubeCommand++}
+                // Leaving YouTube for an uploaded/social reel: pause it.
+                // Swiping YouTube -> YouTube must not send pause: the
+                // player switches via loadVideoById and the new reel's
+                // autoplay command follows; a pause racing the switch
+                // could land on the new video and leave it stuck paused.
+                if(youtubeId!=null && reels[next].youtubeId==null){
+                    youtubeCommandPlay=false;youtubeCommand++
+                }
                 activeKey=reels[next].key
             }else if(!reelsLoading){
                 // Refresh only from the first reel, load-more only from the
@@ -252,11 +284,16 @@ internal fun AttaFreshReelsViewer(
     }
     val dismiss:()->Unit={
         player?.pause()
-        if(youtubeId!=null){youtubeCommandPlay=false;youtubeCommand++}
+        if(youtubeId!=null){
+            youtubePlaying=false
+            youtubeCommandPlay=false;youtubeCommand++
+        }
         onDismiss()
     }
     val togglePlayback:()->Unit={
         BackgroundVideo.noteUserToggle()
+        flashIcon=if(player?.isPlaying==true)"pause" else "play"
+        flashNonce++
         player?.let{
             if(it.isPlaying)it.pause() else{
                 if(it.playbackState==Player.STATE_ENDED)it.seekTo(0)
@@ -267,8 +304,13 @@ internal fun AttaFreshReelsViewer(
     }
     val toggleYoutube:()->Unit={
         BackgroundVideo.noteUserToggle()
-        youtubeCommandPlay=!youtubePlaying
+        // Optimistic state: a second tap (or PiP toggle) before the
+        // PLAYING/PAUSED event returns must still reverse the command.
+        youtubePlaying=!youtubePlaying
+        youtubeCommandPlay=youtubePlaying
         youtubeCommand++
+        flashIcon=if(youtubePlaying)"play" else "pause"
+        flashNonce++
     }
     // جلسة الخلفية الحالية (أولوية العارض فوق أي مشغّل مصغّر): PiP
     // التلقائي/الزر وإشعار التحكم وأزرار PiP كلها توجَّه من هنا.
@@ -289,10 +331,13 @@ internal fun AttaFreshReelsViewer(
             isPlaying={if(isUploaded)player?.playWhenReady==true &&
                 player.playbackState!=Player.STATE_ENDED else currentYoutubePlaying},
             toggle={currentToggle()},
+            // Play/pause are idempotent on the JS side; never guard them
+            // on the mirrored youtubePlaying flag, or a stale flag turns
+            // a PiP/notification "play" into a silent no-op.
             pause={if(isUploaded)player?.pause()
-                else if(currentYoutubePlaying){youtubeCommandPlay=false;youtubeCommand++}},
+                else{youtubePlaying=false;youtubeCommandPlay=false;youtubeCommand++}},
             play={if(isUploaded)player?.play()
-                else if(!currentYoutubePlaying){youtubeCommandPlay=true;youtubeCommand++}},
+                else{youtubePlaying=true;youtubeCommandPlay=true;youtubeCommand++}},
             stop={currentDismiss()},
             foregroundService=isUploaded
         )
@@ -384,9 +429,21 @@ internal fun AttaFreshReelsViewer(
             onDispose{window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)}
         }
         BackHandler{if(sheet!=null)sheet=null else dismiss()}
-        // Reserve the whole navigation area; the footer must not be cut in half.
-        Column(Modifier.fillMaxSize().background(Color.Black).padding(bottom=if(pipMode)0.dp else bottomSafe)){
-            Box(Modifier.weight(1f).fillMaxWidth()
+        val author=post.optJSONObject("authorInfo")
+        val name=author?.optString("fullName").orEmpty()
+            .ifBlank{author?.optString("displayName").orEmpty()}
+            .ifBlank{post.optString("author")}
+        val authorUsername=author?.optString("username").orEmpty()
+            .ifBlank{post.optString("author")}
+        val authorAvatar=author?.optString("avatar").orEmpty()
+        val caption=visibleYoutubePostText(post.optString("text")).trim()
+        val openProfile:()->Unit={dismiss();onOpenProfile(authorUsername)}
+        // Facebook-style stage: the video fills the screen to the bottom
+        // (only the navigation-bar safe area is reserved, no panel), and
+        // every control floats over it. In PiP all chrome disappears.
+        Box(Modifier.fillMaxSize().background(Color.Black)
+            .padding(bottom=if(pipMode)0.dp else bottomSafe)){
+            Box(Modifier.fillMaxSize()
                 .pointerInput(reel.key,reels.size){
                     var movement=0f
                     detectVerticalDragGestures(
@@ -462,6 +519,11 @@ internal fun AttaFreshReelsViewer(
                     }
                 }
                 }
+                // Tap toggles YouTube through the existing command
+                // channel, like Facebook; the centre stays uncovered so
+                // the player's own tap/retry button remains reachable.
+                if(youtubeId!=null && youtubeShortContent!=null && !pipMode)
+                    ReelYoutubeTapLayer{toggleYoutube()}
                 // The YouTube iframe consumes touch events. These empty side rails
                 // give users a swipe surface outside the video on either side.
                 if(youtubeId!=null){
@@ -488,9 +550,8 @@ internal fun AttaFreshReelsViewer(
                 if(isUploaded && player!=null && buffering && !playing){
                     CircularProgressIndicator(Modifier.align(Alignment.Center).size(46.dp),
                         color=Color.White,strokeWidth=3.dp)
-                }else if(isUploaded && player!=null && !playing){
-                    // Paused affordance on the video itself; the permanent
-                    // control bar below the video is the primary control.
+                }else if(isUploaded && player!=null && !playing && flashIcon==null){
+                    // Paused affordance on the video itself.
                     Box(Modifier.align(Alignment.Center).size(64.dp)
                         .background(Color(0xA8000000),CircleShape)
                         .border(1.dp,Color.White,CircleShape)
@@ -498,129 +559,155 @@ internal fun AttaFreshReelsViewer(
                         SiteIcon("play",size=31.dp,tint=Color.White)
                     }
                 }
-                if(!pipMode)IconButton(onClick=dismiss,modifier=Modifier.align(AbsoluteAlignment.TopLeft)
-                    .padding(10.dp).background(Color(0x99000000),CircleShape)){
+            }
+            if(!pipMode){
+                // Bottom shadow gradient behind author/caption/rail.
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(210.dp)
+                    .background(Brush.verticalGradient(
+                        listOf(Color.Transparent,Color(0xB3000000)))))
+                // Author + caption over the gradient. The left padding
+                // keeps the text clear of the action rail (physical left
+                // in Arabic RTL Facebook), so name and buttons never meet.
+                Column(Modifier.align(AbsoluteAlignment.BottomLeft).fillMaxWidth()
+                    .absolutePadding(left=88.dp,right=16.dp,bottom=30.dp),
+                    verticalArrangement=Arrangement.spacedBy(4.dp)){
+                    if(name.isNotBlank())Row(
+                        horizontalArrangement=Arrangement.spacedBy(6.dp),
+                        verticalAlignment=Alignment.CenterVertically){
+                        Text(name,color=Color.White,fontSize=17.sp,
+                            fontWeight=FontWeight.Bold,maxLines=1,
+                            overflow=TextOverflow.Ellipsis,
+                            style=TextStyle(shadow=Shadow(Color.Black,Offset(0f,1f),4f)),
+                            modifier=if(authorUsername.isNotBlank())
+                                Modifier.clickable{openProfile()} else Modifier)
+                        if(authorUsername.isNotBlank() &&
+                            !authorUsername.equals(name,ignoreCase=true))
+                            Text("@$authorUsername",color=Color.White.copy(alpha=.82f),
+                                fontSize=13.sp,maxLines=1,
+                                overflow=TextOverflow.Ellipsis,
+                                style=TextStyle(shadow=Shadow(Color.Black,Offset(0f,1f),4f)))
+                    }
+                    if(caption.isNotBlank())Text(caption,color=Color.White,fontSize=14.sp,
+                        lineHeight=19.sp,
+                        maxLines=if(captionExpanded)12 else 2,
+                        overflow=TextOverflow.Ellipsis,
+                        style=TextStyle(shadow=Shadow(Color.Black,Offset(0f,1f),4f)),
+                        modifier=Modifier.clickable{captionExpanded=!captionExpanded})
+                }
+                // Vertical action rail on the physical left, exactly like
+                // Arabic (RTL) Facebook: AbsoluteAlignment so RTL layout
+                // direction never flips it to the right.
+                Column(Modifier.align(AbsoluteAlignment.BottomLeft)
+                    .absolutePadding(left=10.dp,bottom=58.dp),
+                    verticalArrangement=Arrangement.spacedBy(14.dp),
+                    horizontalAlignment=Alignment.CenterHorizontally){
+                    if(authorUsername.isNotBlank()){
+                        Box(contentAlignment=Alignment.BottomCenter){
+                            Box(Modifier.size(50.dp).clip(CircleShape)
+                                .background(Color(0xFF1877F2))
+                                .border(2.dp,Color.White,CircleShape)
+                                .clickable{openProfile()},
+                                contentAlignment=Alignment.Center){
+                                if(profileMedia(authorAvatar).isNotBlank())
+                                    ProfileMediaImage(authorAvatar,name,
+                                        Modifier.fillMaxSize().clip(CircleShape),
+                                        profile=true)
+                                else Text(name.ifBlank{authorUsername}.take(1),
+                                    color=Color.White,fontSize=20.sp,
+                                    fontWeight=FontWeight.Bold)
+                            }
+                            // Facebook's little + under the avatar; with no
+                            // follow API in this viewer it opens the profile.
+                            Box(Modifier.offset(y=10.dp).size(20.dp).clip(CircleShape)
+                                .background(Color(0xFF1877F2))
+                                .border(1.5.dp,Color.White,CircleShape)
+                                .clickable{openProfile()},
+                                contentAlignment=Alignment.Center){
+                                SiteIcon("plus",size=13.dp,tint=Color.White,
+                                    contentDescription="فتح الملف الشخصي")
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                    }
+                    if(sendReaction!=null)ReelRailAction(
+                        icon="heart",count=reactions,
+                        tint=if(myReaction=="like")Color(0xFF1877F2) else Color.White,
+                        description="إعجاب",enabled=!reactBusy,onClick=react)
+                    if(loadInteractions!=null && sendComment!=null)ReelRailAction(
+                        icon="message-circle",count=comments,tint=Color.White,
+                        description="التعليقات",onClick={sheet="comments"})
+                    if(onShare!=null || externalShareLink!=null)ReelRailAction(
+                        icon="send",
+                        count=post.optInt("shareCount",0).takeIf{it>0},
+                        tint=Color.White,description="مشاركة",
+                        onClick={shareMenu=true})
+                    // No save button: this viewer has no save callback/API
+                    // of its own, and inventing one is out of scope here.
+                }
+                IconButton(onClick=dismiss,modifier=Modifier.align(AbsoluteAlignment.TopLeft)
+                    .padding(10.dp).background(Color(0x66000000),CircleShape)){
                     SiteIcon("x",size=23.dp,tint=Color.White)
                 }
-                if(reelsLoading)CircularProgressIndicator(modifier=Modifier.align(Alignment.TopCenter)
-                    .padding(top=22.dp).size(23.dp),color=Color.White)
-            }
-            // Permanent panel below the video stage: author, caption,
-            // interactions and playback control never overlay the video
-            // (the old right rail overlapped the author name) and never
-            // auto-hide.
-            val author=post.optJSONObject("authorInfo")
-            val name=author?.optString("fullName").orEmpty()
-                .ifBlank{author?.optString("displayName").orEmpty()}
-                .ifBlank{post.optString("author")}
-            val authorUsername=author?.optString("username").orEmpty()
-                .ifBlank{post.optString("author")}
-            val caption=visibleYoutubePostText(post.optString("text")).trim()
-            if(!pipMode)Column(Modifier.fillMaxWidth().background(Color(0xFF101010))
-                .padding(horizontal=14.dp,vertical=8.dp),
-                verticalArrangement=Arrangement.spacedBy(4.dp)){
-                if(isUploaded && player!=null){
-                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                        IconButton(onClick=togglePlayback,modifier=Modifier.size(44.dp)){
-                            SiteIcon(if(playing)"pause" else "play",size=27.dp,tint=Color.White)
-                        }
-                        Text(reelTimeLabel(if(scrubbing)reelSeekTargetMs(progress,duration)
-                            else positionMs),
-                            color=Color.White,fontSize=12.sp,maxLines=1)
-                        Slider(value=progress.coerceIn(0f,1f),
-                            onValueChange={scrubbing=true;progress=it.coerceIn(0f,1f)},
-                            onValueChangeFinished={
-                                player.seekTo(reelSeekTargetMs(progress,duration))
-                                scrubbing=false
-                            },
-                            enabled=duration>0L,
-                            colors=SliderDefaults.colors(thumbColor=Color.White,
-                                activeTrackColor=Color(0xFF1877F2),
-                                inactiveTrackColor=Color(0xFF545762)),
-                            modifier=Modifier.weight(1f))
-                        Text(reelTimeLabel(duration),color=Color.White,
-                            fontSize=12.sp,maxLines=1)
-                        IconButton(onClick={muted=!muted},modifier=Modifier.size(44.dp)){
+                Row(Modifier.align(AbsoluteAlignment.TopRight)
+                    .absolutePadding(top=10.dp,right=10.dp),
+                    horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    if(isUploaded && player!=null)
+                        IconButton(onClick={muted=!muted},
+                            modifier=Modifier.background(Color(0x66000000),CircleShape)){
                             SiteIcon(if(muted)"volume-off" else "volume",
-                                size=25.dp,tint=Color.White)
+                                size=23.dp,tint=Color.White,
+                                contentDescription=if(muted)"تشغيل الصوت" else "كتم الصوت")
                         }
-                        IconButton(onClick=enterPip,modifier=Modifier.size(44.dp)){
-                            SiteIcon("pip",size=25.dp,tint=Color.White,
+                    if(isUploaded || youtubeId!=null)
+                        IconButton(onClick=enterPip,
+                            modifier=Modifier.background(Color(0x66000000),CircleShape)){
+                            SiteIcon("pip",size=23.dp,tint=Color.White,
                                 contentDescription="تشغيل في نافذة عائمة")
                         }
-                    }
-                }else if(youtubeId!=null && youtubeShortContent!=null){
-                    // YouTube seek/mute stay inside its own player; only
-                    // play/pause is driven from here via the existing
-                    // command channel, without touching that player.
-                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                        IconButton(onClick=toggleYoutube,modifier=Modifier.size(44.dp)){
-                            SiteIcon(if(youtubePlaying)"pause" else "play",
-                                size=27.dp,tint=Color.White)
-                        }
-                        Text(AttaLocale.tr(if(youtubePlaying)"إيقاف" else "تشغيل"),
-                            color=Color.White,fontSize=14.sp,maxLines=1,
-                            modifier=Modifier.weight(1f))
-                        IconButton(onClick=enterPip,modifier=Modifier.size(44.dp)){
-                            SiteIcon("pip",size=25.dp,tint=Color.White,
-                                contentDescription="تشغيل في نافذة عائمة")
-                        }
-                    }
                 }
-                if(error.isNotBlank()){
-                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                        Text(error,color=Color(0xFFFFAAAA),fontSize=13.sp,
-                            modifier=Modifier.weight(1f))
-                        if(playbackError && isUploaded && player!=null)
-                            TextButton(onClick={error="";playbackError=false
-                                player.prepare();player.play()}){
-                                Text(AttaLocale.tr("إعادة المحاولة"),
-                                    color=Color(0xFF1877F2),fontSize=14.sp)
-                            }
-                    }
-                }
-                if(name.isNotBlank())Text(name,color=Color.White,fontSize=17.sp,
-                    fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis,
-                    modifier=if(authorUsername.isNotBlank())
-                        Modifier.clickable{dismiss();onOpenProfile(authorUsername)}
-                    else Modifier)
-                if(caption.isNotBlank())Text(caption,color=Color.White,fontSize=14.sp,
-                    maxLines=if(captionExpanded)12 else 2,overflow=TextOverflow.Ellipsis,
-                    modifier=Modifier.clickable{captionExpanded=!captionExpanded})
-                Row(Modifier.fillMaxWidth(),
-                    horizontalArrangement=Arrangement.spacedBy(20.dp),
+                if(error.isNotBlank())Row(
+                    Modifier.align(Alignment.TopCenter)
+                        .padding(top=64.dp,start=16.dp,end=16.dp)
+                        .background(Color(0xCC000000),RoundedCornerShape(12.dp))
+                        .padding(horizontal=12.dp,vertical=6.dp),
                     verticalAlignment=Alignment.CenterVertically){
-                    if(sendReaction!=null){
-                        Row(verticalAlignment=Alignment.CenterVertically){
-                            IconButton(onClick=react,enabled=!reactBusy,
-                                modifier=Modifier.size(44.dp)){
-                                SiteIcon("heart",size=27.dp,
-                                    tint=if(myReaction=="like")Color(0xFF1877F2)
-                                        else Color.White)
-                            }
-                            Text("$reactions",color=Color.White,fontSize=13.sp,maxLines=1)
+                    Text(error,color=Color(0xFFFFAAAA),fontSize=13.sp)
+                    if(playbackError && isUploaded && player!=null)
+                        TextButton(onClick={error="";playbackError=false
+                            player.prepare();player.play()}){
+                            Text(AttaLocale.tr("إعادة المحاولة"),
+                                color=Color(0xFF1877F2),fontSize=14.sp)
                         }
+                }
+                if(reelsLoading)CircularProgressIndicator(
+                    modifier=Modifier.align(Alignment.TopCenter)
+                        .padding(top=22.dp).size(23.dp),color=Color.White)
+                // Momentary centre flash on tap play/pause, Facebook-style.
+                flashIcon?.let{icon->
+                    Box(Modifier.align(Alignment.Center).size(72.dp)
+                        .background(Color(0x73000000),CircleShape),
+                        contentAlignment=Alignment.Center){
+                        SiteIcon(icon,size=36.dp,tint=Color.White)
                     }
-                    if(loadInteractions!=null && sendComment!=null){
-                        Row(verticalAlignment=Alignment.CenterVertically){
-                            IconButton(onClick={sheet="comments"},
-                                modifier=Modifier.size(44.dp)){
-                                SiteIcon("message-circle",size=26.dp,tint=Color.White)
-                            }
-                            Text("$comments",color=Color.White,fontSize=13.sp,maxLines=1)
-                        }
+                }
+                if(isUploaded && player!=null){
+                    if(scrubbing)Box(Modifier.align(Alignment.BottomCenter)
+                        .padding(bottom=44.dp)
+                        .background(Color(0xB3000000),RoundedCornerShape(10.dp))
+                        .padding(horizontal=10.dp,vertical=4.dp)){
+                        Text(reelTimeLabel(reelSeekTargetMs(progress,duration))+
+                            " / "+reelTimeLabel(duration),
+                            color=Color.White,fontSize=13.sp,maxLines=1)
                     }
-                    if(onShare!=null || externalShareLink!=null){
-                        Row(verticalAlignment=Alignment.CenterVertically){
-                            IconButton(onClick={shareMenu=true},
-                                modifier=Modifier.size(44.dp)){
-                                SiteIcon("send",size=26.dp,tint=Color.White)
-                            }
-                            val shareCount=post.optInt("shareCount",0)
-                            if(shareCount>0)Text("$shareCount",color=Color.White,
-                                fontSize=13.sp,maxLines=1)
-                        }
-                    }
+                    ReelSeekBar(progress=progress,enabled=duration>0L,
+                        scrubbing=scrubbing,
+                        onScrub={scrubbing=true;progress=it},
+                        onSeek={fraction->
+                            player.seekTo(reelSeekTargetMs(fraction,duration))
+                            scrubbing=false
+                        },
+                        onScrubCancel={scrubbing=false},
+                        modifier=Modifier.align(Alignment.BottomCenter))
                 }
             }
         }
@@ -689,3 +776,85 @@ internal fun reelTimeLabel(ms:Long):String{
 internal fun reelSeekTargetMs(fraction:Float,durationMs:Long):Long=
     if(durationMs<=0L)0L
     else (durationMs*fraction.coerceIn(0f,1f)).toLong().coerceIn(0L,durationMs)
+
+/** One Facebook-rail action: translucent dark circle, count underneath. */
+@Composable
+private fun ReelRailAction(icon:String,count:Int?,tint:Color,description:String,
+    enabled:Boolean=true,onClick:()->Unit){
+    Column(horizontalAlignment=Alignment.CenterHorizontally,
+        verticalArrangement=Arrangement.spacedBy(2.dp)){
+        Box(Modifier.size(48.dp).clip(CircleShape)
+            .background(Color(0x66000000))
+            .then(if(enabled)Modifier.clickable{onClick()} else Modifier.alpha(.5f)),
+            contentAlignment=Alignment.Center){
+            SiteIcon(icon,size=27.dp,tint=tint,contentDescription=description)
+        }
+        if(count!=null)Text("$count",color=Color.White,fontSize=12.sp,
+            fontWeight=FontWeight.Bold,maxLines=1,
+            style=TextStyle(shadow=Shadow(Color.Black,Offset(0f,1f),4f)))
+    }
+}
+
+/**
+ * Tap-to-toggle layer over a YouTube reel, routed through the viewer's
+ * command channel. The centre 190dp square is left uncovered so the
+ * player's own tap target and its error/retry button stay reachable;
+ * the side swipe rails are composed above this layer.
+ */
+@Composable
+private fun ReelYoutubeTapLayer(onTap:()->Unit){
+    Column(Modifier.fillMaxSize()){
+        Box(Modifier.fillMaxWidth().weight(1f).clickable{onTap()})
+        Row(Modifier.fillMaxWidth().height(190.dp)){
+            Box(Modifier.weight(1f).fillMaxHeight().clickable{onTap()})
+            Spacer(Modifier.width(190.dp))
+            Box(Modifier.weight(1f).fillMaxHeight().clickable{onTap()})
+        }
+        Box(Modifier.fillMaxWidth().weight(1f).clickable{onTap()})
+    }
+}
+
+/** Fraction along the seek bar for a touch x, always left-to-right. */
+internal fun reelSeekFraction(x:Float,widthPx:Int):Float=
+    if(widthPx<=0)0f else (x/widthPx).coerceIn(0f,1f)
+
+/**
+ * Facebook's hairline progress bar glued to the very bottom: 3dp track,
+ * drag or tap to seek, no time labels except while scrubbing (shown by
+ * the caller above the bar).
+ */
+@Composable
+private fun ReelSeekBar(progress:Float,enabled:Boolean,scrubbing:Boolean,
+    onScrub:(Float)->Unit,onSeek:(Float)->Unit,onScrubCancel:()->Unit,
+    modifier:Modifier=Modifier){
+    // Latest scrub fraction, read on drag end: the gesture lambda must
+    // not capture the progress value from first composition.
+    var scrubFraction by remember{mutableFloatStateOf(progress)}
+    Box(modifier.fillMaxWidth().height(28.dp)
+        .pointerInput(enabled){
+            if(enabled)detectTapGestures{offset->
+                onSeek(reelSeekFraction(offset.x,size.width))
+            }
+        }
+        .pointerInput(enabled){
+            if(enabled)detectHorizontalDragGestures(
+                onDragStart={offset->scrubFraction=reelSeekFraction(offset.x,size.width);onScrub(scrubFraction)},
+                onDragEnd={onSeek(scrubFraction)},
+                onDragCancel=onScrubCancel,
+                onHorizontalDrag={change,_->
+                    change.consume()
+                    scrubFraction=reelSeekFraction(change.position.x,size.width)
+                    onScrub(scrubFraction)
+                })
+        },
+        contentAlignment=AbsoluteAlignment.BottomLeft){
+        Box(Modifier.fillMaxWidth().height(3.dp)
+            .background(Color.White.copy(alpha=.35f)))
+        Box(Modifier.fillMaxWidth(progress.coerceIn(0f,1f)).height(3.dp)
+            .background(Color(0xFF1877F2)))
+        if(scrubbing)Box(Modifier.fillMaxWidth(progress.coerceIn(0f,1f))
+            .height(12.dp),contentAlignment=Alignment.CenterEnd){
+            Box(Modifier.size(12.dp).clip(CircleShape).background(Color.White))
+        }
+    }
+}

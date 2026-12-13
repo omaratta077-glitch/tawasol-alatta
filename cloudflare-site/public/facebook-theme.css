@@ -1162,15 +1162,16 @@ body .story-close{
   color:#FFFFFF!important;
 }
 body #appView .post-media-viewer{background:#000000!important;color:#FFFFFF!important}
-body #appView .post-media-tools button,body #appView .post-media-actions button,
-body #appView .post-media-accessible-close{
+body #appView .post-media-close,body #appView .post-media-mute,body #appView .post-media-pip,
+body #appView .post-media-nav{
   background:#3A3B3C!important;border:0!important;color:#FFFFFF!important;
 }
 body #appView .post-media-play{
   background:rgba(24,119,242,.92)!important;border:0!important;color:#FFFFFF!important;
 }
 body #appView .post-media-progress{background:rgba(255,255,255,.3)!important}
-body #appView .post-media-progress span{background:#1877F2!important}
+body #appView .post-media-rail-circle{background:rgba(0,0,0,.45)!important;color:#FFFFFF!important}
+body #appView .post-media-rail-btn.active .post-media-rail-circle{background:#1877F2!important}
 
 /* غرفة المشاهدة */
 body .watch-ongoing{background:transparent!important;border:0!important}

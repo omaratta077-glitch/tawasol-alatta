@@ -14,11 +14,13 @@ assert.ok(native.includes('YouTubePlayer(activeYoutubePostVideoId, portrait = la
 const freshYoutube=fs.readFileSync('android-native/app/src/main/java/com/alatta/nativeapp/AttaFreshYouTubePlayer.kt','utf8');
 const freshReels=fs.readFileSync('android-native/app/src/main/java/com/alatta/nativeapp/AttaFreshReelsViewer.kt','utf8');
 assert.ok(!freshReels.includes('PremiumBottomNav("ريلز"') &&
-  freshReels.includes('Slider(value=progress') &&
+  freshReels.includes('AbsoluteAlignment.BottomLeft') &&
   freshReels.includes('volume-off') &&
   freshReels.includes('reelTimeLabel') &&
+  native.includes('autoPlay = true') &&
+  freshYoutube.includes('__attaWantPlay') &&
   !native.includes('onReelsNavigate = { destination -> navigate(destination) }'),
-  'Reels hide bottom tabs and keep interaction/control bar below the video');
+  'Reels hide bottom tabs, use a Facebook-style side rail, and YouTube reels autoplay');
 assert.ok(native.includes('AttaFreshYouTubePlayer(id, onMiniDrag') &&
   freshYoutube.includes('loadDataWithBaseURL("https://appassets.androidplatform.net/"') && !freshYoutube.includes('ATTA_API_BASE') &&
   freshYoutube.includes('https://www.youtube.com/iframe_api') &&
