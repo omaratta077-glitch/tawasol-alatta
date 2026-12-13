@@ -46,6 +46,22 @@ class YouTubeStretchTest {
         assertTrue(stretched.contains("getDuration()"))
         assertTrue(stretched.contains("window.attaToggle"))
         assertFalse(stretched.contains("controls:1"))
+        // بوستر الإيقاف يغطي منطقة الفيديو الممددة بالضبط ويخفي واجهة
+        // يوتيوب الداخلية الضخمة، مع زر تشغيل مركزي صغير غير ممدد،
+        // ويظهر في وضع التمديد الطولي فقط عند الإيقاف/الانتهاء.
+        assertTrue(stretched.contains("id=\"poster\""))
+        assertTrue(stretched.contains("body.stretch.poster #poster{display:block}"))
+        assertTrue(stretched.contains("height:70%"))
+        assertTrue(stretched.contains("object-fit:fill"))
+        assertTrue(stretched.contains("width:54px;height:54px"))
+        assertTrue(stretched.contains("maxresdefault.jpg"))
+        assertTrue(stretched.contains("hqdefault.jpg"))
+        assertTrue(stretched.contains("setPosterVisible(false)"))
+        assertTrue(stretched.contains("setPosterVisible(true)"))
+        assertTrue(stretched.contains("setPosterImage(nextId)"))
+        // التحكم السفلي المخصص أصغر: زر 32px وخط 12px.
+        assertTrue(stretched.contains("#playBtn{flex:none;width:32px;height:32px"))
+        assertTrue(stretched.contains("font:12px system-ui"))
 
         val plain = AttaFreshYouTubeHtml.create("dQw4w9WgXcQ", autoPlay = true)
         assertTrue(plain.contains("window.__attaStretch=0===1"))

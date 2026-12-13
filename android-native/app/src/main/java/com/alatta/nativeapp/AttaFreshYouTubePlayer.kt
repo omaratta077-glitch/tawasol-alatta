@@ -87,13 +87,23 @@ iframe{width:100%!important;height:100%!important;display:block;border:0}
    (controls:0) حتى لا تتشوه مع التمديد؛ التحكم المخصص أسفل الصفحة
    خارج #stage فلا يتمدد أبدًا. */
 body.stretch #stage{inset:auto;left:0;top:50%;width:100%;height:56.25vw;transform-origin:center center}
-#tap{position:absolute;inset:0;z-index:2;background:transparent}
-#controls{display:none;position:absolute;left:12px;right:12px;bottom:16px;z-index:3;direction:ltr;align-items:center;gap:10px;padding:8px 12px;border-radius:14px;background:rgba(0,0,0,.45);color:#fff;font:13px system-ui,sans-serif}
+#tap{position:absolute;inset:0;z-index:3;background:transparent}
+/* بوستر الإيقاف: يغطي منطقة الفيديو الممددة بالضبط (70% ارتفاع، عرض
+   كامل) فوق iframe يوتيوب وتحت أزرارنا وتحكمنا، فيخفي واجهة يوتيوب
+   الداخلية الضخمة الممددة عند الإيقاف (العنوان، صورة القناة، زر
+   الإيقاف، شريط التقدم، شعار YouTube، سهم المشاركة) ويحل محلها زر
+   تشغيل مركزي صغير غير ممدد. يظهر في وضع التمديد الطولي فقط، فلا
+   يظهر في الأفقي ولا المصغر ولا PiP. النقر يمر لطبقة #tap فوقه. */
+#poster{display:none;position:absolute;left:0;top:50%;width:100%;height:70%;transform:translateY(-50%);z-index:2;pointer-events:none;background:#000}
+body.stretch.poster #poster{display:block}
+#poster img{width:100%;height:100%;object-fit:fill;display:block}
+#posterPlay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:54px;height:54px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font-size:20px;line-height:54px;text-align:center}
+#controls{display:none;position:absolute;left:12px;right:12px;bottom:14px;z-index:4;direction:ltr;align-items:center;gap:8px;padding:6px 10px;border-radius:12px;background:rgba(0,0,0,.45);color:#fff;font:12px system-ui,sans-serif}
 body.stretch #controls{display:flex}
-#playBtn{flex:none;width:38px;height:38px;border:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:15px;line-height:1}
+#playBtn{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:12px;line-height:1}
 #seek{flex:1;min-width:0;accent-color:#f03}
 #time{flex:none;font-variant-numeric:tabular-nums;white-space:nowrap}
-</style></head><body><div id="stage"><div id="player"></div></div><div id="tap"></div>
+</style></head><body><div id="stage"><div id="player"></div></div><div id="poster"><img id="posterImg" alt=""><div id="posterPlay">▶</div></div><div id="tap"></div>
 <div id="controls"><button id="playBtn" type="button" aria-label="تشغيل أو إيقاف">▶</button><input id="seek" type="range" min="0" max="0" step="0.1" value="0" aria-label="تقديم الفيديو"><span id="time">0:00 / 0:00</span></div>
 <script>
 'use strict';
@@ -104,6 +114,19 @@ body.stretch #controls{display:flex}
  window.__attaPendingId=null;
  window.__attaPlaying=false;
  window.__attaScrubbing=false;
+ window.__attaPoster=true;
+ const setPosterVisible=function(visible){
+   window.__attaPoster=!!visible;
+   document.body.classList.toggle('poster',window.__attaPoster);
+ };
+ const setPosterImage=function(videoId){
+   const img=document.getElementById('posterImg');
+   if(!img||!/^[A-Za-z0-9_-]{11}$/.test(videoId))return;
+   img.onerror=function(){img.onerror=null;img.src='https://i.ytimg.com/vi/'+videoId+'/hqdefault.jpg'};
+   img.src='https://i.ytimg.com/vi/'+videoId+'/maxresdefault.jpg';
+ };
+ setPosterImage('$id');
+ setPosterVisible(true);
  const fmt=function(sec){sec=Math.max(0,Math.floor(sec||0));const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=sec%60;const mm=h?String(m).padStart(2,'0'):String(m);return (h?h+':':'')+mm+':'+String(x).padStart(2,'0')};
  const refreshControls=function(){
    const btn=document.getElementById('playBtn'),seek=document.getElementById('seek'),time=document.getElementById('time');
@@ -121,7 +144,7 @@ body.stretch #controls{display:flex}
  window.attaSwitchVideo=function(nextId){
    if(!/^[A-Za-z0-9_-]{11}$/.test(nextId) || nextId===window.__attaCurrentId)return;
    window.__attaCurrentId=nextId;
-   window.__attaPlaying=false;refreshControls();
+   window.__attaPlaying=false;setPosterImage(nextId);setPosterVisible(true);refreshControls();
    const player=window.__attaPlayer;
    if(!player){window.__attaPendingId=nextId;return;}
    try{player.loadVideoById(nextId)}catch(_){emit('ERROR:PLAYER_SWITCH')}
@@ -171,9 +194,9 @@ body.stretch #controls{display:flex}
        events:{
          onReady:function(){emit('FRAME_LOADED');if($autoPlayFlag===1){try{window.__attaPlayer.playVideo()}catch(_){}}if(window.__attaPendingId){const next=window.__attaPendingId;window.__attaPendingId=null;try{window.__attaPlayer.loadVideoById(next)}catch(_){emit('ERROR:PLAYER_SWITCH')}}},
          onStateChange:function(e){
-           if(e.data===YT.PlayerState.PLAYING){window.__attaPlaying=true;emit('PLAYING')}
-           else if(e.data===YT.PlayerState.PAUSED){window.__attaPlaying=false;emit('PAUSED')}
-           else if(e.data===YT.PlayerState.ENDED){window.__attaPlaying=false;emit('ENDED')}
+           if(e.data===YT.PlayerState.PLAYING){window.__attaPlaying=true;setPosterVisible(false);emit('PLAYING')}
+           else if(e.data===YT.PlayerState.PAUSED){window.__attaPlaying=false;setPosterVisible(true);emit('PAUSED')}
+           else if(e.data===YT.PlayerState.ENDED){window.__attaPlaying=false;setPosterVisible(true);emit('ENDED')}
            refreshControls();
          },
          onError:function(e){emit('PLAYER_ERROR:'+String(e.data))}
@@ -538,11 +561,11 @@ internal fun AttaYouTubeSwipeStage(
         }
         if (swipeActive) {
             Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-                // أزرار علوية صغيرة موحّدة (34dp): إغلاق، تدوير للعرض/الطول، مشاركة.
+                // أزرار علوية صغيرة موحّدة (28dp): إغلاق، تدوير للعرض/الطول، مشاركة.
                 @Composable
                 fun StageButton(description: String, onClick: () -> Unit, content: @Composable () -> Unit) {
                     Box(
-                        Modifier.size(34.dp).clip(CircleShape)
+                        Modifier.size(28.dp).clip(CircleShape)
                             .background(Color.White.copy(alpha = .22f))
                             .clickable { onClick() }
                             .semantics { contentDescription = description },
@@ -554,7 +577,7 @@ internal fun AttaYouTubeSwipeStage(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     StageButton("إغلاق", { restoreOrientation(); onClose() }) {
-                        Text("×", color = Color.White, fontSize = 20.sp, lineHeight = 20.sp)
+                        Text("×", color = Color.White, fontSize = 16.sp, lineHeight = 16.sp)
                     }
                     StageButton("تدوير الشاشة", {
                         val activity = context.mediaActivity()
@@ -564,7 +587,7 @@ internal fun AttaYouTubeSwipeStage(
                         forcedOrientation = target
                         activity?.requestedOrientation = target
                     }) {
-                        SiteIcon("monitor", size = 17.dp, tint = Color.White)
+                        SiteIcon("monitor", size = 14.dp, tint = Color.White)
                     }
                     StageButton("مشاركة الفيديو", {
                         val video = current
@@ -581,7 +604,7 @@ internal fun AttaYouTubeSwipeStage(
                             }
                         }
                     }) {
-                        SiteIcon("share", size = 17.dp, tint = Color.White)
+                        SiteIcon("share", size = 14.dp, tint = Color.White)
                     }
                 }
             }
