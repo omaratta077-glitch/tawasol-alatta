@@ -23,7 +23,10 @@ assert.ok(player.includes("onReady:function(){emit('FRAME_LOADED');") &&
   'IFrame signals readiness and switches reels without reconstructing the WebView');
 assert.ok(player.includes('web.evaluateJavascript("window.attaCommand('),'reels can pause/resume official iframe');
 assert.ok(player.includes('chrome.release()') && player.includes('web.destroy()'),'WebView cleaned up');
-assert.ok(player.includes('Lifecycle.Event.ON_STOP'),'video pauses on background');
+assert.ok(player.includes('BackgroundVideo.register(activity, backgroundSession)') &&
+  player.includes('BackgroundVideo.unregister(backgroundSession)') &&
+  !player.includes('Lifecycle.Event.ON_STOP'),
+  'background playback: PiP session registered, no pause on background');
 assert.ok(player.includes('widget_referrer')===false,'no made-up referrer bypass');
 
 assert.ok(original.includes('AttaFreshReelsViewer(') && main.includes('AttaFreshReelsViewer(') && !main.includes('reelsOnly = true'),'all reels use fresh renderer');

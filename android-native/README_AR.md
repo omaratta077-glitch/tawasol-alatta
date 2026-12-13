@@ -40,3 +40,5 @@ gradle wrapper --gradle-version 8.11.1
 
 ثم ارفع `gradlew` و`gradlew.bat` و`gradle/wrapper/` معًا، وتحقق أن
 `./gradlew :app:testDebugUnitTest` يعمل قبل الاعتماد عليه.
+
+ملاحظة إصدار 1.0.309: أُصلح تصدير أيقونات الموقع وتأكيد اختبار تشغيل يوتيوب في الخلفية حتى يمر فحص المصدر وبناء الإصدار.
