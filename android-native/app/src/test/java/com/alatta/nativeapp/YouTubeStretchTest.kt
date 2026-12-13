@@ -94,4 +94,41 @@ class YouTubeStretchTest {
         assertTrue(html.contains("transform:scale(0.333333)"))
         assertTrue(html.contains("window.innerHeight*0.6"))
     }
+
+    @Test fun iframeApiStallFallsBackToDirectEmbed() {
+        // تعليق iframe_api بلا onReady ولا onerror كان شاشة سوداء حتى
+        // مهلة 18 ثانية ثم رسالة؛ الآن مهلة داخلية 8 ثوانٍ ثم تضمين
+        // مباشر رسمي، ومهلة Kotlin أطول مع إعادة محاولة واحدة.
+        assertTrue(ATTA_YOUTUBE_READY_TIMEOUT_MS > 18_000L)
+        val html = AttaFreshYouTubeHtml.create(
+            "dQw4w9WgXcQ", autoPlay = true, stretchToFill = true, showControls = true)
+        assertTrue(html.contains("window.__attaStartEmbedFallback"))
+        assertTrue(html.contains("script.onerror=function(){window.__attaStartEmbedFallback()}"))
+        assertTrue(html.contains("},8000);"))
+        assertTrue(html.contains("https://www.youtube-nocookie.com/embed/"))
+        assertTrue(html.contains("'&playsinline=1&controls=0&rel=0&modestbranding=1&enablejsapi=1'"))
+        assertTrue(html.contains("'&origin=https://appassets.androidplatform.net&iv_load_policy=3&fs=0&disablekb=1'"))
+        // نفس واجهة JS في وضع التضمين: أوامر postMessage بأسماء
+        // YT.Player، وحالة/وقت/مدة من infoDelivery، وخطأ المشغّل.
+        assertTrue(html.contains("event:'command',func:func"))
+        assertTrue(html.contains("event:'listening'"))
+        assertTrue(html.contains("data.event==='onReady'"))
+        assertTrue(html.contains("data.event==='infoDelivery'"))
+        assertTrue(html.contains("emit('PLAYER_ERROR:'+String(data.info))"))
+        assertTrue(html.contains("emit('ERROR:EMBED_TIMEOUT')"))
+        assertTrue(html.contains("},12000);"))
+        // البديل بنفس #player: عامل تصغير الواجهة 3 والتمديد 60%
+        // وزرا التدوير/PiP كما هي، وبلا بوستر.
+        assertTrue(html.contains("frame.id='player'"))
+        assertTrue(html.contains("width:300%!important;height:300%!important"))
+        assertTrue(html.contains("transform:scale(0.333333)"))
+        assertTrue(html.contains("window.innerHeight*0.6"))
+        assertTrue(html.contains("id=\"rotateBtn\""))
+        assertTrue(html.contains("id=\"pipBtn\""))
+        assertFalse(html.contains("poster"))
+        // رجوع 1.0.310: لا إعادة تشغيل قسرية عند CUED/UNSTARTED في
+        // مسار API؛ autoplay وonReady وloadVideoById تكفي كما 1.0.308.
+        assertFalse(html.contains("YT.PlayerState.CUED"))
+        assertFalse(html.contains("YT.PlayerState.UNSTARTED"))
+    }
 }

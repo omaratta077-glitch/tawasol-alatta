@@ -22,11 +22,12 @@ assert.ok(player.includes("onReady:function(){emit('FRAME_LOADED');") &&
   player.includes('window.attaSwitchVideo') && player.includes('loadVideoById(nextId)'),
   'IFrame signals readiness and switches reels without reconstructing the WebView');
 assert.ok(player.includes('web.evaluateJavascript("window.attaCommand('),'reels can pause/resume official iframe');
-assert.ok(player.includes('chrome.release()') && player.includes('web.destroy()'),'WebView cleaned up');
-assert.ok(player.includes('BackgroundVideo.register(activity, backgroundSession)') &&
-  player.includes('BackgroundVideo.unregister(backgroundSession)') &&
-  !player.includes('Lifecycle.Event.ON_STOP'),
-  'background playback: PiP session registered, no pause on background');
+assert.ok(player.includes('currentChrome.release()') && player.includes('web.destroy()') && player.includes('DisposableEffect(web) {'),'WebView cleaned up only on real unmount (1.0.311 regression fix)');
+assert.ok(!player.includes('BackgroundVideo.register') &&
+  reels.includes('BackgroundVideoSession(') &&
+  !player.includes('Lifecycle.Event.ON_STOP') &&
+  player.includes('youtube-nocookie.com/embed/'),
+  'regression revert: no player background session (broke readiness), reels session owns PiP, direct embed fallback');
 assert.ok(player.includes('widget_referrer')===false,'no made-up referrer bypass');
 
 assert.ok(original.includes('AttaFreshReelsViewer(') && main.includes('AttaFreshReelsViewer(') && !main.includes('reelsOnly = true'),'all reels use fresh renderer');

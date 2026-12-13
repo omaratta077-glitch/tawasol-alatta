@@ -88,8 +88,12 @@ check("YouTube player persists across tabs and enters visible PiP",
       # Background playback (Omar): no ON_STOP pause for uploaded/YouTube,
       # PiP + mediaPlayback foreground service via BackgroundVideo.
       'BackgroundVideo.enterPip(this)' in main and
-      'BackgroundVideoSession(' in fresh_player and
+      # 1.0.311 regression revert: the player's own BackgroundVideo
+      # session (1.0.309) broke YouTube readiness; reels session owns PiP.
+      'BackgroundVideoSession(' not in fresh_player and
       'BackgroundVideoSession(' in fresh_reels and
+      'youtube-nocookie.com/embed/' in fresh_player and
+      'DisposableEffect(web) {' in fresh_player and
       'web.onPause()' not in fresh_player and
       'Lifecycle.Event.ON_STOP' not in fresh_reels and
       '.BackgroundVideoService' in read("android-native/app/src/main/AndroidManifest.xml") and

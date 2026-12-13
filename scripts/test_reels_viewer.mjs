@@ -23,7 +23,9 @@ check('rail markup with avatar/react/people/comments/share/save',
   app.includes('data-media-comments') && app.includes('data-media-external-share') && app.includes('data-media-save'));
 check('visible top close/mute/pip', app.includes('post-media-close') && app.includes('post-media-mute') && app.includes('post-media-pip'));
 check('rail is on the physical left (RTL Facebook)', /\.post-media-rail\{[^}]*left:/.test(style));
-check('meta width avoids the rail', style.includes('width:min(74%,calc(100% - 104px))'));
+check('meta width avoids the rail', style.includes('width:min(74%,calc(100% - 88px))'));
+check('rail raised to top-left, vertical (Omar)', /\.post-media-rail\{[^}]*top:calc\(64px/.test(style) && style.includes('flex-direction:column'));
+check('seek bar raised above bottom (Omar)', style.includes('bottom:calc(24px + env(safe-area-inset-bottom));height:24px'));
 check('bottom shade gradient', style.includes('post-media-shade-bottom') && style.includes('linear-gradient(to top'));
 check('thin progress stuck to bottom with time bubble',
   style.includes('.post-media-progress-wrap{position:absolute') && app.includes('post-media-time'));

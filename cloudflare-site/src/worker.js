@@ -5673,7 +5673,7 @@ export default {
       return Response.json({
         ok:true,
         app:"AL-ATTA",
-        version:"V14.01-Reels"
+        version:"V14.02-Reels"
       });
     }
 

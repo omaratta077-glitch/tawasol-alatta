@@ -408,13 +408,14 @@ internal fun AttaFreshReelsViewer(
         val window=(view.parent as? DialogWindowProvider)?.window
         val density=LocalDensity.current
         // Honor/gesture navigation can report zero Compose inset in an edge-to-edge Dialog.
-        // Use the actual dialog-window navigation inset, with a small safe fallback.
+        // Use the actual dialog-window navigation inset; the fallback must cover a
+        // three-button navigation bar (~48dp) so author/caption/seek are never clipped.
         val platformBottom=window?.decorView?.let { decor ->
             androidx.core.view.ViewCompat.getRootWindowInsets(decor)
                 ?.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars())?.bottom
         } ?: 0
         val bottomPx=maxOf(platformBottom,WindowInsets.navigationBars.getBottom(density))
-        val bottomSafe=with(density){bottomPx.toDp()}.coerceAtLeast(28.dp)
+        val bottomSafe=with(density){bottomPx.toDp()}.coerceAtLeast(52.dp)
         DisposableEffect(window){
             window?.let{
                 WindowCompat.setDecorFitsSystemWindows(it,false)
@@ -548,33 +549,33 @@ internal fun AttaFreshReelsViewer(
                     Box(edgeSwipe.align(Alignment.CenterEnd))
                 }
                 if(isUploaded && player!=null && buffering && !playing){
-                    CircularProgressIndicator(Modifier.align(Alignment.Center).size(46.dp),
+                    CircularProgressIndicator(Modifier.align(Alignment.Center).size(40.dp),
                         color=Color.White,strokeWidth=3.dp)
                 }else if(isUploaded && player!=null && !playing && flashIcon==null){
                     // Paused affordance on the video itself.
-                    Box(Modifier.align(Alignment.Center).size(64.dp)
+                    Box(Modifier.align(Alignment.Center).size(56.dp)
                         .background(Color(0xA8000000),CircleShape)
                         .border(1.dp,Color.White,CircleShape)
                         .clickable{togglePlayback()},contentAlignment=Alignment.Center){
-                        SiteIcon("play",size=31.dp,tint=Color.White)
+                        SiteIcon("play",size=27.dp,tint=Color.White)
                     }
                 }
             }
             if(!pipMode){
                 // Bottom shadow gradient behind author/caption/rail.
-                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(210.dp)
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(180.dp)
                     .background(Brush.verticalGradient(
                         listOf(Color.Transparent,Color(0xB3000000)))))
                 // Author + caption over the gradient. The left padding
                 // keeps the text clear of the action rail (physical left
                 // in Arabic RTL Facebook), so name and buttons never meet.
                 Column(Modifier.align(AbsoluteAlignment.BottomLeft).fillMaxWidth()
-                    .absolutePadding(left=88.dp,right=16.dp,bottom=30.dp),
-                    verticalArrangement=Arrangement.spacedBy(4.dp)){
+                    .absolutePadding(left=72.dp,right=14.dp,bottom=72.dp),
+                    verticalArrangement=Arrangement.spacedBy(3.dp)){
                     if(name.isNotBlank())Row(
-                        horizontalArrangement=Arrangement.spacedBy(6.dp),
+                        horizontalArrangement=Arrangement.spacedBy(5.dp),
                         verticalAlignment=Alignment.CenterVertically){
-                        Text(name,color=Color.White,fontSize=17.sp,
+                        Text(name,color=Color.White,fontSize=15.sp,
                             fontWeight=FontWeight.Bold,maxLines=1,
                             overflow=TextOverflow.Ellipsis,
                             style=TextStyle(shadow=Shadow(Color.Black,Offset(0f,1f),4f)),
@@ -583,29 +584,29 @@ internal fun AttaFreshReelsViewer(
                         if(authorUsername.isNotBlank() &&
                             !authorUsername.equals(name,ignoreCase=true))
                             Text("@$authorUsername",color=Color.White.copy(alpha=.82f),
-                                fontSize=13.sp,maxLines=1,
+                                fontSize=12.sp,maxLines=1,
                                 overflow=TextOverflow.Ellipsis,
                                 style=TextStyle(shadow=Shadow(Color.Black,Offset(0f,1f),4f)))
                     }
-                    if(caption.isNotBlank())Text(caption,color=Color.White,fontSize=14.sp,
-                        lineHeight=19.sp,
+                    if(caption.isNotBlank())Text(caption,color=Color.White,fontSize=13.sp,
+                        lineHeight=18.sp,
                         maxLines=if(captionExpanded)12 else 2,
                         overflow=TextOverflow.Ellipsis,
                         style=TextStyle(shadow=Shadow(Color.Black,Offset(0f,1f),4f)),
                         modifier=Modifier.clickable{captionExpanded=!captionExpanded})
                 }
-                // Vertical action rail on the physical left, exactly like
-                // Arabic (RTL) Facebook: AbsoluteAlignment so RTL layout
-                // direction never flips it to the right.
-                Column(Modifier.align(AbsoluteAlignment.BottomLeft)
-                    .absolutePadding(left=10.dp,bottom=58.dp),
-                    verticalArrangement=Arrangement.spacedBy(14.dp),
+                // Vertical action rail at the top-left by Omar's explicit
+                // request («خلي الشريط فوق على اليسار»): AbsoluteAlignment
+                // so RTL never flips it, below the close button.
+                Column(Modifier.align(AbsoluteAlignment.TopLeft)
+                    .absolutePadding(left=12.dp,top=64.dp),
+                    verticalArrangement=Arrangement.spacedBy(11.dp),
                     horizontalAlignment=Alignment.CenterHorizontally){
                     if(authorUsername.isNotBlank()){
                         Box(contentAlignment=Alignment.BottomCenter){
-                            Box(Modifier.size(50.dp).clip(CircleShape)
+                            Box(Modifier.size(44.dp).clip(CircleShape)
                                 .background(Color(0xFF1877F2))
-                                .border(2.dp,Color.White,CircleShape)
+                                .border(1.5.dp,Color.White,CircleShape)
                                 .clickable{openProfile()},
                                 contentAlignment=Alignment.Center){
                                 if(profileMedia(authorAvatar).isNotBlank())
@@ -613,21 +614,21 @@ internal fun AttaFreshReelsViewer(
                                         Modifier.fillMaxSize().clip(CircleShape),
                                         profile=true)
                                 else Text(name.ifBlank{authorUsername}.take(1),
-                                    color=Color.White,fontSize=20.sp,
+                                    color=Color.White,fontSize=17.sp,
                                     fontWeight=FontWeight.Bold)
                             }
                             // Facebook's little + under the avatar; with no
                             // follow API in this viewer it opens the profile.
-                            Box(Modifier.offset(y=10.dp).size(20.dp).clip(CircleShape)
+                            Box(Modifier.offset(y=8.dp).size(17.dp).clip(CircleShape)
                                 .background(Color(0xFF1877F2))
                                 .border(1.5.dp,Color.White,CircleShape)
                                 .clickable{openProfile()},
                                 contentAlignment=Alignment.Center){
-                                SiteIcon("plus",size=13.dp,tint=Color.White,
+                                SiteIcon("plus",size=11.dp,tint=Color.White,
                                     contentDescription="فتح الملف الشخصي")
                             }
                         }
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(2.dp))
                     }
                     if(sendReaction!=null)ReelRailAction(
                         icon="heart",count=reactions,
@@ -645,23 +646,23 @@ internal fun AttaFreshReelsViewer(
                     // of its own, and inventing one is out of scope here.
                 }
                 IconButton(onClick=dismiss,modifier=Modifier.align(AbsoluteAlignment.TopLeft)
-                    .padding(10.dp).background(Color(0x66000000),CircleShape)){
-                    SiteIcon("x",size=23.dp,tint=Color.White)
+                    .padding(12.dp).size(40.dp).background(Color(0x66000000),CircleShape)){
+                    SiteIcon("x",size=20.dp,tint=Color.White)
                 }
                 Row(Modifier.align(AbsoluteAlignment.TopRight)
-                    .absolutePadding(top=10.dp,right=10.dp),
-                    horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    .absolutePadding(top=12.dp,right=12.dp),
+                    horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     if(isUploaded && player!=null)
                         IconButton(onClick={muted=!muted},
-                            modifier=Modifier.background(Color(0x66000000),CircleShape)){
+                            modifier=Modifier.size(40.dp).background(Color(0x66000000),CircleShape)){
                             SiteIcon(if(muted)"volume-off" else "volume",
-                                size=23.dp,tint=Color.White,
+                                size=20.dp,tint=Color.White,
                                 contentDescription=if(muted)"تشغيل الصوت" else "كتم الصوت")
                         }
                     if(isUploaded || youtubeId!=null)
                         IconButton(onClick=enterPip,
-                            modifier=Modifier.background(Color(0x66000000),CircleShape)){
-                            SiteIcon("pip",size=23.dp,tint=Color.White,
+                            modifier=Modifier.size(40.dp).background(Color(0x66000000),CircleShape)){
+                            SiteIcon("pip",size=20.dp,tint=Color.White,
                                 contentDescription="تشغيل في نافذة عائمة")
                         }
                 }
@@ -681,18 +682,18 @@ internal fun AttaFreshReelsViewer(
                 }
                 if(reelsLoading)CircularProgressIndicator(
                     modifier=Modifier.align(Alignment.TopCenter)
-                        .padding(top=22.dp).size(23.dp),color=Color.White)
+                        .padding(top=20.dp).size(20.dp),color=Color.White)
                 // Momentary centre flash on tap play/pause, Facebook-style.
                 flashIcon?.let{icon->
-                    Box(Modifier.align(Alignment.Center).size(72.dp)
+                    Box(Modifier.align(Alignment.Center).size(60.dp)
                         .background(Color(0x73000000),CircleShape),
                         contentAlignment=Alignment.Center){
-                        SiteIcon(icon,size=36.dp,tint=Color.White)
+                        SiteIcon(icon,size=30.dp,tint=Color.White)
                     }
                 }
                 if(isUploaded && player!=null){
                     if(scrubbing)Box(Modifier.align(Alignment.BottomCenter)
-                        .padding(bottom=44.dp)
+                        .padding(bottom=84.dp)
                         .background(Color(0xB3000000),RoundedCornerShape(10.dp))
                         .padding(horizontal=10.dp,vertical=4.dp)){
                         Text(reelTimeLabel(reelSeekTargetMs(progress,duration))+
@@ -707,7 +708,7 @@ internal fun AttaFreshReelsViewer(
                             scrubbing=false
                         },
                         onScrubCancel={scrubbing=false},
-                        modifier=Modifier.align(Alignment.BottomCenter))
+                        modifier=Modifier.align(Alignment.BottomCenter).padding(bottom=28.dp))
                 }
             }
         }
@@ -783,13 +784,13 @@ private fun ReelRailAction(icon:String,count:Int?,tint:Color,description:String,
     enabled:Boolean=true,onClick:()->Unit){
     Column(horizontalAlignment=Alignment.CenterHorizontally,
         verticalArrangement=Arrangement.spacedBy(2.dp)){
-        Box(Modifier.size(48.dp).clip(CircleShape)
+        Box(Modifier.size(42.dp).clip(CircleShape)
             .background(Color(0x66000000))
             .then(if(enabled)Modifier.clickable{onClick()} else Modifier.alpha(.5f)),
             contentAlignment=Alignment.Center){
-            SiteIcon(icon,size=27.dp,tint=tint,contentDescription=description)
+            SiteIcon(icon,size=23.dp,tint=tint,contentDescription=description)
         }
-        if(count!=null)Text("$count",color=Color.White,fontSize=12.sp,
+        if(count!=null)Text("$count",color=Color.White,fontSize=11.sp,
             fontWeight=FontWeight.Bold,maxLines=1,
             style=TextStyle(shadow=Shadow(Color.Black,Offset(0f,1f),4f)))
     }
@@ -848,9 +849,9 @@ private fun ReelSeekBar(progress:Float,enabled:Boolean,scrubbing:Boolean,
                 })
         },
         contentAlignment=AbsoluteAlignment.BottomLeft){
-        Box(Modifier.fillMaxWidth().height(3.dp)
+        Box(Modifier.fillMaxWidth().height(4.dp)
             .background(Color.White.copy(alpha=.35f)))
-        Box(Modifier.fillMaxWidth(progress.coerceIn(0f,1f)).height(3.dp)
+        Box(Modifier.fillMaxWidth(progress.coerceIn(0f,1f)).height(4.dp)
             .background(Color(0xFF1877F2)))
         if(scrubbing)Box(Modifier.fillMaxWidth(progress.coerceIn(0f,1f))
             .height(12.dp),contentAlignment=Alignment.CenterEnd){

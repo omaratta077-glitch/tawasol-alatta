@@ -43,8 +43,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 
 /**
  * عامل التمديد الرأسي لفيديو 16:9 على شاشة طولية من دون قصّ الجوانب:
@@ -68,7 +66,21 @@ internal fun attaRotateTargetOrientation(isLandscape: Boolean): Int =
     if (isLandscape) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
 
-/** مشغّل مستقل يستخدم YouTube IFrame API الرسمي فقط. لا يفتح صفحة العطا أو جسر YouTube القديم. */
+/**
+ * مهلة جاهزية المشغّل لكل محاولة. داخل HTML نفسه مهل أقصر: 8 ثوانٍ
+ * لـIFrame API ثم بديل تضمين مباشر حتى 12 ثانية، فهذه المهلة شبكة
+ * أمان أخيرة إن لم يعمل JS أصلًا، وبعدها إعادة محاولة تلقائية واحدة
+ * قبل إظهار أي رسالة خطأ (كانت 18 ثانية بلا بديل ولا إعادة، فأي
+ * تعليق في تحميل iframe_api كان شاشة سوداء ثم رسالة).
+ */
+internal const val ATTA_YOUTUBE_READY_TIMEOUT_MS = 25_000L
+
+/**
+ * مشغّل مستقل يستخدم YouTube IFrame API الرسمي، وإن فشل تحميله أو
+ * تأخرت جاهزيته يبدّل تلقائيًا لتضمين iframe رسمي مباشر
+ * (youtube-nocookie) بنفس واجهة JS والتحكم. لا يفتح صفحة العطا أو
+ * جسر YouTube القديم.
+ */
 internal object AttaFreshYouTubeHtml {
     fun create(id: String, autoPlay: Boolean = false, stretchToFill: Boolean = false,
         showControls: Boolean = false): String {
@@ -128,6 +140,17 @@ body.controls #controls{display:flex}
  window.__attaPlaying=false;
  window.__attaWantPlay=$autoPlayFlag===1;
  window.__attaScrubbing=false;
+ // وضع المشغّل: 'api' للمسار الأساسي و'embed' لبديل التضمين المباشر.
+ // frameLoaded تُرسل مرة واحدة فقط مهما كان المسار الذي جهّز أولًا.
+ window.__attaMode='api';
+ window.__attaFrameLoaded=false;
+ window.__attaApiTimer=null;
+ window.__attaEmbedFrame=null;
+ window.__attaEmbedReady=false;
+ window.__attaEmbedLoaded=false;
+ window.__attaEmbedTime=0;
+ window.__attaEmbedDuration=0;
+ window.__attaEmbedState=null;
  const fmt=function(sec){sec=Math.max(0,Math.floor(sec||0));const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=sec%60;const mm=h?String(m).padStart(2,'0'):String(m);return (h?h+':':'')+mm+':'+String(x).padStart(2,'0')};
  const refreshControls=function(){
    const btn=document.getElementById('playBtn'),seek=document.getElementById('seek'),time=document.getElementById('time');
@@ -137,6 +160,139 @@ body.controls #controls{display:flex}
    if(p){try{cur=p.getCurrentTime()||0;dur=p.getDuration()||0}catch(_){}}
    if(!window.__attaScrubbing){seek.max=dur;seek.value=Math.min(cur,dur||cur)}
    time.textContent=fmt(window.__attaScrubbing?Number(seek.value):cur)+' / '+fmt(dur);
+ };
+ const markFrameLoaded=function(){
+   if(window.__attaFrameLoaded)return;
+   window.__attaFrameLoaded=true;
+   if(window.__attaApiTimer){window.clearTimeout(window.__attaApiTimer);window.__attaApiTimer=null}
+   emit('FRAME_LOADED');
+ };
+ // أوامر بديل التضمين المباشر عبر postMessage الرسمي لـenablejsapi؛
+ // نفس أسماء دوال YT.Player حتى تبقى attaCommand/attaToggle/
+ // attaSwitchVideo وشريط التقدم كما هي في الوضعين.
+ const embedCommand=function(func,args){
+   const frame=window.__attaEmbedFrame;
+   if(frame&&frame.contentWindow){
+     try{frame.contentWindow.postMessage(JSON.stringify({event:'command',func:func,args:args||[]}),'*')}catch(_){}
+   }
+ };
+ const embedPing=function(){
+   const frame=window.__attaEmbedFrame;
+   if(frame&&frame.contentWindow){
+     try{frame.contentWindow.postMessage(JSON.stringify({event:'listening',id:1,channel:'widget'}),'*')}catch(_){}
+   }
+ };
+ const handleEmbedState=function(state){
+   if(typeof state!=='number'||state===window.__attaEmbedState)return;
+   window.__attaEmbedState=state;
+   if(state===1){window.__attaPlaying=true;markFrameLoaded();emit('PLAYING')}
+   else if(state===2){window.__attaPlaying=false;emit('PAUSED')}
+   else if(state===0){window.__attaPlaying=false;window.__attaWantPlay=false;emit('ENDED')}
+   else if((state===5||state===-1)&&window.__attaWantPlay)embedCommand('playVideo',[]);
+   refreshControls();
+ };
+ window.addEventListener('message',function(e){
+   if(window.__attaMode!=='embed')return;
+   if(!/^https:\/\/(www\.)?youtube(-nocookie)?\.com$/.test(e.origin||''))return;
+   let data=e.data;
+   if(typeof data==='string'){try{data=JSON.parse(data)}catch(_){return}}
+   if(!data||typeof data!=='object')return;
+   if(data.event==='onReady'){
+     window.__attaEmbedReady=true;
+     markFrameLoaded();
+     if(window.__attaPendingId){
+       const next=window.__attaPendingId;window.__attaPendingId=null;window.__attaWantPlay=true;
+       embedCommand('loadVideoById',[next,0]);
+     }else if(window.__attaWantPlay)embedCommand('playVideo',[]);
+   }else if(data.event==='onStateChange'){
+     handleEmbedState(data.info);
+   }else if(data.event==='infoDelivery'&&data.info){
+     if(typeof data.info.currentTime==='number')window.__attaEmbedTime=data.info.currentTime;
+     if(typeof data.info.duration==='number')window.__attaEmbedDuration=data.info.duration;
+     if(typeof data.info.playerState==='number')handleEmbedState(data.info.playerState);
+     refreshControls();
+   }else if(data.event==='onError'){
+     window.__attaWantPlay=false;
+     emit('PLAYER_ERROR:'+String(data.info));
+   }
+ });
+ // بديل التضمين المباشر: iframe رسمي من youtube-nocookie بنفس
+ // #player حتى تنطبق عليه قواعد 300%/scale(1/3) والتمديد 60% كما
+ // هي، وبلا بوستر. يُستدعى عند فشل سكربت iframe_api أو تأخر
+ // onReady أو خطأ مشغّل API، بدل الشاشة السوداء حتى مهلة Kotlin.
+ window.__attaStartEmbedFallback=function(){
+   if(window.__attaMode==='embed')return;
+   window.__attaMode='embed';
+   if(window.__attaApiTimer){window.clearTimeout(window.__attaApiTimer);window.__attaApiTimer=null}
+   const stage=document.getElementById('stage');
+   if(!stage){emit('ERROR:API_LOAD');return}
+   let startAt=0;
+   const previous=window.__attaPlayer;
+   if(previous&&window.__attaFrameLoaded){
+     try{startAt=Math.floor(previous.getCurrentTime()||0)}catch(_){}
+   }
+   const old=document.getElementById('player');
+   if(old&&old.parentNode)old.parentNode.removeChild(old);
+   const startId=window.__attaPendingId||window.__attaCurrentId;
+   if(window.__attaPendingId){
+     window.__attaCurrentId=startId;window.__attaPendingId=null;window.__attaWantPlay=true;
+   }
+   const frame=document.createElement('iframe');
+   frame.id='player';
+   frame.title='YouTube';
+   frame.setAttribute('allow','autoplay; encrypted-media; picture-in-picture');
+   frame.setAttribute('referrerpolicy','strict-origin-when-cross-origin');
+   frame.src='https://www.youtube-nocookie.com/embed/'+startId+
+     '?autoplay='+(window.__attaWantPlay?1:0)+
+     '&playsinline=1&controls=0&rel=0&modestbranding=1&enablejsapi=1'+
+     '&origin=$origin&iv_load_policy=3&fs=0&disablekb=1'+
+     (startAt>0?'&start='+startAt:'');
+   window.__attaEmbedFrame=frame;
+   window.__attaEmbedReady=false;
+   window.__attaEmbedLoaded=false;
+   window.__attaEmbedTime=startAt;
+   window.__attaEmbedDuration=0;
+   window.__attaEmbedState=null;
+   window.__attaPlayer={
+     playVideo:function(){embedCommand('playVideo',[])},
+     pauseVideo:function(){embedCommand('pauseVideo',[])},
+     loadVideoById:function(nextId){window.__attaEmbedTime=0;window.__attaEmbedState=null;embedCommand('loadVideoById',[nextId,0])},
+     seekTo:function(sec){window.__attaEmbedTime=sec;embedCommand('seekTo',[sec,true])},
+     getCurrentTime:function(){return window.__attaEmbedTime||0},
+     getDuration:function(){return window.__attaEmbedDuration||0}
+   };
+   frame.addEventListener('load',function(){
+     window.__attaEmbedLoaded=true;
+     embedPing();
+     // حمّل iframe لكن لم تصل مصافحة onReady: المشغّل ظاهر فعليًا،
+     // فلا نبقي شاشة التحميل السوداء فوقه؛ الأوامر تستمر عبر
+     // postMessage وping الاستماع حتى تصل المصافحة إن وصلت.
+     window.setTimeout(function(){
+       if(window.__attaMode==='embed'&&!window.__attaEmbedReady){
+         window.__attaEmbedReady=true;
+         markFrameLoaded();
+         if(window.__attaWantPlay)embedCommand('playVideo',[]);
+       }
+     },5000);
+   });
+   stage.appendChild(frame);
+   embedPing();
+   let pings=0;
+   const pingTimer=window.setInterval(function(){
+     pings+=1;
+     if(window.__attaEmbedReady&&window.__attaEmbedState!==null||pings>40){
+       window.clearInterval(pingTimer);return;
+     }
+     embedPing();
+   },500);
+   // لا iframe حمّل ولا مصافحة خلال 12 ثانية: فشل حقيقي في البديل،
+   // فيعيد Kotlin المحاولة مرة واحدة قبل إظهار رسالة الخطأ.
+   window.setTimeout(function(){
+     if(window.__attaMode==='embed'&&!window.__attaEmbedReady&&!window.__attaEmbedLoaded){
+       emit('ERROR:EMBED_TIMEOUT');
+     }
+   },12000);
+   refreshControls();
  };
  window.attaToggle=function(){
    window.__attaWantPlay=!window.__attaPlaying;
@@ -214,28 +370,50 @@ body.controls #controls{display:flex}
  window.setInterval(refreshControls,500);
  refreshControls();
  window.onYouTubeIframeAPIReady=function(){
+   // وصلت API بعد بدء بديل التضمين: لا نستبدل iframe العامل بمشغّل
+   // ثانٍ ولا نعيد التحميل؛ البديل يكمل بنفس واجهة JS.
+   if(window.__attaMode==='embed')return;
    try {
      window.__attaPlayer=new YT.Player('player',{
        videoId:'$id',
        width:'100%',height:'100%',
        playerVars:{playsinline:1,controls:0,showinfo:0,modestbranding:1,rel:0,iv_load_policy:3,autoplay:$autoPlayFlag,fs:0,disablekb:1,origin:'$origin',enablejsapi:1},
        events:{
-         onReady:function(){emit('FRAME_LOADED');if(window.__attaPendingId){const next=window.__attaPendingId;window.__attaPendingId=null;window.__attaWantPlay=true;try{window.__attaPlayer.loadVideoById(next)}catch(_){emit('ERROR:PLAYER_SWITCH')}}else if(window.__attaWantPlay){try{window.__attaPlayer.playVideo()}catch(_){}}},
+         onReady:function(){emit('FRAME_LOADED');window.__attaFrameLoaded=true;if(window.__attaApiTimer){window.clearTimeout(window.__attaApiTimer);window.__attaApiTimer=null}if(window.__attaPendingId){const next=window.__attaPendingId;window.__attaPendingId=null;window.__attaWantPlay=true;try{window.__attaPlayer.loadVideoById(next)}catch(_){emit('ERROR:PLAYER_SWITCH')}}else if(window.__attaWantPlay){try{window.__attaPlayer.playVideo()}catch(_){}}},
          onStateChange:function(e){
-           if(e.data===YT.PlayerState.PLAYING){window.__attaPlaying=true;emit('PLAYING')}
+           if(window.__attaMode==='embed')return;
+           if(e.data===YT.PlayerState.PLAYING){window.__attaPlaying=true;markFrameLoaded();emit('PLAYING')}
            else if(e.data===YT.PlayerState.PAUSED){window.__attaPlaying=false;emit('PAUSED')}
            else if(e.data===YT.PlayerState.ENDED){window.__attaPlaying=false;window.__attaWantPlay=false;emit('ENDED')}
-           else if((e.data===YT.PlayerState.CUED||e.data===YT.PlayerState.UNSTARTED)&&window.__attaWantPlay){try{window.__attaPlayer.playVideo()}catch(_){}}
+           // لا إعادة تشغيل قسرية عند CUED/UNSTARTED (أضيفت في
+           // 1.0.310): autoplay في playerVars وplay عند onReady
+           // وloadVideoById عند السحب تكفي كما في 1.0.308، وإعادة
+           // playVideo مع كل تغيّر حالة قد تقاتل إيقافًا مشروعًا أو
+           // تعيد تحميل مقطع محجوب التشغيل التلقائي بلا نهاية.
            refreshControls();
          },
-         onError:function(e){window.__attaWantPlay=false;emit('PLAYER_ERROR:'+String(e.data))}
+         onError:function(e){
+           if(window.__attaMode==='embed')return;
+           // خطأ مشغّل API (منه 153 تحقق المصدر) لا يعني أن التضمين
+           // المباشر سيفشل؛ جرّبه أولًا، وإن فشل هو أيضًا يصل
+           // PLAYER_ERROR منه إلى Kotlin فتظهر الرسالة بعد إعادة
+           // المحاولة التلقائية الواحدة.
+           window.__attaStartEmbedFallback();
+         }
        }
      });
-   }catch(e){emit('ERROR:PLAYER_INIT')}
+   }catch(e){window.__attaStartEmbedFallback()}
  };
  var script=document.createElement('script');
  script.src='https://www.youtube.com/iframe_api';script.async=true;
- script.onerror=function(){emit('ERROR:API_LOAD')};
+ // onerror لا يصل عند تعليق التحميل (شبكة بطيئة/محجوبة بلا رد)،
+ // وهو حال الشاشة السوداء على جهاز عمر: لا onReady ولا خطأ. لذا
+ // مهلة جاهزية داخلية 8 ثوانٍ تنقل لبديل التضمين المباشر، وفشل
+ // تحميل السكربت الصريح ينقل له فورًا بدل رسالة خطأ مباشرة.
+ script.onerror=function(){window.__attaStartEmbedFallback()};
+ window.__attaApiTimer=window.setTimeout(function(){
+   if(!window.__attaFrameLoaded)window.__attaStartEmbedFallback();
+ },8000);
  document.head.appendChild(script);
 })();
 </script></body></html>
@@ -248,7 +426,9 @@ internal fun AttaFreshYouTubePlayer(
     id: String,
     onMiniDrag: ((Float, Float) -> Unit)? = null,
     portrait: Boolean = false,
-    videoIsShort: Boolean = false,
+    // أبعاد PiP يملكها عارض الريلز بعد رجوع جلسة خلفية المشغّل؛
+    // يبقى المعامل لتوافق المستدعين دون استعمال هنا.
+    @Suppress("UNUSED_PARAMETER") videoIsShort: Boolean = false,
     playbackCommand: Int = 0,
     commandShouldPlay: Boolean = true,
     onPlaybackChanged: ((Boolean) -> Unit)? = null,
@@ -267,9 +447,24 @@ internal fun AttaFreshYouTubePlayer(
     val context = LocalContext.current
     val composeView = LocalView.current
     var ready by remember { mutableStateOf(false) }
-    var playingNow by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var reload by remember { mutableIntStateOf(0) }
+    // إعادة محاولة تلقائية واحدة قبل أي رسالة خطأ: فشل التجهيز الأول
+    // (مهلة، بديل تضمين لم يحمّل، خطأ عابر) يعيد تحميل المشغّل مرة
+    // بصمت مع بقاء مؤشر التحميل، والرسالة لا تظهر إلا بعد فشل
+    // المحاولة الثانية أيضًا أو خطأ نهائي كمنع التضمين 101/150.
+    var autoRetried by remember { mutableStateOf(false) }
+    var autoRetrying by remember { mutableStateOf(false) }
+    fun failOrRetry(message: String) {
+        if (!ready && !autoRetried) {
+            autoRetried = true
+            autoRetrying = true
+            reload++
+        } else {
+            autoRetrying = false
+            error = message
+        }
+    }
     val changed by rememberUpdatedState(onPlaybackChanged)
     val rotateRequested by rememberUpdatedState(onRotateRequest)
     val chrome = remember(context, composeView) {
@@ -277,25 +472,31 @@ internal fun AttaFreshYouTubePlayer(
             (composeView.parent as? DialogWindowProvider)?.window
         }) { event ->
             when {
-                event == "FRAME_LOADED" -> { ready = true; error = "" }
+                event == "FRAME_LOADED" -> { ready = true; error = ""; autoRetrying = false }
                 event == "ROTATE" -> rotateRequested?.invoke()
                 event == "PIP" -> context.mediaActivity()?.let {
                     BackgroundVideo.enterPip(it, force = true)
                 }
-                event == "PLAYING" -> { playingNow = true; changed?.invoke(true) }
-                event == "PAUSED" || event == "ENDED" -> {
-                    playingNow = false; changed?.invoke(false)
-                }
+                event == "PLAYING" -> changed?.invoke(true)
+                event == "PAUSED" || event == "ENDED" -> changed?.invoke(false)
                 event.startsWith("PLAYER_ERROR:") -> {
-                    ready = true
                     val code = event.substringAfter(':')
-                    error = when(code) {
+                    val message = when(code) {
                         "101", "150" -> "صاحب الفيديو يمنع تضمينه داخل التطبيقات."
                         "153" -> "تعذّر التحقق من مصدر YouTube. جرّب مرة أخرى."
                         else -> "فشل YouTube في تشغيل المقطع ($code)."
                     }
+                    // منع التضمين نهائي فلا إعادة محاولة عبثية؛ غيره
+                    // عابر محتمل فيمر بإعادة المحاولة التلقائية الواحدة
+                    // إن لم يكن المشغّل قد جهّز بعد.
+                    if (code == "101" || code == "150") {
+                        autoRetrying = false
+                        error = message
+                    } else failOrRetry(message)
                 }
-                event == "ERROR:API_LOAD" || event == "ERROR:PLAYER_INIT" || event == "ERROR:PLAYER_SWITCH" -> error = "تعذّر تجهيز مشغّل YouTube الرسمي."
+                event == "ERROR:API_LOAD" || event == "ERROR:PLAYER_INIT" ||
+                    event == "ERROR:PLAYER_SWITCH" || event == "ERROR:EMBED_TIMEOUT" ->
+                    failOrRetry("تعذّر تجهيز مشغّل YouTube الرسمي.")
             }
         }
     }
@@ -320,7 +521,7 @@ internal fun AttaFreshYouTubePlayer(
                         setOf("youtube.com", "youtube-nocookie.com", "appassets.androidplatform.net"))
                 }
                 override fun onReceivedError(view: WebView?, request: WebResourceRequest?, issue: WebResourceError?) {
-                    if (request?.isForMainFrame == true) error = "تعذّر تحميل مشغّل YouTube."
+                    if (request?.isForMainFrame == true) failOrRetry("تعذّر تحميل مشغّل YouTube.")
                 }
             }
         }
@@ -337,8 +538,13 @@ internal fun AttaFreshYouTubePlayer(
         loadedVideoId = safeId
         ready = false; error = ""
         web.loadDataWithBaseURL("https://appassets.androidplatform.net/", AttaFreshYouTubeHtml.create(safeId, autoPlay, stretchToFill, showControls), "text/html", "UTF-8", null)
-        kotlinx.coroutines.delay(18000)
-        if (!ready && error.isBlank()) error = "استغرق تجهيز YouTube وقتًا أطول من المعتاد."
+        // مهلة أطول من 18 ثانية السابقة وتغطي مسار JS الداخلي كله
+        // (8 ثوانٍ API + 12 ثانية بديل تضمين) بهامش، وبعدها إعادة
+        // محاولة تلقائية واحدة قبل رسالة الخطأ لا رسالة فورية.
+        kotlinx.coroutines.delay(ATTA_YOUTUBE_READY_TIMEOUT_MS)
+        if (!ready && error.isBlank()) {
+            failOrRetry("استغرق تجهيز YouTube وقتًا أطول من المعتاد.")
+        }
     }
     LaunchedEffect(web, safeId, ready) {
         if (ready && loadedVideoId != safeId) {
@@ -366,47 +572,27 @@ internal fun AttaFreshYouTubePlayer(
             web.evaluateJavascript("window.attaCommand('$method');",null)
         }
     }
-    // جلسة خلفية بأولوية أقل من عارض الريلز: PiP التلقائي عند الخروج
-    // أثناء التشغيل وأزرار PiP. بلا خدمة مقدمة ليوتيوب.
-    val currentShort by rememberUpdatedState(videoIsShort)
-    val currentPlaying by rememberUpdatedState(playingNow)
-    val backgroundSession = remember(web) {
-        BackgroundVideoSession(
-            priority = 1,
-            title = { "YouTube • AL-ATTA" },
-            aspect = { if (currentShort) 9f / 16f else 16f / 9f },
-            isPlaying = { currentPlaying },
-            toggle = {
-                BackgroundVideo.noteUserToggle()
-                web.evaluateJavascript(
-                    if (currentPlaying) "window.attaCommand('pause');"
-                    else "window.attaCommand('play');", null)
-            },
-            pause = { web.evaluateJavascript("window.attaCommand('pause');", null) },
-            play = { web.evaluateJavascript("window.attaCommand('play');", null) },
-            stop = { web.evaluateJavascript("window.attaCommand('pause');", null) },
-            foregroundService = false
-        )
+    // رجوع عن توصيلات الخلفية/PiP التي أضيفت للمشغّل نفسه في
+    // 1.0.309 (جلسة BackgroundVideo بأولوية 1، refreshPipParams عند
+    // كل تغيّر تشغيل، مراقب دورة حياة ON_START/web.onResume): يوتيوب
+    // كان يعمل في 1.0.308 قبلها ثم توقف عن الجاهزية/التشغيل، فمسار
+    // بدء التشغيل يعود بسيطًا كما كان — لا جلسة ولا لمس لمعاملات PiP
+    // ولا لدورة حياة WebView من هنا. PiP الريلز تملكه جلسة العارض
+    // (أولوية 2) وزر PiP في شريط التحكم يوجَّه لها، وخروج قسم يوتيوب
+    // يغطيه مسار youtubePlaybackActive في MainActivity كما قبل 309.
+    val currentChrome by rememberUpdatedState(chrome)
+    // chrome مربوط بـ(context, composeView) بينما web مربوط بـcontext
+    // فقط: لو تغيّر composeView (نافذة/حوار/PiP) كان DisposableEffect
+    // القديم بمفتاح (web, chrome) يدمّر WebView ثم يعاد استعماله
+    // مدمّرًا بلا إعادة تحميل (أثر التحميل مربوط بـweb/reload فقط)
+    // فشاشة سوداء بلا FRAME_LOADED حتى المهلة. الآن نحدّث العميل فقط
+    // والتدمير عند إزالة التركيب فعليًا لا عند تغيّر chrome.
+    SideEffect {
+        if (web.webChromeClient !== chrome) web.webChromeClient = chrome
     }
-    LaunchedEffect(playingNow) {
-        BackgroundVideo.refreshPipParams(context.mediaActivity())
-    }
-    DisposableEffect(web,chrome) {
-        val activity=context.mediaActivity()
-        BackgroundVideo.register(activity, backgroundSession)
-        // بطلب عمر: لا إيقاف عند تصغير التطبيق؛ لا نرسل pause ولا
-        // إيقاف WebView عند الخلفية، فيستمر قدر ما يسمح WebView/
-        // يوتيوب (PiP يُبقيه ظاهرًا؛ قفل الشاشة يوقفه عادةً من جهة
-        // يوتيوب، وهو حدّ منصة لا يُتجاوز بلا كسر شروط التضمين).
-        val observer=LifecycleEventObserver { _,event ->
-            if (event == Lifecycle.Event.ON_START) web.onResume()
-        }
-        activity?.lifecycle?.addObserver(observer)
+    DisposableEffect(web) {
         onDispose {
-            BackgroundVideo.unregister(backgroundSession)
-            BackgroundVideo.refreshPipParams(activity)
-            activity?.lifecycle?.removeObserver(observer)
-            chrome.release()
+            currentChrome.release()
             (host.parent as? ViewGroup)?.removeView(host)
             (web.parent as? ViewGroup)?.removeView(web)
             web.stopLoading()
@@ -437,11 +623,13 @@ internal fun AttaFreshYouTubePlayer(
                     if(error.isBlank()){
                         CircularProgressIndicator(color=Color(0xFF1877F2),modifier=Modifier.size(26.dp))
                         Spacer(Modifier.height(10.dp))
-                        Text("جاري تجهيز YouTube",color=Color.White,fontSize=13.sp)
+                        Text(if(autoRetrying) "جاري إعادة المحاولة تلقائيًا" else "جاري تجهيز YouTube",
+                            color=Color.White,fontSize=13.sp)
                     }else{
                         Text(error,color=Color(0xFFFFB0B0),textAlign=TextAlign.Center,fontSize=13.sp)
                         Spacer(Modifier.height(12.dp))
-                        OutlinedButton(onClick={reload++},border=BorderStroke(1.dp,Color(0xFF1877F2)),
+                        OutlinedButton(onClick={autoRetried=false;autoRetrying=false;reload++},
+                            border=BorderStroke(1.dp,Color(0xFF1877F2)),
                             shape=RoundedCornerShape(12.dp)){
                             Text("إعادة المحاولة",color=Color(0xFF1877F2))
                         }
