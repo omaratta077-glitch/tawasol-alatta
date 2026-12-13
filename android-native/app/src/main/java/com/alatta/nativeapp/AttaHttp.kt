@@ -15,6 +15,9 @@ import org.json.JSONObject
 internal data class JsonHttpResponse(val code: Int, val data: JSONObject)
 internal class ResponseTooLarge : IOException("حجم البيانات كبير؛ حمّل المنشورات على دفعات أصغر")
 
+/** X-App-Version handshake value; the server accepts it without enforcing a minimum yet. */
+internal fun appVersionHeader(): String = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+
 /** مجموعة اتصال واحدة لطلبات HTTP العادية؛ لا تُعِد إرسال كتابة بعد انقطاع ملتبس. */
 internal object AttaHttp {
     val apiClient = OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS)
@@ -24,8 +27,13 @@ internal object AttaHttp {
         .readTimeout(30, TimeUnit.SECONDS).retryOnConnectionFailure(true).build()
 
     fun json(url: String, payload: JSONObject? = null, client: OkHttpClient = apiClient,
-        maxBytes: Long = 32L * 1024 * 1024): JsonHttpResponse {
+        maxBytes: Long = 32L * 1024 * 1024, authToken: String? = null): JsonHttpResponse {
         val request = Request.Builder().url(url).header("Accept", "application/json")
+            .header("X-App-Version", appVersionHeader())
+            .apply {
+                if (!authToken.isNullOrBlank())
+                    header("Authorization", "Bearer $authToken")
+            }
             .apply { if (payload != null) post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())) }
             .build()
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(25)

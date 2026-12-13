@@ -473,7 +473,7 @@ private fun AzkarPrayerContent(modifier: Modifier, onSharePost: (String) -> Unit
     fun automaticLocation(enableAdhan: Boolean = false) {
         enableAfterLocation = enableAdhan
         if (PrayerLocation.permitted(context)) locateNow()
-        else locationPermission.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
+        else locationPermission.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION))
     }
     fun enableAdhan() { if (!settings.confirmedPlace) automaticLocation(true) else startAction("enable") }
     DisposableEffect(context) {

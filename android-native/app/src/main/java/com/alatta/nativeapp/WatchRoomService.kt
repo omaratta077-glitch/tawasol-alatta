@@ -49,7 +49,7 @@ class WatchRoomService : Service() {
         if (intent?.action == ACTION_LEAVE) { WatchRoomController.status = "غادرت غرفة المشاهدة"; stopSelf(); return START_NOT_STICKY }
         if (engine != null) return START_NOT_STICKY
         val prefs = getSharedPreferences("alatta_native", Context.MODE_PRIVATE)
-        val token = prefs.getString("token", "").orEmpty()
+        val token = SessionStore.read(this)
         val owner = prefs.getString("username", "").orEmpty()
         val permitted = listOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO).all {
             ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED

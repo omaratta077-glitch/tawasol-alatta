@@ -3,7 +3,6 @@ package com.alatta.nativeapp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.net.URLEncoder
 
 internal object FootballRepository {
     internal fun channelJson(channel: FootballChannel) = with(channel) {
@@ -36,7 +35,7 @@ internal object FootballRepository {
             YtvPlayer.channelId(it.streamUrl) != null }
 
     suspend fun load(token: String? = null): FootballCatalog = withContext(Dispatchers.IO) {
-        parse(attaApi(if (token == null) "/api/football" else "/api/admin/football?token=${URLEncoder.encode(token, "UTF-8")}"))
+        parse(attaApi(if (token == null) "/api/football" else "/api/admin/football", authToken = token))
     }
     suspend fun change(token: String, revision: Long, action: String, data: JSONObject): FootballCatalog = withContext(Dispatchers.IO) {
         parse(attaApi("/api/admin/football", data.put("token", token).put("revision", revision).put("action", action)))

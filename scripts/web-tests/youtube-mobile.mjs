@@ -8,6 +8,7 @@ for(const mobile of [true,false]){
  const dom=new JSDOM(read('index.html'),{runScripts:'outside-only',url:'https://unit.test/',virtualConsole:new VirtualConsole().on('jsdomError',e=>errors.push(e.message))});
  const w=dom.window,d=w.document;let pageListener,shared;
  w.matchMedia=()=>({matches:mobile,addEventListener(){}});
+ w.IntersectionObserver=class{observe(){}disconnect(){}};w.requestAnimationFrame=cb=>cb();
  w.HTMLElement.prototype.scrollIntoView=function(){};
  let shortEligible=true,shortCheckCount=0;
  w.fetch=async url=>{
@@ -26,7 +27,7 @@ for(const mobile of [true,false]){
  const panel=d.querySelector('.atta-youtube-panel');
  assert.equal(panel.parentNode.id==='youtubeInlineMount',mobile);
  assert.equal(d.querySelectorAll('.atta-yt-card').length,1);
- d.querySelector('.atta-yt-card').click();assert.equal(d.querySelectorAll('.atta-youtube-frame iframe').length,1);
+ d.querySelector('.atta-yt-card').click();assert.equal(d.querySelectorAll('.atta-yt-swipe-stage iframe').length,1,'tap opens the full-screen swipe player');d.querySelector('.atta-yt-swipe-close').click();assert.equal(d.querySelectorAll('.atta-yt-swipe').length,0,'swipe player closes back to results');
  const share=d.querySelector('.atta-yt-share');
  assert.equal(d.querySelectorAll('.atta-yt-short-form').length,0,'No separate Shorts paste form');
  share.click();
@@ -54,7 +55,8 @@ for(const mobile of [true,false]){
   w.AttaWeb.navigate('youtubePage');
   await new Promise(r=>setTimeout(r,0));
   d.querySelector('.atta-yt-card').click();
-  assert.equal(d.querySelectorAll('.atta-youtube-frame iframe').length,1);
+  assert.equal(d.querySelectorAll('.atta-yt-swipe-stage iframe').length,1);
+  d.querySelector('.atta-yt-swipe-close').click();
   assert.equal(d.querySelector('.atta-youtube-panel').parentNode.id,'youtubeInlineMount');
  }else{d.querySelector('.atta-youtube-close').click();assert.equal(d.querySelector('.atta-youtube-overlay').hidden,true);}
  assert.deepEqual(errors,[]);dom.window.close();

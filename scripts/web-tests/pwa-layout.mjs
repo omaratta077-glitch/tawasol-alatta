@@ -34,6 +34,6 @@ function check(rules,scoped=false){for(const r of rules){if(r.cssRules){check(r.
 check(style.sheet.cssRules);assert.ok(mobileHeaders>=2);
 const manifest=JSON.parse(read('manifest.webmanifest'));assert.equal(manifest.display,'standalone');assert.equal(manifest.scope,'/');
 assert.equal(JSON.parse(read('manifest.en.webmanifest')).lang,'en');
-assert.ok(read('sw.js').includes('web14-23-bilingual'));assert.ok(read('index.html').includes('native-parity.css?v=14.17'));
+assert.match(read('sw.js'),/web14-\d+-/);assert.match(read('index.html'),/native-parity\.css\?v=14\.\d+/);
 console.log('PASS PWA install/fallback/dismissal/appinstalled/display transitions, CSS parsing and desktop/mobile chrome isolation');
 w.close();

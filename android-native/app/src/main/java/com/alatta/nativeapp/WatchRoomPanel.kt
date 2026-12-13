@@ -196,8 +196,8 @@ internal fun WatchRoomCallBubble(onReturn: () -> Unit) {
         Box(host.shadow(8.dp, CircleShape).clip(CircleShape).background(Color(0xFF191C20))
             .border(2.dp, PremiumGold, CircleShape).semantics { contentDescription = "العودة لمكالمة غرفة المشاهدة؛ اسحب لتحريكها" }
             .clickable { WatchRoomController.expanded = true; onReturn() }, contentAlignment = Alignment.Center) {
-            if (!person?.avatar.isNullOrBlank()) ProfileMediaImage(media(person!!.avatar), person.name,
-                Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            if (!person?.avatar.isNullOrBlank()) ProfileMediaImage(person!!.avatar, person.name,
+                Modifier.fillMaxSize(), contentScale = ContentScale.Crop, profile = true)
             else Text(person?.name?.take(1) ?: "ع", color = Color.White, fontSize = 27.sp)
             Box(Modifier.align(Alignment.BottomCenter).size(22.dp).clip(CircleShape).background(PremiumGold), contentAlignment = Alignment.Center) {
                 SiteIcon(if (WatchRoomController.muted) "mic-off" else "video", size = 13.dp, tint = Color.White)

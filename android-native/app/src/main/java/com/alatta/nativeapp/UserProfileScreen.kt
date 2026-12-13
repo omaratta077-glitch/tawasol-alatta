@@ -180,7 +180,7 @@ internal fun PublicUserProfile(
                         items(friendUsers.take(30), key = { it.optString("username") }) { friend ->
                             val friendName = friend.optString("username")
                             Column(Modifier.width(92.dp).clickable { onOpenFriend(friendName) }) {
-                                ProfileMediaImage(friend.optString("avatar"), "صورة الصديق", Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(12.dp)))
+                                ProfileMediaImage(friend.optString("avatar"), "صورة الصديق", Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(12.dp)), profile = true)
                                 Text(friend.optString("fullName").ifBlank { friend.optString("displayName").ifBlank { friendName } }, color = profileText, fontSize = 12.sp, maxLines = 2)
                             }
                         }
@@ -230,7 +230,7 @@ internal fun ProfileTimelineHeader(
     val avatar = media(user.optString("avatar")); val cover = media(user.optString("cover"))
     Column(Modifier.fillMaxWidth().background(profilePanel)) {
         Box(Modifier.fillMaxWidth().height(195.dp).background(profileGreyButton).clip(RoundedCornerShape(0.dp, 0.dp, 14.dp, 14.dp))) {
-            if (cover.isNotBlank()) ExpandableProfileMedia(cover, "صورة الغلاف", Modifier.fillMaxSize(), ContentScale.Crop)
+            if (cover.isNotBlank()) ExpandableProfileMedia(cover, "صورة الغلاف", Modifier.fillMaxSize(), ContentScale.Crop, profile = true)
             onCover?.let { change ->
                 IconButton(onClick = change, modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp).size(36.dp)
                     .background(profileGreyButton, CircleShape)) { SiteIcon("camera", size = 20.dp, tint = profileText) }
@@ -241,7 +241,7 @@ internal fun ProfileTimelineHeader(
                 Box(Modifier.align(Alignment.TopCenter).offset(y = (-40).dp).size(132.dp)) {
                     Box(Modifier.fillMaxSize().border(4.dp, profilePanel, CircleShape).padding(4.dp)
                         .clip(CircleShape).background(profileGreyButton), contentAlignment = Alignment.Center) {
-                        if (avatar.isNotBlank()) ExpandableProfileMedia(avatar, name, Modifier.fillMaxSize(), ContentScale.Crop)
+                        if (avatar.isNotBlank()) ExpandableProfileMedia(avatar, name, Modifier.fillMaxSize(), ContentScale.Crop, profile = true)
                         else Text(name.take(1), fontSize = 44.sp, color = profileBlue)
                     }
                     onAvatar?.let { change ->

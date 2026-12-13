@@ -70,6 +70,7 @@ internal fun SocialVideoPostEmbed(link: SocialVideoLink, modifier: Modifier = Mo
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = false
                     settings.mediaPlaybackRequiresUserGesture = true
+                    hardenWebView()
                     webChromeClient = WebChromeClient()
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {

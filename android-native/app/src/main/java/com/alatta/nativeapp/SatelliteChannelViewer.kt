@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.webkit.WebChromeClient
 import android.webkit.WebView
+import android.webkit.WebResourceRequest
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -31,12 +32,20 @@ internal fun SatelliteChannelViewer(channel: SatelliteCandidate, onDismiss: () -
             settings.javaScriptEnabled = true // Required by publisher live players
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = true
-            settings.allowFileAccess = false
-            settings.allowContentAccess = false
-            settings.setSupportMultipleWindows(false)
-            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            hardenWebView()
             webChromeClient = WebChromeClient()
-            webViewClient = WebViewClient()
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    // Publisher page stays on its own site; the YouTube embed
+                    // stays on YouTube. Subresource/player traffic is untouched.
+                    if (!request.isForMainFrame) return false
+                    val target = request.url.toString()
+                    val youtube = channel.youtubeVideoId != null
+                    return if (youtube)
+                        !webNavigationAllowed(target, setOf("youtube.com", "youtube-nocookie.com", "appassets.androidplatform.net", "tawasol-alatta.omaratta077-4fd.workers.dev"))
+                    else !sameSiteNavigation(target, channel.officialPage)
+                }
+            }
             val id = channel.youtubeVideoId
             if (id != null && id.matches(Regex("[A-Za-z0-9_-]{11}"))) {
                 // Base URL supplies Referer to YouTube; YouTube requires client identity.

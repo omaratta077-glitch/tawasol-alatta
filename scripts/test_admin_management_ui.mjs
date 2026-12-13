@@ -11,6 +11,7 @@ const ctx={$:id=>nodes.get(id),JSON,Date,Math,encodeURIComponent,me:{role:'super
  return{ok:true};
 }};
 vm.createContext(ctx);
+const s=source.indexOf('function esc('),t=source.indexOf('function uiIcon(',s);assert.ok(s>0&&t>s);vm.runInContext(source.slice(s,t),ctx);
 const a=source.indexOf('function adminEscape('),b=source.indexOf('let ownerResetPlan=',a);vm.runInContext(source.slice(a,b),ctx);vm.runInContext("adminSecret=async()=> 'test-second-password'",ctx);
 const c=source.indexOf('let adminUsersNextOffset='),d=source.indexOf('async function loadAdminPosts',c);vm.runInContext(source.slice(c,d),ctx);
 const e=source.indexOf('document.addEventListener("click",async e=>{\n  const tab=e.target.closest("[data-admin-tab]");'),f=source.indexOf('\nfunction showPage(',e);assert.ok(e>0&&f>e);vm.runInContext(source.slice(e,f),ctx);

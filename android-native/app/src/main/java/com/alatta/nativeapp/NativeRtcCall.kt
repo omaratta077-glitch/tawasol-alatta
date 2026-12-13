@@ -106,7 +106,7 @@ internal class NativeRtcCall(
         internal suspend fun turnCredentials(token: String): JSONObject = turnLock.withLock {
             if (cachedIceToken == token && cachedIceExpires > System.currentTimeMillis())
                 return@withLock requireNotNull(cachedIce)
-            val result = requestJson("/api/turn-credentials?token=${URLEncoder.encode(token, "UTF-8")}")
+            val result = requestJson("/api/turn-credentials", authToken = token)
             if ((result.optJSONArray("iceServers")?.length() ?: 0) == 0) error("خوادم TURN غير متاحة")
             cachedIce = result; cachedIceToken = token
             cachedIceExpires = System.currentTimeMillis() + (result.optLong("ttl", 3600L) - 300L).coerceIn(60L, 3600L) * 1000L
@@ -126,8 +126,16 @@ internal class NativeRtcCall(
             return builder.createPeerConnectionFactory()
         }
 
-        internal suspend fun requestJson(path: String, post: JSONObject? = null): JSONObject {
-            val request = Request.Builder().url(BASE + path).header("Accept", "application/json").apply {
+        internal suspend fun requestJson(path: String, post: JSONObject? = null, authToken: String? = null): JSONObject {
+            val queryToken = Regex("[?&]token=([^&]*)").find(path)?.groupValues?.get(1)
+                ?.let { java.net.URLDecoder.decode(it, "UTF-8") }.orEmpty()
+            val cleanPath = path.replace(Regex("([?&])token=[^&]*&?")) {
+                if (it.groupValues[1] == "?" && !path.contains("&")) "" else it.groupValues[1]
+            }.trimEnd('?', '&')
+            val bearer = authToken.orEmpty().ifBlank { post?.optString("token").orEmpty() }.ifBlank { queryToken }
+            val request = Request.Builder().url(BASE + cleanPath).header("Accept", "application/json")
+                .header("X-App-Version", appVersionHeader()).apply {
+                if (bearer.isNotBlank()) header("Authorization", "Bearer $bearer")
                 if (post != null) this.post(post.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
             }.build()
             return suspendCancellableCoroutine { continuation ->
@@ -469,7 +477,7 @@ internal class NativeRtcCall(
         while (scope.isActive && !ended) {
             try {
                 // اجلب SDP/ICE لهذه المكالمة فقط؛ ولا تنزّل صور المحادثة وسجلها في كل استطلاع.
-                val d = api("/api/call-media-signals?token=${urlEncode(token)}&with=${urlEncode(session.peer)}&callId=${urlEncode(session.callId)}")
+                val d = api("/api/call-media-signals?with=${urlEncode(session.peer)}&callId=${urlEncode(session.callId)}")
                 val signals = d.optJSONArray("signals") ?: JSONArray()
                 for (i in 0 until signals.length()) signals.optJSONObject(i)?.let { receiveSignal(it) }
             } catch (cancelled: CancellationException) { throw cancelled }
@@ -601,7 +609,7 @@ internal class NativeRtcCall(
 
     private fun urlEncode(text: String) = URLEncoder.encode(text, "UTF-8")
 
-    private suspend fun api(path: String, post: JSONObject? = null): JSONObject = requestJson(path, post)
+    private suspend fun api(path: String, post: JSONObject? = null): JSONObject = requestJson(path, post, authToken = token)
 
     fun toggleMute(): Boolean {
         muted = !muted

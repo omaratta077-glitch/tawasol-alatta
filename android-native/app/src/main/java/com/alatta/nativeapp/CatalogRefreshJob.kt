@@ -18,7 +18,7 @@ class CatalogRefreshJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         val session = getSharedPreferences("alatta_native", Context.MODE_PRIVATE)
         val owner = session.getString("username", "").orEmpty()
-        val token = session.getString("token", "").orEmpty()
+        val token = SessionStore.read(this)
         if (owner.isBlank() || token.isBlank() || owner != params.extras.getString("owner") ||
             token.length > 4096) { schedule(this, owner, false); return false }
         active = params

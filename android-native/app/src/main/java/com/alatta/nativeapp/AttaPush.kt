@@ -54,7 +54,12 @@ class AttaApplication : Application() {
 
 internal data class PushCall(
     val from: String, val to: String, val callId: String, val type: String,
-    val createdAt: Long, val action: String, val displayName: String = ""
+    val createdAt: Long, val action: String, val displayName: String = "",
+    // True only after the server confirmed this call (see AttaPush.verifyCall).
+    // Never set from Intent extras: MainActivity is exported, so any app can
+    // forge those. Persisted with the pending call so the lock-screen and
+    // overlay paths can tell a confirmed call from a mere wake-up hint.
+    val verified: Boolean = false
 ) {
     companion object {
         fun fromIntent(intent: Intent): PushCall? {
@@ -146,7 +151,7 @@ internal object AttaPush {
     private fun validSession(context: Context, call: PushCall): Boolean {
         val values = prefs(context)
         return values.getString("username", "")?.lowercase() == call.to &&
-            !values.getString("token", "").isNullOrBlank() &&
+            SessionStore.read(context).isNotBlank() &&
             System.currentTimeMillis() - call.createdAt in 0..45000L
     }
 
@@ -160,6 +165,10 @@ internal object AttaPush {
             connection.readTimeout = 7000
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("X-App-Version", appVersionHeader())
+            body.optString("token").takeIf { it.isNotBlank() }?.let {
+                connection.setRequestProperty("Authorization", "Bearer $it")
+            }
             connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val code = connection.responseCode
             if (code !in 200..299) throw IllegalStateException("API response $code ($path)")
@@ -181,13 +190,13 @@ internal object AttaPush {
     }
 
     fun registerDevice(context: Context, session: String, user: String, deviceToken: String, provider: String) {
-        if (!canNotify(context) || session.isBlank() || prefs(context).getString("token", "") != session || AttaPush.provider(context) != provider) return
+        if (!canNotify(context) || session.isBlank() || SessionStore.read(context) != session || AttaPush.provider(context) != provider) return
         val oldDevice = prefs(context).getString("push_device_token", "").orEmpty()
         val oldProvider = prefs(context).getString("push_provider", "fcm").orEmpty()
         prefs(context).edit().putString("push_device_token", deviceToken).putString("push_provider", provider).apply()
                 io.execute {
                     runCatching {
-                        if (!canNotify(context) || prefs(context).getString("token", "") != session) return@execute
+                        if (!canNotify(context) || SessionStore.read(context) != session) return@execute
                         if (oldDevice.isNotBlank() && (oldDevice != deviceToken || oldProvider != provider)) {
                             post(context, "/api/push/unregister", JSONObject().put("token", session)
                                 .put("deviceToken", oldDevice).put("provider", oldProvider))
@@ -223,12 +232,71 @@ internal object AttaPush {
         if (id.isNotBlank()) (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(id.hashCode())
     }
 
+    internal data class CallVerification(val status: String, val call: PushCall? = null)
+
+    /**
+     * Ask the server, with this device's session, whether a real call-request
+     * from [call.from] to this account is still ringing. Synchronous: callers
+     * must be off the main thread (push services, or Dispatchers.IO).
+     * status: "verified" (server record matches), "rejected" (server says no
+     * such live call: forged or already ended), "unavailable" (network error
+     * or a server too old to know /api/call-verify).
+     */
+    fun verifyCall(context: Context, call: PushCall): CallVerification {
+        val session = SessionStore.read(context)
+        if (session.isBlank() || !validSession(context, call))
+            return CallVerification("rejected")
+        return try {
+            val body = JSONObject().put("token", session)
+                .put("callId", call.callId).put("from", call.from)
+            val connection = URL(BASE + "/api/call-verify").openConnection() as HttpURLConnection
+            try {
+                connection.requestMethod = "POST"
+                connection.connectTimeout = 2500
+                connection.readTimeout = 2500
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.setRequestProperty("Authorization", "Bearer $session")
+                connection.setRequestProperty("X-App-Version", appVersionHeader())
+                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                val code = connection.responseCode
+                val text = (if (code in 200..299) connection.inputStream else connection.errorStream)
+                    ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val result = runCatching { JSONObject(text) }.getOrNull()
+                when {
+                    code in 200..299 && result?.optBoolean("verified") == true -> {
+                        val server = result.optJSONObject("call")
+                        if (server == null || server.optString("state") != "ringing")
+                            CallVerification("rejected")
+                        else CallVerification(
+                            "verified",
+                            call.copy(
+                                from = server.optString("from", call.from),
+                                to = server.optString("to", call.to),
+                                type = if (server.optString("callType") == "video") "video" else "audio",
+                                createdAt = server.optLong("createdAt", call.createdAt),
+                                verified = true
+                            )
+                        )
+                    }
+                    // Explicit verified:false = forged or ended. A bare 404
+                    // without the field is an old server that predates the
+                    // endpoint, which is "unavailable", not a rejection.
+                    result?.has("verified") == true -> CallVerification("rejected")
+                    else -> CallVerification("unavailable")
+                }
+            } finally { connection.disconnect() }
+        } catch (_: Exception) {
+            CallVerification("unavailable")
+        }
+    }
+
     fun receive(context: Context, d: Map<String, String>) {
         if (!canNotify(context)) return
         val type = d["type"] ?: return
         if (type == "chat-deleted") {
             val local = prefs(context)
-            if (d["to"].orEmpty().equals(local.getString("username", ""), ignoreCase = true) && !local.getString("token", "").isNullOrBlank())
+            if (d["to"].orEmpty().equals(local.getString("username", ""), ignoreCase = true) && SessionStore.read(context).isNotBlank())
                 cancelMessage(context, d["messageId"].orEmpty())
             return
         }
@@ -240,7 +308,18 @@ internal object AttaPush {
         val created = d["createdAt"]?.toLongOrNull() ?: return
         if (from.isBlank() || to.isBlank() || id.length !in 8..128) return
         try {
-            incoming(context, PushCall(from, to, id, if (d["callType"] == "video") "video" else "audio", created, ACTION_VIEW, d["fromName"].orEmpty()))
+            val hint = PushCall(from, to, id, if (d["callType"] == "video") "video" else "audio", created, ACTION_VIEW, d["fromName"].orEmpty())
+            // Push data is server-originated, but confirm anyway: an explicit
+            // server rejection means the call already ended (or never existed)
+            // and must not ring. If verification is unavailable we still ring
+            // the notification from the trusted push, but the call stays
+            // unverified, so accepting it re-verifies before opening the mic.
+            val verification = verifyCall(context, hint)
+            when (verification.status) {
+                "verified" -> incoming(context, verification.call ?: hint.copy(verified = true))
+                "rejected" -> dismiss(context, id)
+                else -> incoming(context, hint)
+            }
         } catch (failure: RuntimeException) { android.util.Log.e("AttaPush", "Call notification unavailable", failure) }
     }
 
@@ -248,13 +327,15 @@ internal object AttaPush {
         if (!validSession(context, call)) return
         val data = JSONObject().put("from", call.from).put("to", call.to).put("id", call.callId)
             .put("type", call.type).put("created", call.createdAt).put("name", call.displayName)
+            .put("verified", call.verified)
         prefs(context).edit().putString("pending_incoming_call", data.toString()).apply()
     }
     fun pendingIncoming(context: Context): PushCall? {
         val call = runCatching {
             val data = JSONObject(prefs(context).getString("pending_incoming_call", "").orEmpty())
             PushCall(data.getString("from"), data.getString("to"), data.getString("id"), data.getString("type"),
-                data.getLong("created"), ACTION_VIEW, data.optString("name"))
+                data.getLong("created"), ACTION_VIEW, data.optString("name"),
+                data.optBoolean("verified", false))
         }.getOrNull()
         if (call != null && validSession(context, call) && call.callId != activeCallId &&
             call.callId != prefs(context).getString("ended_call_alert_id", "")) return call
@@ -307,7 +388,7 @@ internal object AttaPush {
             "reaction", "comment", "comment-reply", "follow", "share", "new-post", "push-test")
         if (type !in allowed || eventId.length !in 8..128 || recipient.isBlank() ||
             recipient != account.getString("username", "")?.lowercase() ||
-            account.getString("token", "").isNullOrBlank()) return
+            SessionStore.read(context).isBlank()) return
         // تتوفر الواجهة الأمامية بالفعل على WebSocket وتدفق الإشعارات داخل التطبيق.
         if (appVisible && type != "push-test" && type != "new-post") return
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -415,7 +496,7 @@ internal object AttaPush {
     internal fun acknowledgeIncoming(context: Context, call: PushCall) {
         // لا يسمع المتصل نغمة الانتظار إلا بعد أن يعرض الهاتف فعليًا
         // إشعار المكالمة الواردة أو مربع الحوار المفتوح أصلًا.
-        val session = prefs(context).getString("token", "").orEmpty()
+        val session = SessionStore.read(context)
         io.execute {
             runCatching { post(context, "/api/call-signal", JSONObject()
                 .put("token", session).put("to", call.from)
@@ -426,7 +507,7 @@ internal object AttaPush {
     fun reject(context: Context, call: PushCall) {
         dismiss(context, call.callId)
         if (!validSession(context, call)) return
-        val session = prefs(context).getString("token", "").orEmpty()
+        val session = SessionStore.read(context)
         post(context, "/api/call-signal", JSONObject()
             .put("token", session).put("to", call.from)
             .put("signal", JSONObject().put("type", "call-reject")
@@ -474,7 +555,7 @@ open class AttaFirebaseMessagingService : FirebaseMessagingService() {
         super.onNewToken(deviceToken)
         if (!AttaPush.canNotify(this)) return
         val values = getSharedPreferences("alatta_native", 0)
-        AttaPush.registerDevice(applicationContext, values.getString("token", "").orEmpty(),
+        AttaPush.registerDevice(applicationContext, SessionStore.read(applicationContext),
             values.getString("username", "").orEmpty(), deviceToken, "fcm")
     }
 

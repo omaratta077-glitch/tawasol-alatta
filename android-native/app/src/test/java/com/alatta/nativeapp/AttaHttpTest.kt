@@ -52,6 +52,14 @@ class AttaHttpTest {
         catch (_: ResponseTooLarge) { }
         assertEquals(3, server.requestCount)
     }
+    @Test fun sendsAuthorizationAndAppVersionHeaders() {
+        server.enqueue(MockResponse().setBody("{\"ok\":true}"))
+        AttaHttp.json(server.url("/me").toString(), client = client, authToken = "unit-test-token")
+        val request = server.takeRequest()
+        assertEquals("Bearer unit-test-token", request.getHeader("Authorization"))
+        assertFalse(request.getHeader("X-App-Version").isNullOrBlank())
+        assertFalse(request.path.orEmpty().contains("unit-test-token"))
+    }
     @Test fun serverAccountErrorsRemainExactWhileTransportErrorsAreReadable() {
         val message = "اسم المستخدم أو كلمة المرور غير صحيحة"
         assertEquals(message, loadingFailureMessage(AttaApiException(401, message)))

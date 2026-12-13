@@ -31,7 +31,7 @@ class AttaHuaweiMessagingService : HmsMessageService() {
         super.onNewToken(token)
         if (!AttaPush.canNotify(this)) return
         val values = getSharedPreferences("alatta_native", 0)
-        AttaPush.registerDevice(this, values.getString("token", "").orEmpty(),
+        AttaPush.registerDevice(this, SessionStore.read(this),
             values.getString("username", "").orEmpty(), token, "hms")
     }
     override fun onMessageReceived(message: RemoteMessage) {

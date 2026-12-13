@@ -47,7 +47,9 @@ import kotlin.math.roundToInt
 
 /** قيّد إدخال base64 قبل حجز الذاكرة؛ وتتولى Coil أخذ عينات الصور وتخزينها المؤقت. */
 internal fun decodeInlineImageData(value: String): ByteArray? {
-    if (!value.startsWith("data:image/") || !value.contains(";base64,")) return null
+    // Raster only: SVG can carry active content and the server rejects it too.
+    if (!Regex("^data:image/(jpeg|jpg|png|webp|gif);base64,", RegexOption.IGNORE_CASE)
+            .containsMatchIn(value)) return null
     val start = value.indexOf(";base64,") + 8
     if (value.length - start !in 1..2_000_000) return null
     return try { Base64.decode(value.substring(start), Base64.DEFAULT).takeIf { it.isNotEmpty() } }
@@ -59,14 +61,40 @@ internal fun decodeInlineImageData(value: String): ByteArray? {
  * بينما تستخدم صور R2 مسارات /media/.... عالج التنسيقين
  * من دون افتراض قدرة Coil على جلب عناوين data:.
  */
+/**
+ * Phase 1: profile avatar/cover sources are restricted to our own /media/
+ * paths, inline raster data URLs, and Google profile photos. An arbitrary
+ * https avatar would let any account make every viewer's phone fetch a
+ * third-party URL (tracking / shocking content). Post and chat media keep
+ * the general media() rules, matching the server-side validation.
+ */
+internal fun profileMedia(value: String): String {
+    val v = value.trim()
+    if (v.isEmpty() || v.any { it.isWhitespace() || it in "\"'<>\\" }) return ""
+    return when {
+        v.startsWith("/media/") ->
+            if (Regex("^/media/[A-Za-z0-9_-]+/[A-Za-z0-9._-]+$").matches(v)) media(v) else ""
+        Regex("^data:image/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$",
+            RegexOption.IGNORE_CASE).matches(v) -> v
+        v.startsWith("https://") -> {
+            val host = runCatching { java.net.URI(v).host?.lowercase() }.getOrNull()
+            if (host != null && (host == "googleusercontent.com" ||
+                    host.endsWith(".googleusercontent.com") ||
+                    host == "tawasol-alatta.omaratta077-4fd.workers.dev")) v else ""
+        }
+        else -> ""
+    }
+}
+
 @Composable
 internal fun ProfileMediaImage(
     value: String,
     description: String,
     modifier: Modifier = Modifier,
-    contentScale: ContentScale = ContentScale.Crop
+    contentScale: ContentScale = ContentScale.Crop,
+    profile: Boolean = false
 ) {
-    val resolved = media(value)
+    val resolved = if (profile) profileMedia(value) else media(value)
     if (resolved.startsWith("data:image/")) {
         val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
         var inlineFailed by remember(resolved) { mutableStateOf(false) }
@@ -116,12 +144,14 @@ internal fun ExpandableProfileMedia(
     value: String,
     description: String,
     modifier: Modifier = Modifier,
-    contentScale: ContentScale = ContentScale.Crop
+    contentScale: ContentScale = ContentScale.Crop,
+    profile: Boolean = false
 ) {
     var fullscreen by remember(value) { mutableStateOf(false) }
+    val resolved = if (profile) profileMedia(value) else media(value)
     ProfileMediaImage(value, description,
-        modifier.then(if (media(value).isNotBlank()) Modifier.clickable { fullscreen = true } else Modifier),
-        contentScale)
+        modifier.then(if (resolved.isNotBlank()) Modifier.clickable { fullscreen = true } else Modifier),
+        contentScale, profile)
     if (fullscreen) {
         var zoom by remember(value) { mutableFloatStateOf(1f) }
         var shift by remember(value) { mutableStateOf(Offset.Zero) }
@@ -141,7 +171,7 @@ internal fun ExpandableProfileMedia(
                                 zoom = (zoom * gestureZoom).coerceIn(1f, 5f)
                                 shift = if (zoom <= 1f) Offset.Zero else shift + pan
                             }
-                        }, ContentScale.Fit)
+                        }, ContentScale.Fit, profile)
 
             }
         }
