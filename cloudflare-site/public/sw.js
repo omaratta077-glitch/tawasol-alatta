@@ -1,4 +1,4 @@
-const CACHE="tawasol-alatta-web14-68-clean-header";
+const CACHE="tawasol-alatta-web14-69-clean-tabs";
 const STATIC_RE=/\.(?:css|js|png|jpg|jpeg|webp|svg|ico|wav|mp3|woff2?|json|webmanifest)$/i;
 
 self.addEventListener("install",event=>{

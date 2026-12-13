@@ -46,27 +46,11 @@ class YouTubeStretchTest {
         assertTrue(stretched.contains("getDuration()"))
         assertTrue(stretched.contains("window.attaToggle"))
         assertFalse(stretched.contains("controls:1"))
-        // بوستر الحجب يغطي منطقة الفيديو الممددة بالضبط ويخفي واجهة
-        // يوتيوب الداخلية الضخمة، مع زر تشغيل مركزي صغير غير ممدد،
-        // ويظهر في وضع التمديد الطولي فقط عند الإيقاف/الانتهاء.
-        assertTrue(stretched.contains("id=\"poster\""))
-        assertTrue(stretched.contains("body.stretch.poster #poster{display:block}"))
-        assertTrue(stretched.contains("height:60%"))
-        assertTrue(stretched.contains("object-fit:fill"))
-        assertTrue(stretched.contains("width:54px;height:54px"))
-        assertTrue(stretched.contains("maxresdefault.jpg"))
-        assertTrue(stretched.contains("hqdefault.jpg"))
-        assertTrue(stretched.contains("setPosterVisible(false)"))
-        assertTrue(stretched.contains("setPosterVisible(true,true)"))
-        // حجب واجهة يوتيوب في كل فترات ظهورها: بداية وتبديل وseek
-        // ونقر، وكشف بعد 4.5 ثانية من PLAYING وبحد أقصى 9 ثوانٍ.
-        assertTrue(stretched.contains("holdPoster()"))
-        assertTrue(stretched.contains("schedulePosterHide()"))
-        assertTrue(stretched.contains("Math.min(4500,9000-elapsed)"))
-        assertTrue(stretched.contains("onPlaying()"))
-        assertTrue(stretched.contains("getPlayerState()===1"))
-        assertTrue(stretched.contains("body.poster-paused #posterPlay{display:block}"))
-        assertTrue(stretched.contains("setPosterImage(nextId)"))
+        // واجهة يوتيوب نفسها مصغّرة: منفذ iframe مضاعف ثلاث مرات
+        // ومصغّر بصريًا بالثلث، والفيديو يظهر فورًا بلا بوستر حجب.
+        assertTrue(stretched.contains("#player{position:absolute;left:0;top:0;width:300%;height:300%;transform:scale(0.333333);transform-origin:top left}"))
+        assertFalse(stretched.contains("poster"))
+        assertFalse(stretched.contains("maxresdefault"))
         // التحكم السفلي المخصص أصغر: زر 32px وخط 12px.
         assertTrue(stretched.contains("#playBtn{flex:none;width:32px;height:32px"))
         assertTrue(stretched.contains("font:12px system-ui"))

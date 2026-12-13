@@ -3877,6 +3877,8 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                     HorizontalDivider(color = Border.copy(alpha = .5f))
                                     PremiumMenuEntry("bookmark", "المنشورات المحفوظة") { navigate("المحفوظات") }
                                     HorizontalDivider(color = Border.copy(alpha = .5f))
+                                    PremiumMenuEntry("users", "الأصدقاء") { navigate("الأصدقاء") }
+                                    HorizontalDivider(color = Border.copy(alpha = .5f))
                                     PremiumMenuEntry("users", "المجموعات") { navigate("المجموعات") }
                                     HorizontalDivider(color = Border.copy(alpha = .5f))
                                     PremiumMenuEntry("bell", "الإشعارات") { navigate("الإشعارات") }

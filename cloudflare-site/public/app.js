@@ -3624,7 +3624,7 @@ async function loadNotifications(){
       badge.textContent=unread>99?"99+":String(unread);
       badge.classList.toggle("hidden",unread===0);
     }
-    ["fbLiteNotifyBadge","railNotifyBadge"].forEach(id=>{
+    ["railNotifyBadge"].forEach(id=>{
       const el=$(id);
       if(el){
         el.textContent=unread>99?"99+":String(unread);

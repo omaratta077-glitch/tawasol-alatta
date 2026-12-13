@@ -5457,7 +5457,7 @@ export default {
       return Response.json({
         ok:true,
         app:"AL-ATTA",
-        version:"V13.95-Clean"
+        version:"V13.96-Clean"
       });
     }
 

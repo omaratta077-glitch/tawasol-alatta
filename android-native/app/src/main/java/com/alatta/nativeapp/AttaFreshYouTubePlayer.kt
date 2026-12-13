@@ -75,7 +75,14 @@ internal object AttaFreshYouTubeHtml {
 <style>
 html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}
 #stage{position:absolute;inset:0}
-#player{width:100%;height:100%}
+/* تصغير واجهة يوتيوب نفسها بدل حجب الفيديو: منفذ iframe أكبر بثلاث
+   مرات (300% عرضًا وارتفاعًا) ثم يُصغَّر بصريًا بـ scale(1/3) من
+   الزاوية العلوية اليسرى، فيبقى مقاسه البصري مطابقًا تمامًا لمقاس
+   #stage (عرض الشاشة و16:9 قبل تمديد scaleY لـ60%) بينما عناصر
+   واجهة يوتيوب الداخلية تظهر بنحو ثلث حجمها ولا تتمدد ضخمة.
+   يعمل في كل الأوضاع: طولي ممدد، أفقي، مصغر، PiP، بلا قصّ
+   جوانب وبلا إزاحة وبلا إعادة تحميل عند التدوير/التصغير. */
+#player{position:absolute;left:0;top:0;width:300%;height:300%;transform:scale(0.333333);transform-origin:top left}
 iframe{width:100%!important;height:100%!important;display:block;border:0}
 /* تمديد رأسي بطلب عمر: عنصر 16:9 بعرض الشاشة كاملًا في المنتصف
    يُمدَّد بـ scaleY حتى يغطي 60% من الارتفاع من دون قصّ الجوانب،
@@ -84,26 +91,12 @@ iframe{width:100%!important;height:100%!important;display:block;border:0}
    خارج #stage فلا يتمدد أبدًا. */
 body.stretch #stage{inset:auto;left:0;top:50%;width:100%;height:56.25vw;transform-origin:center center}
 #tap{position:absolute;inset:0;z-index:3;background:transparent}
-/* بوستر الحجب: يغطي منطقة الفيديو الممددة بالضبط (60% ارتفاع، عرض
-   كامل) فوق iframe يوتيوب وتحت تحكمنا، فيخفي واجهة يوتيوب الداخلية
-   الضخمة الممددة (العنوان، صورة القناة، زر الإيقاف، شريط التقدم،
-   شعار YouTube، سهم المشاركة، بطاقة النهاية) في كل الفترات التي
-   يعرضها فيها يوتيوب: بداية التشغيل، تبديل الفيديو، بعد seek، بعد
-   النقر، وعند الإيقاف/الانتهاء (مع زر تشغيل مركزي صغير غير ممدد).
-   ينكشف الفيديو نظيفًا بعد نحو 4.5 ثانية من بدء التشغيل فعليًا.
-   يظهر في وضع التمديد الطولي فقط، فلا يظهر في الأفقي ولا المصغر
-   ولا PiP. النقر يمر لطبقة #tap فوقه، والصوت يستمر أثناء الحجب. */
-#poster{display:none;position:absolute;left:0;top:50%;width:100%;height:60%;transform:translateY(-50%);z-index:2;pointer-events:none;background:#000}
-body.stretch.poster #poster{display:block}
-#poster img{width:100%;height:100%;object-fit:fill;display:block}
-#posterPlay{display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:54px;height:54px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font-size:20px;line-height:54px;text-align:center}
-body.poster-paused #posterPlay{display:block}
 #controls{display:none;position:absolute;left:12px;right:12px;bottom:14px;z-index:4;direction:ltr;align-items:center;gap:8px;padding:6px 10px;border-radius:12px;background:rgba(0,0,0,.45);color:#fff;font:12px system-ui,sans-serif}
 body.stretch #controls{display:flex}
 #playBtn{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:12px;line-height:1}
 #seek{flex:1;min-width:0;accent-color:#f03}
 #time{flex:none;font-variant-numeric:tabular-nums;white-space:nowrap}
-</style></head><body><div id="stage"><div id="player"></div></div><div id="poster"><img id="posterImg" alt=""><div id="posterPlay">▶</div></div><div id="tap"></div>
+</style></head><body><div id="stage"><div id="player"></div></div><div id="tap"></div>
 <div id="controls"><button id="playBtn" type="button" aria-label="تشغيل أو إيقاف">▶</button><input id="seek" type="range" min="0" max="0" step="0.1" value="0" aria-label="تقديم الفيديو"><span id="time">0:00 / 0:00</span></div>
 <script>
 'use strict';
@@ -114,56 +107,6 @@ body.stretch #controls{display:flex}
  window.__attaPendingId=null;
  window.__attaPlaying=false;
  window.__attaScrubbing=false;
- window.__attaPoster=true;
- window.__attaPosterHideTimer=null;
- window.__attaPosterHoldStart=Date.now();
- const cancelPosterHide=function(){
-   if(window.__attaPosterHideTimer!==null){window.clearTimeout(window.__attaPosterHideTimer);window.__attaPosterHideTimer=null}
- };
- const setPosterVisible=function(visible,pausedIcon){
-   window.__attaPoster=!!visible;
-   document.body.classList.toggle('poster',window.__attaPoster);
-   document.body.classList.toggle('poster-paused',window.__attaPoster&&!!pausedIcon);
-   if(!window.__attaPoster)cancelPosterHide();
- };
- // حجب جديد (بداية/تبديل/seek/نقر/تخزين مؤقت): بوستر بلا زر تشغيل
- // ما دام الفيديو شغالًا أو في طريقه للتشغيل.
- const holdPoster=function(){
-   window.__attaPosterHoldStart=Date.now();
-   cancelPosterHide();
-   setPosterVisible(true,false);
- };
- // بعد بدء PLAYING فعليًا تنكشف الصورة بعد 4.5 ثانية (واجهة يوتيوب
- // تكون اختفت)، وبحد أقصى 9 ثوانٍ من بدء الحجب حتى لا يعلق البوستر
- // إن تأخر أو تكرر حدث PLAYING. لا يُعاد ضبط المؤقت أثناء التشغيل
- // المستقر فلا يومض البوستر.
- const schedulePosterHide=function(){
-   if(!window.__attaPoster||window.__attaPosterHideTimer!==null)return;
-   const elapsed=Date.now()-window.__attaPosterHoldStart;
-   const delay=Math.max(0,Math.min(4500,9000-elapsed));
-   window.__attaPosterHideTimer=window.setTimeout(function(){
-     window.__attaPosterHideTimer=null;
-     if(window.__attaPlaying)setPosterVisible(false);
-   },delay);
- };
- const onPlaying=function(){
-   window.__attaPlaying=true;
-   document.body.classList.remove('poster-paused');
-   schedulePosterHide();
- };
- const onPaused=function(ended){
-   window.__attaPlaying=false;
-   cancelPosterHide();
-   setPosterVisible(true,true);
- };
- const setPosterImage=function(videoId){
-   const img=document.getElementById('posterImg');
-   if(!img||!/^[A-Za-z0-9_-]{11}$/.test(videoId))return;
-   img.onerror=function(){img.onerror=null;img.src='https://i.ytimg.com/vi/'+videoId+'/hqdefault.jpg'};
-   img.src='https://i.ytimg.com/vi/'+videoId+'/maxresdefault.jpg';
- };
- setPosterImage('$id');
- holdPoster();
  const fmt=function(sec){sec=Math.max(0,Math.floor(sec||0));const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=sec%60;const mm=h?String(m).padStart(2,'0'):String(m);return (h?h+':':'')+mm+':'+String(x).padStart(2,'0')};
  const refreshControls=function(){
    const btn=document.getElementById('playBtn'),seek=document.getElementById('seek'),time=document.getElementById('time');
@@ -171,24 +114,17 @@ body.stretch #controls{display:flex}
    btn.textContent=window.__attaPlaying?'❚❚':'▶';
    const p=window.__attaPlayer;let cur=0,dur=0;
    if(p){try{cur=p.getCurrentTime()||0;dur=p.getDuration()||0}catch(_){}}
-   // احتياط إن فات حدث PLAYING: حالة المشغّل نفسها تشغّل مؤقت الكشف.
-   if(p&&window.__attaPoster&&!window.__attaPlaying){
-     try{if(p.getPlayerState&&p.getPlayerState()===1)onPlaying()}catch(_){}
-   }
    if(!window.__attaScrubbing){seek.max=dur;seek.value=Math.min(cur,dur||cur)}
    time.textContent=fmt(window.__attaScrubbing?Number(seek.value):cur)+' / '+fmt(dur);
  };
  window.attaToggle=function(){
    const p=window.__attaPlayer;if(!p)return;
-   try{
-     if(window.__attaPlaying){onPaused(false);p.pauseVideo()}
-     else{holdPoster();p.playVideo()}
-   }catch(_){}
+   try{if(window.__attaPlaying)p.pauseVideo();else p.playVideo()}catch(_){}
  };
  window.attaSwitchVideo=function(nextId){
    if(!/^[A-Za-z0-9_-]{11}$/.test(nextId) || nextId===window.__attaCurrentId)return;
    window.__attaCurrentId=nextId;
-   window.__attaPlaying=false;setPosterImage(nextId);holdPoster();refreshControls();
+   window.__attaPlaying=false;refreshControls();
    const player=window.__attaPlayer;
    if(!player){window.__attaPendingId=nextId;return;}
    try{player.loadVideoById(nextId)}catch(_){emit('ERROR:PLAYER_SWITCH')}
@@ -197,8 +133,8 @@ body.stretch #controls{display:flex}
    const p=window.__attaPlayer;
    if(!p)return;
    try{
-     if(cmd==='play'){if(!window.__attaPlaying)holdPoster();p.playVideo()}
-     if(cmd==='pause'){onPaused(false);p.pauseVideo()}
+     if(cmd==='play')p.playVideo();
+     if(cmd==='pause')p.pauseVideo();
    }catch(_){}
  };
  window.__attaStretch=$stretchFlag===1;
@@ -228,8 +164,6 @@ body.stretch #controls{display:flex}
    const p=window.__attaPlayer,target=Number(seekEl.value);
    window.__attaScrubbing=false;
    if(p){try{p.seekTo(target,true)}catch(_){}}
-   // يوتيوب يعرض واجهته بعد seek: احجبها ثم اكشف بعد التشغيل.
-   if(window.__attaPlaying){holdPoster();schedulePosterHide()}
    refreshControls();
  });
  window.setInterval(refreshControls,500);
@@ -243,10 +177,9 @@ body.stretch #controls{display:flex}
        events:{
          onReady:function(){emit('FRAME_LOADED');if($autoPlayFlag===1){try{window.__attaPlayer.playVideo()}catch(_){}}if(window.__attaPendingId){const next=window.__attaPendingId;window.__attaPendingId=null;try{window.__attaPlayer.loadVideoById(next)}catch(_){emit('ERROR:PLAYER_SWITCH')}}},
          onStateChange:function(e){
-           if(e.data===YT.PlayerState.PLAYING){onPlaying();emit('PLAYING')}
-           else if(e.data===YT.PlayerState.PAUSED){onPaused(false);emit('PAUSED')}
-           else if(e.data===YT.PlayerState.ENDED){onPaused(true);emit('ENDED')}
-           else if(e.data===YT.PlayerState.BUFFERING||e.data===YT.PlayerState.CUED){if(!window.__attaPlaying)holdPoster()}
+           if(e.data===YT.PlayerState.PLAYING){window.__attaPlaying=true;emit('PLAYING')}
+           else if(e.data===YT.PlayerState.PAUSED){window.__attaPlaying=false;emit('PAUSED')}
+           else if(e.data===YT.PlayerState.ENDED){window.__attaPlaying=false;emit('ENDED')}
            refreshControls();
          },
          onError:function(e){emit('PLAYER_ERROR:'+String(e.data))}
