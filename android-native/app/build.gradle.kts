@@ -1,3 +1,11 @@
+import java.awt.Color
+import java.awt.RenderingHints
+import java.awt.image.BufferedImage
+import java.io.ByteArrayInputStream
+import java.io.File as JFile
+import java.util.Base64
+import javax.imageio.ImageIO
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -28,10 +36,10 @@ val generateLauncherIcons by tasks.registering {
     val foregroundSizes = mapOf(
         "mdpi" to 108, "hdpi" to 162, "xhdpi" to 216, "xxhdpi" to 324, "xxxhdpi" to 432
     )
-    val outputs = legacySizes.keys.map { file("src/main/res/mipmap-$it/ic_launcher.png") } +
+    val iconOutputs = legacySizes.keys.map { file("src/main/res/mipmap-$it/ic_launcher.png") } +
         foregroundSizes.keys.map { file("src/main/res/drawable-$it/ic_launcher_foreground.png") }
     inputs.file(logoSource)
-    outputs.files(outputs)
+    outputs.files(iconOutputs)
     doLast {
         val text = logoSource.readText()
         val marker = "ATTA_BLUE_LOGO_JPEG_BASE64: String ="
@@ -41,27 +49,27 @@ val generateLauncherIcons by tasks.registering {
             .findAll(text.substring(start + marker.length))
             .joinToString("") { it.groupValues[1] }
         if (base64.isEmpty()) throw GradleException("AttaBlueLogo base64 logo is empty; cannot generate launcher icons")
-        val bytes = java.util.Base64.getDecoder().decode(base64)
-        val logo = javax.imageio.ImageIO.read(java.io.ByteArrayInputStream(bytes))
+        val bytes = Base64.getDecoder().decode(base64)
+        val logo = ImageIO.read(ByteArrayInputStream(bytes))
             ?: throw GradleException("AttaBlueLogo image could not be decoded; cannot generate launcher icons")
-        fun render(canvas: Int, logoSize: Int, target: java.io.File) {
-            val image = java.awt.image.BufferedImage(canvas, canvas, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+        fun render(canvas: Int, logoSize: Int, target: JFile) {
+            val image = BufferedImage(canvas, canvas, BufferedImage.TYPE_INT_ARGB)
             val graphics = image.createGraphics()
-            graphics.color = java.awt.Color.WHITE
+            graphics.color = Color.WHITE
             graphics.fillRect(0, 0, canvas, canvas)
             graphics.setRenderingHint(
-                java.awt.RenderingHints.KEY_INTERPOLATION,
-                java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR
+                RenderingHints.KEY_INTERPOLATION,
+                RenderingHints.VALUE_INTERPOLATION_BILINEAR
             )
             graphics.setRenderingHint(
-                java.awt.RenderingHints.KEY_RENDERING,
-                java.awt.RenderingHints.VALUE_RENDER_QUALITY
+                RenderingHints.KEY_RENDERING,
+                RenderingHints.VALUE_RENDER_QUALITY
             )
             val offset = (canvas - logoSize) / 2
             graphics.drawImage(logo, offset, offset, logoSize, logoSize, null)
             graphics.dispose()
             target.parentFile.mkdirs()
-            if (!javax.imageio.ImageIO.write(image, "png", target)) {
+            if (!ImageIO.write(image, "png", target)) {
                 throw GradleException("Could not write launcher icon ${target.path}")
             }
         }
