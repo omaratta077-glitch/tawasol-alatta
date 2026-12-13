@@ -83,7 +83,7 @@ const azkarCatalog=fs.readFileSync('android-native/app/src/main/java/com/alatta/
 const chromeUi=fs.readFileSync('android-native/app/src/main/java/com/alatta/nativeapp/PremiumChrome.kt','utf8');
 const navItems=chromeUi.split('internal val premiumBottomNavDestinations = listOf(',2)[1]?.split('\n)',1)[0] || '';
 assert.ok(navItems.includes('Triple("الرئيسية", "home", "الرئيسية")') &&
-  !navItems.includes('Triple("الأصدقاء"') &&
+  navItems.includes('Triple("الأصدقاء", "users", "الأصدقاء")') &&
   navItems.includes('Triple("يوتيوب", "play-circle", "فيديو")') &&
   navItems.includes('Triple("القرآن", "book-open", "القرآن")') &&
   !navItems.includes('Triple("الإشعارات"') &&
@@ -91,7 +91,7 @@ assert.ok(navItems.includes('Triple("الرئيسية", "home", "الرئيسي�
   !navItems.includes('Triple("العطا TV"') && !navItems.includes('Triple("الرياضة"') &&
   native.includes('navigate("الرياضة")') &&
   native.includes('resolvedNativeDestination(destination)'),
-  'Facebook-style four tabs; friends in menu, notifications in header only; Sports reachable from menu; removed TV tab must never reopen a blank screen');
+  'Facebook-style five tabs; friends in tab strip only, notifications in header only, no duplication; Sports reachable from menu; removed TV tab must never reopen a blank screen');
 assert.ok(!navItems.includes('Triple("ريلز"') &&
   native.includes('navigate("ريلز")') &&
   !navItems.includes('Triple("الرسائل"') &&

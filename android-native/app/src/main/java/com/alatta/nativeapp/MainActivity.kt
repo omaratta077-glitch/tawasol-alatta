@@ -3048,7 +3048,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                             (tab != "الرسائل" || chatWith.isBlank()),
                         enter = expandVertically() + fadeIn(),
                         exit = shrinkVertically() + fadeOut()
-                    ) { PremiumBottomNav(tab, ::navigate, unreadNotifications = notifications.count { !it.optBoolean("read", false) }) }
+                    ) { PremiumBottomNav(tab, ::navigate, unreadNotifications = notifications.count { !it.optBoolean("read", false) }, friendRequests = requests.size) }
                     if (tab == "الرئيسية" || tab == "استكشاف") {
                         if (tab == "استكشاف") {
                             OutlinedTextField(

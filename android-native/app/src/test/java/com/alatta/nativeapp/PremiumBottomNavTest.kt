@@ -5,18 +5,18 @@ import org.junit.Test
 
 class PremiumBottomNavTest {
     @Test fun topTabStripMatchesWebsiteTabsInOrder() {
-        // Top tab strip under the header, four website tabs, icons only: home, video, Quran, menu.
-        // Friends live in the menu; notifications live in the header only, never duplicated. The YouTube destination is labelled "فيديو".
+        // Top tab strip under the header, five website tabs, icons only: home, friends, video, Quran, menu.
+        // Friends live in the tab strip only; notifications live in the header only, never duplicated. The YouTube destination is labelled "فيديو".
         assertEquals(
-            listOf("الرئيسية", "يوتيوب", "القرآن", "القائمة"),
+            listOf("الرئيسية", "الأصدقاء", "يوتيوب", "القرآن", "القائمة"),
             premiumBottomNavDestinations.map { it.first }
         )
         assertEquals(
-            listOf("home", "play-circle", "book-open", "menu"),
+            listOf("home", "users", "play-circle", "book-open", "menu"),
             premiumBottomNavDestinations.map { it.second }
         )
         assertEquals(
-            listOf("الرئيسية", "فيديو", "القرآن", "القائمة"),
+            listOf("الرئيسية", "الأصدقاء", "فيديو", "القرآن", "القائمة"),
             premiumBottomNavDestinations.map { it.third }
         )
     }
@@ -28,7 +28,7 @@ class PremiumBottomNavTest {
         assertEquals(0, names.count { it == "الرياضة" })
         // Reels renders the bar with no active tab; it is not a tab itself.
         assertFalse(names.contains("ريلز"))
-        assertFalse(names.contains("الأصدقاء"))
+        assertEquals(1, names.count { it == "الأصدقاء" })
         assertFalse(names.contains("الإشعارات"))
         assertEquals(names.size, names.distinct().size)
     }

@@ -117,9 +117,9 @@ internal fun SiteIcon(
 
 // هيدر أبيض مثل موقع سطح المكتب: الشعار الذهبي/الأسود نفسه بجانب AL-ATTA فقط،
 // وأزرار دائرية رمادية بنفس أيقونات الموقع وترتيبها:
-// إنشاء، بحث، رسائل، إشعارات مع شارة غير المقروء (أيقونة الأصدقاء
-// محذوفة من الهيدر وشريط التبويبات بطلب عمر؛ الوصول للأصدقاء من القائمة،
-// والإشعارات في الهيدر فقط بلا تكرار في شريط التبويبات).
+// إنشاء، بحث، رسائل، إشعارات مع شارة غير المقروء (الأصدقاء في شريط
+// التبويبات فقط بلا تكرار في الهيدر، والإشعارات في الهيدر فقط بلا تكرار
+// في شريط التبويبات؛ عمر طلب حذف التكرار فقط لا حذف الأصدقاء).
 @Composable
 internal fun PremiumHeader(
     current: String,
@@ -212,6 +212,7 @@ internal fun PremiumSearchBar(onClick: () -> Unit) {
 // not from the tab bar. The YouTube destination is labelled "فيديو".
 internal val premiumBottomNavDestinations = listOf(
     Triple("الرئيسية", "home", "الرئيسية"),
+    Triple("الأصدقاء", "users", "الأصدقاء"),
     Triple("يوتيوب", "play-circle", "فيديو"),
     Triple("القرآن", "book-open", "القرآن"),
     Triple("القائمة", "menu", "القائمة")
@@ -222,13 +223,14 @@ internal fun resolvedNativeDestination(destination: String) =
     if (destination == "العطا TV") "الرياضة" else destination
 
 // شريط تبويبات علوي أبيض مثل الموقع، تحت الهيدر مباشرة: أيقونات فقط بدون تسميات مرئية (التسمية
-// وصف للأيقونة)، أربعة تبويبات بعرض متساوٍ بدون تمرير أفقي، والنشط أزرق
-// مع خط أزرق أسفله. باراميتر unreadNotifications بعد go حتى لا ينكسر
-// الاستدعاء الموضعي الحالي PremiumBottomNav(tab, ::navigate)؛ مرّره
-// بالاسم لتوافق الاستدعاء؛ شارة الإشعارات في الهيدر فقط. قيمة current غير
+// وصف للأيقونة)، خمسة تبويبات بعرض متساوٍ بدون تمرير أفقي، والنشط أزرق
+// مع خط أزرق أسفله. باراميترا unreadNotifications وfriendRequests بعد go
+// حتى لا ينكسر الاستدعاء الموضعي الحالي PremiumBottomNav(tab, ::navigate)؛
+// مرّرهما بالاسم لتوافق الاستدعاء؛ شارة الإشعارات في الهيدر فقط، وشارة
+// طلبات الصداقة على تبويب الأصدقاء. قيمة current غير
 // الموجودة في التبويبات (مثل "ريلز" فوق الريلز) تعني ببساطة لا تبويب نشطًا.
 @Composable
-internal fun PremiumBottomNav(current: String, go: (String) -> Unit, unreadNotifications: Int = 0) {
+internal fun PremiumBottomNav(current: String, go: (String) -> Unit, unreadNotifications: Int = 0, friendRequests: Int = 0) {
     Column(Modifier.fillMaxWidth().background(PremiumPanel)) {
         Row(
             Modifier.fillMaxWidth().height(50.dp),
@@ -247,6 +249,22 @@ internal fun PremiumBottomNav(current: String, go: (String) -> Unit, unreadNotif
                             size = 25.dp,
                             contentDescription = label
                         )
+                        if (name == "الأصدقاء" && friendRequests > 0) {
+                            Box(
+                                Modifier.align(Alignment.TopEnd)
+                                    .offset(x = 12.dp, y = (-7).dp)
+                                    .sizeIn(minWidth = 18.dp, minHeight = 18.dp)
+                                    .background(PremiumBadgeRed, CircleShape)
+                                    .padding(horizontal = 5.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    if (friendRequests > 99) "99+" else friendRequests.toString(),
+                                    fontSize = 10.sp, lineHeight = 11.sp, color = Color.White,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
                     }
                     if (selected) {
                         Box(
