@@ -86,12 +86,12 @@ assert.ok(navItems.includes('Triple("الرئيسية", "home", "الرئيسي�
   navItems.includes('Triple("الأصدقاء", "users", "الأصدقاء")') &&
   navItems.includes('Triple("يوتيوب", "play-circle", "فيديو")') &&
   navItems.includes('Triple("القرآن", "book-open", "القرآن")') &&
-  !navItems.includes('Triple("الإشعارات"') &&
+  navItems.includes('Triple("الإشعارات", "bell", "الإشعارات")') &&
   navItems.includes('Triple("القائمة", "menu", "القائمة")') &&
   !navItems.includes('Triple("العطا TV"') && !navItems.includes('Triple("الرياضة"') &&
   native.includes('navigate("الرياضة")') &&
   native.includes('resolvedNativeDestination(destination)'),
-  'Facebook-style five tabs; friends in tab strip only, notifications in header only, no duplication; Sports reachable from menu; removed TV tab must never reopen a blank screen');
+  'Facebook-style six tabs; friends and notifications in tab strip only with badges, no header bell, no duplication; Sports reachable from menu; removed TV tab must never reopen a blank screen');
 assert.ok(!navItems.includes('Triple("ريلز"') &&
   native.includes('navigate("ريلز")') &&
   !navItems.includes('Triple("الرسائل"') &&

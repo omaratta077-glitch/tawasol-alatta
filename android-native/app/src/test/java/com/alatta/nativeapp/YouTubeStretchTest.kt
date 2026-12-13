@@ -48,7 +48,8 @@ class YouTubeStretchTest {
         assertFalse(stretched.contains("controls:1"))
         // واجهة يوتيوب نفسها مصغّرة: منفذ iframe مضاعف ثلاث مرات
         // ومصغّر بصريًا بالثلث، والفيديو يظهر فورًا بلا بوستر حجب.
-        assertTrue(stretched.contains("#player{position:absolute;left:0;top:0;width:300%;height:300%;transform:scale(0.333333);transform-origin:top left}"))
+        assertTrue(stretched.contains("#player,iframe#player{position:absolute;left:0;top:0;width:300%!important;height:300%!important;transform:scale(0.333333);transform-origin:top left;display:block;border:0}"))
+        assertFalse(stretched.contains("iframe{width:100%!important"))
         assertFalse(stretched.contains("poster"))
         assertFalse(stretched.contains("maxresdefault"))
         // التحكم السفلي المخصص أصغر: زر 32px وخط 12px.

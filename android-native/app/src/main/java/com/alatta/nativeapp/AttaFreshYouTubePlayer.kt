@@ -82,8 +82,10 @@ html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}
    واجهة يوتيوب الداخلية تظهر بنحو ثلث حجمها ولا تتمدد ضخمة.
    يعمل في كل الأوضاع: طولي ممدد، أفقي، مصغر، PiP، بلا قصّ
    جوانب وبلا إزاحة وبلا إعادة تحميل عند التدوير/التصغير. */
-#player{position:absolute;left:0;top:0;width:300%;height:300%;transform:scale(0.333333);transform-origin:top left}
-iframe{width:100%!important;height:100%!important;display:block;border:0}
+/* YT.Player يستبدل div#player بـ iframe بنفس id، لذا القاعدة على
+   iframe#player نفسه بـ !important حتى لا تتغلب قاعدة iframe عامة
+   على 300% فيبقى scale وحده ويصغّر الفيديو لثلثه (كسر 1.0.306). */
+#player,iframe#player{position:absolute;left:0;top:0;width:300%!important;height:300%!important;transform:scale(0.333333);transform-origin:top left;display:block;border:0}
 /* تمديد رأسي بطلب عمر: عنصر 16:9 بعرض الشاشة كاملًا في المنتصف
    يُمدَّد بـ scaleY حتى يغطي 60% من الارتفاع من دون قصّ الجوانب،
    وتظهر الخلفية المموّهة فوقه وتحته. أيقونات ونصوص يوتيوب مخفية

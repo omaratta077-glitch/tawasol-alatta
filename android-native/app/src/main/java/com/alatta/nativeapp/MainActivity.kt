@@ -3035,7 +3035,6 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                     ) {
                         PremiumHeader(
                             current = tab,
-                            unreadNotifications = notifications.count { !it.optBoolean("read", false) },
                             onNavigate = ::navigate
                         )
                     }

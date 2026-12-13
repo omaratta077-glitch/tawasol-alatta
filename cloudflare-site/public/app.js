@@ -3619,7 +3619,7 @@ async function loadNotifications(){
     });
 
     const unread=list.filter(n=>!n.read).length;
-    const badge=$("headerNotifyBadge");
+    const badge=$("fbLiteNotifyBadge");
     if(badge){
       badge.textContent=unread>99?"99+":String(unread);
       badge.classList.toggle("hidden",unread===0);

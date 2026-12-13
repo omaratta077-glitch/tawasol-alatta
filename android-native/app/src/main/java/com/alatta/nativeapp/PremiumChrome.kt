@@ -117,13 +117,12 @@ internal fun SiteIcon(
 
 // هيدر أبيض مثل موقع سطح المكتب: الشعار الذهبي/الأسود نفسه بجانب AL-ATTA فقط،
 // وأزرار دائرية رمادية بنفس أيقونات الموقع وترتيبها:
-// إنشاء، بحث، رسائل، إشعارات مع شارة غير المقروء (الأصدقاء في شريط
-// التبويبات فقط بلا تكرار في الهيدر، والإشعارات في الهيدر فقط بلا تكرار
-// في شريط التبويبات؛ عمر طلب حذف التكرار فقط لا حذف الأصدقاء).
+// إنشاء، بحث، رسائل فقط (الأصدقاء والإشعارات في شريط التبويبات تحت
+// بشارتيهما، بلا أيقونة إشعارات في الهيدر العلوي؛ عمر: «الاشعارات
+// خلي اللي تحت وشيل اللي فوق»).
 @Composable
 internal fun PremiumHeader(
     current: String,
-    unreadNotifications: Int = 0,
     onNavigate: (String) -> Unit
 ) {
     Column(Modifier.fillMaxWidth().background(PremiumPanel)) {
@@ -153,25 +152,6 @@ internal fun PremiumHeader(
                 PremiumTopItem("plus", "الرئيسية", "إنشاء منشور", onNavigate)
                 PremiumTopItem("search", "استكشاف", "بحث", onNavigate)
                 PremiumTopItem("message-circle", "الرسائل", "الرسائل", onNavigate)
-                Box(contentAlignment = Alignment.Center) {
-                    PremiumTopItem("bell", "الإشعارات", "الإشعارات", onNavigate)
-                    if (unreadNotifications > 0) {
-                        Box(
-                            Modifier.align(Alignment.TopEnd)
-                                .offset(x = 4.dp, y = (-4).dp)
-                                .sizeIn(minWidth = 17.dp, minHeight = 17.dp)
-                                .background(PremiumBadgeRed, CircleShape)
-                                .padding(horizontal = 4.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                if (unreadNotifications > 99) "99+" else unreadNotifications.toString(),
-                                fontSize = 10.sp, lineHeight = 11.sp, color = Color.White,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
             }
         }
         Box(Modifier.fillMaxWidth().height(0.5.dp).background(PremiumBorder))
@@ -215,6 +195,7 @@ internal val premiumBottomNavDestinations = listOf(
     Triple("الأصدقاء", "users", "الأصدقاء"),
     Triple("يوتيوب", "play-circle", "فيديو"),
     Triple("القرآن", "book-open", "القرآن"),
+    Triple("الإشعارات", "bell", "الإشعارات"),
     Triple("القائمة", "menu", "القائمة")
 )
 
@@ -223,11 +204,11 @@ internal fun resolvedNativeDestination(destination: String) =
     if (destination == "العطا TV") "الرياضة" else destination
 
 // شريط تبويبات علوي أبيض مثل الموقع، تحت الهيدر مباشرة: أيقونات فقط بدون تسميات مرئية (التسمية
-// وصف للأيقونة)، خمسة تبويبات بعرض متساوٍ بدون تمرير أفقي، والنشط أزرق
+// وصف للأيقونة)، ستة تبويبات بعرض متساوٍ بدون تمرير أفقي، والنشط أزرق
 // مع خط أزرق أسفله. باراميترا unreadNotifications وfriendRequests بعد go
 // حتى لا ينكسر الاستدعاء الموضعي الحالي PremiumBottomNav(tab, ::navigate)؛
-// مرّرهما بالاسم لتوافق الاستدعاء؛ شارة الإشعارات في الهيدر فقط، وشارة
-// طلبات الصداقة على تبويب الأصدقاء. قيمة current غير
+// مرّرهما بالاسم لتوافق الاستدعاء؛ شارة غير المقروء على تبويب
+// الإشعارات تحت، وشارة طلبات الصداقة على تبويب الأصدقاء. قيمة current غير
 // الموجودة في التبويبات (مثل "ريلز" فوق الريلز) تعني ببساطة لا تبويب نشطًا.
 @Composable
 internal fun PremiumBottomNav(current: String, go: (String) -> Unit, unreadNotifications: Int = 0, friendRequests: Int = 0) {
@@ -249,7 +230,12 @@ internal fun PremiumBottomNav(current: String, go: (String) -> Unit, unreadNotif
                             size = 25.dp,
                             contentDescription = label
                         )
-                        if (name == "الأصدقاء" && friendRequests > 0) {
+                        val badgeCount = when (name) {
+                            "الأصدقاء" -> friendRequests
+                            "الإشعارات" -> unreadNotifications
+                            else -> 0
+                        }
+                        if (badgeCount > 0) {
                             Box(
                                 Modifier.align(Alignment.TopEnd)
                                     .offset(x = 12.dp, y = (-7).dp)
@@ -259,7 +245,7 @@ internal fun PremiumBottomNav(current: String, go: (String) -> Unit, unreadNotif
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    if (friendRequests > 99) "99+" else friendRequests.toString(),
+                                    if (badgeCount > 99) "99+" else badgeCount.toString(),
                                     fontSize = 10.sp, lineHeight = 11.sp, color = Color.White,
                                     fontWeight = FontWeight.Bold
                                 )
