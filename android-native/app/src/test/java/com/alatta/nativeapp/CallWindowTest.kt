@@ -50,12 +50,14 @@ class CallWindowTest {
         assertEquals(1, answered); assertEquals(1, rejected)
     }
     @Test fun serviceUsesOriginalDeadlineAndDoesNotRestartExpiredCall() {
-        val incoming = call().copy(createdAt = System.currentTimeMillis() - 44_000)
+        // 43s old: 2s of margin before the 45s deadline at service start
+        // (a loaded CI runner must not expire it early), then idle past it.
+        val incoming = call().copy(createdAt = System.currentTimeMillis() - 43_000)
         AttaPush.rememberIncoming(context, incoming)
         val controller = Robolectric.buildService(IncomingCallOverlayService::class.java,
             AttaPush.intentFor(context, incoming, "view"))
         controller.create().startCommand(0, 1)
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
         assertNull(AttaPush.pendingIncoming(context))
         assertEquals(incoming.callId, context.getSharedPreferences("alatta_native", 0).getString("ended_call_alert_id", ""))
         controller.destroy()

@@ -25,11 +25,20 @@ class CallWindowDeviceTest {
         val previousInfo = automation.serviceInfo
         automation.serviceInfo = automation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
         shell("appops set ${context.packageName} SYSTEM_ALERT_WINDOW allow")
+        // Isolate from state leaked by earlier tests in the same process:
+        // a stale appVisible/active call or a previous session (including an
+        // encrypted token) must not decide whether this card can ring.
+        AttaPush.appVisible = false; AttaPush.foregroundRingCallId = ""; AttaPush.activeCallId = ""
+        SessionStore.clear(context)
+        context.getSharedPreferences("alatta_native", 0).edit().clear().commit()
+        // Start the 45-second ringing window only after shell setup, so a
+        // slow cold emulator cannot expire the invitation before it rings.
         val invitation = PushCall("testcaller", "testreceiver", "device-call-window-162", "audio", System.currentTimeMillis(), "view", "متصل الاختبار")
         try {
             shell("wm dismiss-keyguard")
             shell("input keyevent KEYCODE_HOME")
-            context.getSharedPreferences("alatta_native", 0).edit().putString("username", invitation.to).putString("token", "test-session").commit()
+            context.getSharedPreferences("alatta_native", 0).edit().putString("username", invitation.to).commit()
+            assertTrue(SessionStore.save(context, "test-session"))
             AttaPrivacy.accept(context)
             instrumentation.runOnMainSync { AttaPush.rememberIncoming(context, invitation); AttaPush.createChannel(context); assertTrue(CallWindow.enabled(context)); assertTrue(CallWindow.start(context, invitation)) }
             fun visible(value: String) = automation.windows.any { contains(it.root, value) }
@@ -47,6 +56,7 @@ class CallWindowDeviceTest {
             assertFalse("Cancellation removes overlay", visible("متصل الاختبار"))
         } finally {
             instrumentation.runOnMainSync { AttaPush.dismiss(context, invitation.callId) }
+            SessionStore.clear(context)
             context.getSharedPreferences("alatta_native", 0).edit().clear().commit()
             shell("appops set ${context.packageName} SYSTEM_ALERT_WINDOW default")
             automation.serviceInfo = previousInfo
