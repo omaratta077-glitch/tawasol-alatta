@@ -1,6 +1,5 @@
 package com.alatta.nativeapp
 
-import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Color as AndroidColor
 import android.os.PowerManager
@@ -17,7 +16,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
@@ -38,8 +36,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogWindowProvider
@@ -53,15 +49,15 @@ import androidx.lifecycle.LifecycleEventObserver
 
 /**
  * عامل التمديد الرأسي لفيديو 16:9 على شاشة طولية من دون قصّ الجوانب:
- * يغطي الفيديو 70% من ارتفاع الشاشة متمركزًا رأسيًا (بطلب عمر، حتى
- * يظبط الشكل شوية)، وتظهر الخلفية المموّهة في 15% فوقه و15% تحته.
+ * يغطي الفيديو 60% من ارتفاع الشاشة متمركزًا رأسيًا (بطلب عمر، حتى
+ * يظبط الشكل شوية)، وتظهر الخلفية المموّهة في 20% فوقه و20% تحته.
  * شاشة 16:9 أو أعرض تعطي 1 (لا تمديد ولا انكماش)، و1080x2340 تعطي
- * نحو 2.70. في أي شاشة طولية فعلية (الارتفاع أكبر من العرض) العامل
- * أكبر من 1.24 دائمًا، فلا يقل عن 1 إلا في الأفقي حيث لا تمديد أصلًا.
+ * نحو 2.31. في أي شاشة طولية فعلية (الارتفاع أكبر من العرض) العامل
+ * أكبر من 1.06 دائمًا، فلا يقل عن 1 إلا في الأفقي حيث لا تمديد أصلًا.
  */
 internal fun attaYouTubeStretchFactor(width: Float, height: Float): Float {
     if (width <= 0f || height <= 0f) return 1f
-    return (height * 0.7f / (width * 9f / 16f)).coerceAtLeast(1f)
+    return (height * 0.6f / (width * 9f / 16f)).coerceAtLeast(1f)
 }
 
 /** مشغّل مستقل يستخدم YouTube IFrame API الرسمي فقط. لا يفتح صفحة العطا أو جسر YouTube القديم. */
@@ -82,19 +78,19 @@ html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}
 #player{width:100%;height:100%}
 iframe{width:100%!important;height:100%!important;display:block;border:0}
 /* تمديد رأسي بطلب عمر: عنصر 16:9 بعرض الشاشة كاملًا في المنتصف
-   يُمدَّد بـ scaleY حتى يغطي 70% من الارتفاع من دون قصّ الجوانب،
+   يُمدَّد بـ scaleY حتى يغطي 60% من الارتفاع من دون قصّ الجوانب،
    وتظهر الخلفية المموّهة فوقه وتحته. أيقونات ونصوص يوتيوب مخفية
    (controls:0) حتى لا تتشوه مع التمديد؛ التحكم المخصص أسفل الصفحة
    خارج #stage فلا يتمدد أبدًا. */
 body.stretch #stage{inset:auto;left:0;top:50%;width:100%;height:56.25vw;transform-origin:center center}
 #tap{position:absolute;inset:0;z-index:3;background:transparent}
-/* بوستر الإيقاف: يغطي منطقة الفيديو الممددة بالضبط (70% ارتفاع، عرض
+/* بوستر الإيقاف: يغطي منطقة الفيديو الممددة بالضبط (60% ارتفاع، عرض
    كامل) فوق iframe يوتيوب وتحت أزرارنا وتحكمنا، فيخفي واجهة يوتيوب
    الداخلية الضخمة الممددة عند الإيقاف (العنوان، صورة القناة، زر
    الإيقاف، شريط التقدم، شعار YouTube، سهم المشاركة) ويحل محلها زر
    تشغيل مركزي صغير غير ممدد. يظهر في وضع التمديد الطولي فقط، فلا
    يظهر في الأفقي ولا المصغر ولا PiP. النقر يمر لطبقة #tap فوقه. */
-#poster{display:none;position:absolute;left:0;top:50%;width:100%;height:70%;transform:translateY(-50%);z-index:2;pointer-events:none;background:#000}
+#poster{display:none;position:absolute;left:0;top:50%;width:100%;height:60%;transform:translateY(-50%);z-index:2;pointer-events:none;background:#000}
 body.stretch.poster #poster{display:block}
 #poster img{width:100%;height:100%;object-fit:fill;display:block}
 #posterPlay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:54px;height:54px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font-size:20px;line-height:54px;text-align:center}
@@ -159,7 +155,7 @@ body.stretch #controls{display:flex}
    const stage=document.getElementById('stage');
    if(!stage)return;
    if(window.__attaStretch && window.innerHeight>window.innerWidth){
-     const factor=Math.max(1,window.innerHeight*0.7/(window.innerWidth*9/16));
+     const factor=Math.max(1,window.innerHeight*0.6/(window.innerWidth*9/16));
      document.body.classList.add('stretch');
      stage.style.transform='translateY(-50%) scaleY('+factor+')';
    }else{
@@ -227,7 +223,7 @@ internal fun AttaFreshYouTubePlayer(
     // والسحب الرأسي فوق الفيديو يتنقل بين الفيديوهات دون حجب سحب شريط التقدم الأفقي.
     autoPlay: Boolean = false,
     verticalSwipeDrag: Boolean = false,
-    // تمديد رأسي لـ70% من الشاشة الطولية بلا قصّ (شاشة السحب فقط، بطلب عمر).
+    // تمديد رأسي لـ60% من الشاشة الطولية بلا قصّ (شاشة السحب فقط، بطلب عمر).
     stretchToFill: Boolean = false
 ) {
     val safeId = id.takeIf { Regex("[A-Za-z0-9_-]{11}").matches(it) } ?: return
@@ -350,7 +346,7 @@ internal fun AttaFreshYouTubePlayer(
     val compact=LocalConfiguration.current.screenHeightDp < 480
     BoxWithConstraints(if(portrait || stretchToFill)Modifier.fillMaxSize() else Modifier.fillMaxWidth()){
         // مشغّل السحب الطولي: سطح بملء الشاشة والفيديو ممدَّد رأسيًا
-        // داخل HTML ليغطي 70% من الارتفاع بعرض كامل دون قصّ الجوانب.
+        // داخل HTML ليغطي 60% من الارتفاع بعرض كامل دون قصّ الجوانب.
         val surface = when {
             stretchToFill -> Modifier.fillMaxSize()
             portrait -> Modifier.fillMaxSize()
@@ -415,16 +411,16 @@ internal fun attaYouTubeVideoIdFromUrl(value: String): String? {
 /**
  * مشغّل قسم يوتيوب مثل الموقع (openSwipePlayer في youtube-section.js):
  * الضغطة على نتيجة تفتح هذا المشغّل بملء الشاشة ويبدأ التشغيل فورًا.
- * بطلب عمر: في الوضع الطولي يتمدد الفيديو رأسيًا ليغطي 70% من
+ * بطلب عمر: في الوضع الطولي يتمدد الفيديو رأسيًا ليغطي 60% من
  * ارتفاع الشاشة متمركزًا، بعرض كامل دون قصّ الجوانب، وخلفه صورة
  * مصغّرة مموّهة تظهر في الشريطين فوقه وتحته وأثناء سحب التنقل.
  * أيقونات ونصوص يوتيوب مخفية، والتحكم بسيط غير ممدد أسفل الشاشة،
- * ولا عنوان ولا اسم قناة من التطبيق؛ أعلى الشاشة أزرار صغيرة للإغلاق
- * والتدوير للعرض والمشاركة. في الوضع الأفقي لا
+ * ولا عنوان ولا اسم قناة من التطبيق، ولا أي زر فوق الفيديو بطلب
+ * عمر؛ الخروج بزر الرجوع. في الوضع الأفقي لا
  * تمديد: 16:9 في المنتصف فوق الخلفية المموّهة كما كان.
  * السحب لأعلى ينتقل للفيديو التالي ولأسفل للسابق (مثل تمرير الموقع
  * scroll-snap)، سواء بدأ السحب فوق الفيديو نفسه أو فوق الخلفية المموّهة.
- * الإغلاق (× أو زر الرجوع) يعود للقائمة في نفس موضعها.
+ * الإغلاق بزر الرجوع يعود للقائمة في نفس موضعها.
  *
  * يبقى المشغّل نفسه مركّبًا في نفس الموضع عند التصغير لمشغّل عائم أو
  * الدخول في PiP، فلا تنقطع إعادة التشغيل؛ [player] يستقبل معالج السحب
@@ -451,8 +447,8 @@ internal fun AttaYouTubeSwipeStage(
     var lastDragAt by remember { mutableLongStateOf(0L) }
     var swipeLockUntil by remember { mutableLongStateOf(0L) }
     val context = LocalContext.current
-    // زر التدوير يفرض الاتجاه فعليًا على النشاط، ويُستعاد الوضع الطبيعي
-    // عند الإغلاق أو التصغير أو PiP حتى لا يعلق التطبيق أفقيًا.
+    // لا زر تدوير فوق الفيديو بطلب عمر؛ تبقى استعادة الاتجاه الطبيعي
+    // عند الإغلاق أو التصغير أو PiP حتى لا يعلق التطبيق أفقيًا أبدًا.
     var forcedOrientation by remember { mutableStateOf<Int?>(null) }
     fun restoreOrientation() {
         if (forcedOrientation != null) {
@@ -534,7 +530,7 @@ internal fun AttaYouTubeSwipeStage(
         val stretchToFill = swipeActive && maxHeight > maxWidth
         if (swipeActive && current != null && current.thumbnail.isNotBlank()) {
             // خلفية الموقع: blur(28px) brightness(.55) scale(1.2).
-            // تظهر في الشريطين فوق الفيديو (70% ارتفاع) وتحته وأثناء سحب التنقل.
+            // تظهر في الشريطين فوق الفيديو (60% ارتفاع) وتحته وأثناء سحب التنقل.
             AsyncImage(
                 model = current.thumbnail,
                 contentDescription = null,
@@ -546,7 +542,6 @@ internal fun AttaYouTubeSwipeStage(
         // طولي: حاوية بملء الشاشة والتمديد الرأسي داخل HTML المشغّل.
         // أفقي: الفيديو 16:9 في المنتصف بعرض لا يتجاوز ما يحفظ ظهوره كاملًا.
         val videoWidth = minOf(maxWidth, maxHeight * 16f / 9f)
-        val stageIsLandscape = maxWidth > maxHeight
         Box(
             when {
                 stretchToFill -> Modifier.fillMaxSize()
@@ -559,56 +554,7 @@ internal fun AttaYouTubeSwipeStage(
         ) {
             player(if (swipeActive) onWebDrag else containerDrag ?: { _, _ -> }, stretchToFill)
         }
-        if (swipeActive) {
-            Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-                // أزرار علوية صغيرة موحّدة (28dp): إغلاق، تدوير للعرض/الطول، مشاركة.
-                @Composable
-                fun StageButton(description: String, onClick: () -> Unit, content: @Composable () -> Unit) {
-                    Box(
-                        Modifier.size(28.dp).clip(CircleShape)
-                            .background(Color.White.copy(alpha = .22f))
-                            .clickable { onClick() }
-                            .semantics { contentDescription = description },
-                        contentAlignment = Alignment.Center
-                    ) { content() }
-                }
-                Row(
-                    Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    StageButton("إغلاق", { restoreOrientation(); onClose() }) {
-                        Text("×", color = Color.White, fontSize = 16.sp, lineHeight = 16.sp)
-                    }
-                    StageButton("تدوير الشاشة", {
-                        val activity = context.mediaActivity()
-                        val landscape = stageIsLandscape
-                        val target = if (landscape) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                            else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-                        forcedOrientation = target
-                        activity?.requestedOrientation = target
-                    }) {
-                        SiteIcon("monitor", size = 14.dp, tint = Color.White)
-                    }
-                    StageButton("مشاركة الفيديو", {
-                        val video = current
-                        if (video != null) {
-                            val url = "https://www.youtube.com/watch?v=" + video.id
-                            val text = if (video.title.isBlank()) url else video.title + "\n" + url
-                            runCatching {
-                                context.startActivity(Intent.createChooser(
-                                    Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(Intent.EXTRA_TEXT, text)
-                                        if (video.title.isNotBlank()) putExtra(Intent.EXTRA_SUBJECT, video.title)
-                                    }, "مشاركة الفيديو"))
-                            }
-                        }
-                    }) {
-                        SiteIcon("share", size = 14.dp, tint = Color.White)
-                    }
-                }
-            }
-        } else if (!pipMode) {
+        if (!swipeActive && !pipMode) {
             Row(
                 Modifier.fillMaxWidth().height(28.dp).padding(horizontal = 5.dp),
                 verticalAlignment = Alignment.CenterVertically
