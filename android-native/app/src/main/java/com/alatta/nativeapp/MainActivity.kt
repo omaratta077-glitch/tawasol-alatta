@@ -2769,9 +2769,11 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                         verticalArrangement = Arrangement.spacedBy(13.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Image(painterResource(R.drawable.logo_premium), "شعار العطا",
+                        Image(painterResource(R.drawable.logo_premium), "شعار تواصل العطا",
                             Modifier.size(98.dp).clip(CircleShape).attaGoldShine())
-                        Text("AL-ATTA", color = GoldLight, fontSize = 18.sp,
+                        Text("تواصل العطا", color = GoldLight, fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold)
+                        Text("AL-ATTA", color = Muted, fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold, letterSpacing = 4.sp)
                         AttaLanguageSwitcher()
                         Spacer(Modifier.height(8.dp))

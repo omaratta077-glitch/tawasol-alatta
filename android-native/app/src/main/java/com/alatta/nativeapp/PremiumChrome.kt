@@ -115,12 +115,9 @@ internal fun SiteIcon(
     Icon(painter = painterResource(resId), contentDescription = contentDescription, tint = tint, modifier = modifier.size(size))
 }
 
-// هيدر أبيض مثل الموقع: اسم AL-ATTA فقط بالأزرق العريض بدون صورة شعار،
-// وأزرار دائرية رمادية. لا جرس هنا؛ الجرس وشارة الإشعارات في شريط
-// التبويبات العلوي (PremiumBottomNav) مثل الموقع. باراميترا current و
-// unreadNotifications محفوظان لتوافق استدعاء MainActivity الحالي؛ الشارة
-// نفسها تُعرض من PremiumBottomNav عند تمرير العدد إليه.
-@Suppress("UNUSED_PARAMETER")
+// هيدر أبيض مثل موقع سطح المكتب: الشعار نفسه بجانب «تواصل العطا»
+// وAL-ATTA تحتها، وأزرار دائرية رمادية بنفس أيقونات الموقع وترتيبها:
+// إنشاء، بحث، رسائل، أصدقاء، إشعارات مع شارة غير المقروء.
 @Composable
 internal fun PremiumHeader(
     current: String,
@@ -133,26 +130,54 @@ internal fun PremiumHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // يكون العنصر الفرعي الأول على اليمين في RTL: الاسم فقط،
-            // أزرق عريض مثل كلمة فيسبوك، بدون صورة شعار.
-            Text(
-                "AL-ATTA",
-                color = PremiumGold,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 27.sp,
-                letterSpacing = (-0.5).sp,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier.clickable { onNavigate("الرئيسية") }
-            )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.clickable { onNavigate("الرئيسية") }
             ) {
-                // زر + يذهب إلى "الرئيسية" حيث يوجد إنشاء المنشور.
+                Image(
+                    painterResource(R.drawable.logo_premium), "شعار تواصل العطا",
+                    Modifier.size(38.dp).clip(CircleShape), contentScale = ContentScale.Crop
+                )
+                Column {
+                    Text(
+                        "تواصل العطا", color = PremiumGoldLight, fontWeight = FontWeight.Bold,
+                        fontSize = 17.sp, lineHeight = 19.sp, maxLines = 1, softWrap = false
+                    )
+                    Text(
+                        "AL-ATTA", color = PremiumMuted, fontWeight = FontWeight.SemiBold,
+                        fontSize = 9.sp, lineHeight = 11.sp, letterSpacing = 3.sp,
+                        maxLines = 1, softWrap = false
+                    )
+                }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 PremiumTopItem("plus", "الرئيسية", "إنشاء منشور", onNavigate)
                 PremiumTopItem("search", "استكشاف", "بحث", onNavigate)
                 PremiumTopItem("message-circle", "الرسائل", "الرسائل", onNavigate)
+                PremiumTopItem("users", "الأصدقاء", "الأصدقاء وطلبات الصداقة", onNavigate)
+                Box(contentAlignment = Alignment.Center) {
+                    PremiumTopItem("bell", "الإشعارات", "الإشعارات", onNavigate)
+                    if (unreadNotifications > 0) {
+                        Box(
+                            Modifier.align(Alignment.TopEnd)
+                                .offset(x = 4.dp, y = (-4).dp)
+                                .sizeIn(minWidth = 17.dp, minHeight = 17.dp)
+                                .background(PremiumBadgeRed, CircleShape)
+                                .padding(horizontal = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                if (unreadNotifications > 99) "99+" else unreadNotifications.toString(),
+                                fontSize = 10.sp, lineHeight = 11.sp, color = Color.White,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
             }
         }
         Box(Modifier.fillMaxWidth().height(0.5.dp).background(PremiumBorder))
@@ -162,12 +187,12 @@ internal fun PremiumHeader(
 @Composable
 private fun PremiumTopItem(name: String, destination: String, description: String, go: (String) -> Unit) {
     Box(
-        Modifier.size(40.dp).clip(CircleShape)
+        Modifier.size(36.dp).clip(CircleShape)
             .background(PremiumCircleButton)
             .clickable { go(destination) },
         contentAlignment = Alignment.Center
     ) {
-        SiteIcon(name, tint = PremiumGoldLight, size = 22.dp, contentDescription = description)
+        SiteIcon(name, tint = PremiumGoldLight, size = 20.dp, contentDescription = description)
     }
 }
 

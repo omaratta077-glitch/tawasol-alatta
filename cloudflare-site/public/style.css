@@ -4290,6 +4290,13 @@ body.chat-fullscreen-open .mobile-bottom-nav{
   letter-spacing:3px !important;
 }
 
+.atta-login-brand-title{
+  color:#050505 !important;
+  font-size:24px !important;
+  font-weight:800 !important;
+  line-height:1.2 !important;
+}
+
 .atta-login-card .auth-tabs{
   display:none !important;
 }

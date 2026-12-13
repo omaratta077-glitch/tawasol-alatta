@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">AL-ATTA Media</string>
+    <string name="app_name">AL-ATTA</string>
+    <string name="launcher_name">AL-ATTA</string>
 </resources>

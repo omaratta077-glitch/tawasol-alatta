@@ -344,7 +344,7 @@ internal fun AppUpdatePrompt(manualCheckRequest: Int = 0) {
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "تحديث جديد لـ AL-ATTA Media",
+                                    text = "تحديث جديد لتواصل العطا",
                                     color = UpdateText,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 20.sp,
