@@ -46,7 +46,7 @@ class YouTubeStretchTest {
         assertTrue(stretched.contains("getDuration()"))
         assertTrue(stretched.contains("window.attaToggle"))
         assertFalse(stretched.contains("controls:1"))
-        // بوستر الإيقاف يغطي منطقة الفيديو الممددة بالضبط ويخفي واجهة
+        // بوستر الحجب يغطي منطقة الفيديو الممددة بالضبط ويخفي واجهة
         // يوتيوب الداخلية الضخمة، مع زر تشغيل مركزي صغير غير ممدد،
         // ويظهر في وضع التمديد الطولي فقط عند الإيقاف/الانتهاء.
         assertTrue(stretched.contains("id=\"poster\""))
@@ -57,7 +57,15 @@ class YouTubeStretchTest {
         assertTrue(stretched.contains("maxresdefault.jpg"))
         assertTrue(stretched.contains("hqdefault.jpg"))
         assertTrue(stretched.contains("setPosterVisible(false)"))
-        assertTrue(stretched.contains("setPosterVisible(true)"))
+        assertTrue(stretched.contains("setPosterVisible(true,true)"))
+        // حجب واجهة يوتيوب في كل فترات ظهورها: بداية وتبديل وseek
+        // ونقر، وكشف بعد 4.5 ثانية من PLAYING وبحد أقصى 9 ثوانٍ.
+        assertTrue(stretched.contains("holdPoster()"))
+        assertTrue(stretched.contains("schedulePosterHide()"))
+        assertTrue(stretched.contains("Math.min(4500,9000-elapsed)"))
+        assertTrue(stretched.contains("onPlaying()"))
+        assertTrue(stretched.contains("getPlayerState()===1"))
+        assertTrue(stretched.contains("body.poster-paused #posterPlay{display:block}"))
         assertTrue(stretched.contains("setPosterImage(nextId)"))
         // التحكم السفلي المخصص أصغر: زر 32px وخط 12px.
         assertTrue(stretched.contains("#playBtn{flex:none;width:32px;height:32px"))

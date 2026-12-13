@@ -117,7 +117,8 @@ internal fun SiteIcon(
 
 // هيدر أبيض مثل موقع سطح المكتب: الشعار الذهبي/الأسود نفسه بجانب AL-ATTA فقط،
 // وأزرار دائرية رمادية بنفس أيقونات الموقع وترتيبها:
-// إنشاء، بحث، رسائل، أصدقاء، إشعارات مع شارة غير المقروء.
+// إنشاء، بحث، رسائل، إشعارات مع شارة غير المقروء (أيقونة الأصدقاء
+// محذوفة من الهيدر العلوي بطلب عمر؛ الوصول للأصدقاء من شريط التبويبات).
 @Composable
 internal fun PremiumHeader(
     current: String,
@@ -151,7 +152,6 @@ internal fun PremiumHeader(
                 PremiumTopItem("plus", "الرئيسية", "إنشاء منشور", onNavigate)
                 PremiumTopItem("search", "استكشاف", "بحث", onNavigate)
                 PremiumTopItem("message-circle", "الرسائل", "الرسائل", onNavigate)
-                PremiumTopItem("users", "الأصدقاء", "الأصدقاء وطلبات الصداقة", onNavigate)
                 Box(contentAlignment = Alignment.Center) {
                     PremiumTopItem("bell", "الإشعارات", "الإشعارات", onNavigate)
                     if (unreadNotifications > 0) {

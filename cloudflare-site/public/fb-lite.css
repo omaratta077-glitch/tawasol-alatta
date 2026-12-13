@@ -246,7 +246,6 @@ body #appView .fb-lite-menu-list .native-button[hidden]{display:none!important}
   body #appView .reference-header-actions{
     display:flex!important;align-items:center!important;gap:8px!important;margin-inline-start:auto!important;
   }
-  body #appView #headerFriendsBtn,
   body #appView .reference-header-actions [data-top-page="notificationsPage"]{display:none!important}
   body #appView .header-icon-btn{
     width:40px!important;height:40px!important;min-width:40px!important;display:grid!important;place-items:center!important;

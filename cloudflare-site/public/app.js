@@ -2332,9 +2332,6 @@ document.querySelectorAll("[data-top-page]").forEach(btn=>{
   btn.onclick=()=>showPage(btn.dataset.topPage);
 });
 
-if($("headerFriendsBtn")){
-  $("headerFriendsBtn").onclick=()=>showPage("friendsPage");
-}
 if($("friendsFindPeopleBtn")){
   $("friendsFindPeopleBtn").onclick=()=>{
     showPage("searchPage");
@@ -3155,10 +3152,6 @@ async function loadFriendRequests(){
   if($("friendsPageRequestsCount"))$("friendsPageRequestsCount").textContent=list.length;
   if($("friendsPageRequestsList"))$("friendsPageRequestsList").innerHTML=markup;
 
-  if($("headerFriendBadge")){
-    $("headerFriendBadge").textContent=list.length;
-    $("headerFriendBadge").classList.toggle("hidden",list.length===0);
-  }
   if($("fbLiteFriendBadge")){
     $("fbLiteFriendBadge").textContent=list.length>99?"99+":String(list.length);
     $("fbLiteFriendBadge").classList.toggle("hidden",list.length===0);
