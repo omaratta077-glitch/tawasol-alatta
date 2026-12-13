@@ -16,6 +16,67 @@ val syncLegalAssets by tasks.registering(Copy::class) {
     into(layout.buildDirectory.dir("generated/legalAssets/legal"))
 }
 
+// أيقونة التطبيق = أيقونة الموقع الزرقاء نفسها: الدفع النصي لا يقبل PNG
+// ثنائية، لذا تُولّد الأيقونات وقت البناء من صورة الشعار الأزرق المضمّنة
+// نصيًا في AttaBlueLogo.kt (مطابقة بايتًا لصورة atta-logo.svg في الموقع)،
+// وتستبدل ملفات PNG القديمة في src/main/res قبل معالجة الموارد.
+val generateLauncherIcons by tasks.registering {
+    val logoSource = file("src/main/java/com/alatta/nativeapp/AttaBlueLogo.kt")
+    val legacySizes = mapOf(
+        "mdpi" to 48, "hdpi" to 72, "xhdpi" to 96, "xxhdpi" to 144, "xxxhdpi" to 192
+    )
+    val foregroundSizes = mapOf(
+        "mdpi" to 108, "hdpi" to 162, "xhdpi" to 216, "xxhdpi" to 324, "xxxhdpi" to 432
+    )
+    val outputs = legacySizes.keys.map { file("src/main/res/mipmap-$it/ic_launcher.png") } +
+        foregroundSizes.keys.map { file("src/main/res/drawable-$it/ic_launcher_foreground.png") }
+    inputs.file(logoSource)
+    outputs.files(outputs)
+    doLast {
+        val text = logoSource.readText()
+        val marker = "ATTA_BLUE_LOGO_JPEG_BASE64: String ="
+        val start = text.indexOf(marker)
+        if (start < 0) throw GradleException("AttaBlueLogo base64 logo not found; cannot generate launcher icons")
+        val base64 = Regex("\"([A-Za-z0-9+/=]+)\"")
+            .findAll(text.substring(start + marker.length))
+            .joinToString("") { it.groupValues[1] }
+        if (base64.isEmpty()) throw GradleException("AttaBlueLogo base64 logo is empty; cannot generate launcher icons")
+        val bytes = java.util.Base64.getDecoder().decode(base64)
+        val logo = javax.imageio.ImageIO.read(java.io.ByteArrayInputStream(bytes))
+            ?: throw GradleException("AttaBlueLogo image could not be decoded; cannot generate launcher icons")
+        fun render(canvas: Int, logoSize: Int, target: java.io.File) {
+            val image = java.awt.image.BufferedImage(canvas, canvas, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+            val graphics = image.createGraphics()
+            graphics.color = java.awt.Color.WHITE
+            graphics.fillRect(0, 0, canvas, canvas)
+            graphics.setRenderingHint(
+                java.awt.RenderingHints.KEY_INTERPOLATION,
+                java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR
+            )
+            graphics.setRenderingHint(
+                java.awt.RenderingHints.KEY_RENDERING,
+                java.awt.RenderingHints.VALUE_RENDER_QUALITY
+            )
+            val offset = (canvas - logoSize) / 2
+            graphics.drawImage(logo, offset, offset, logoSize, logoSize, null)
+            graphics.dispose()
+            target.parentFile.mkdirs()
+            if (!javax.imageio.ImageIO.write(image, "png", target)) {
+                throw GradleException("Could not write launcher icon ${target.path}")
+            }
+        }
+        // الأيقونة القديمة: صورة الشعار الأزرق كاملة بملء المربع مثل الموقع.
+        legacySizes.forEach { (density, size) ->
+            render(size, size, file("src/main/res/mipmap-$density/ic_launcher.png"))
+        }
+        // الأيقونة التكيفية: لوحة 108dp والشعار الكامل داخل منطقة الأمان
+        // 66dp في المنتصف على خلفية بيضاء، فلا يقصّ قناع المشغّل النص.
+        foregroundSizes.forEach { (density, size) ->
+            render(size, size * 66 / 108, file("src/main/res/drawable-$density/ic_launcher_foreground.png"))
+        }
+    }
+}
+
 android {
     namespace = "com.alatta.nativeapp"
     compileSdk = 36
@@ -24,9 +85,9 @@ android {
         applicationId = "com.alatta.nativeapp"
         minSdk = 26
         targetSdk = 36
-        // الإصدار 1.0.302: فيديو يوتيوب الطولي 60% من الارتفاع وحذف الأزرار فوق الفيديو بطلب عمر، مع بقاء بوستر الإيقاف والتحكم السفلي. الإصدار 1.0.301: الشعار الأزرق/الأبيض المربع في التطبيق والموقع معًا بطلب عمر (لا الشعار الذهبي)، والاسم AL-ATTA بالإنجليزي فقط. الإصدار 1.0.300: تصحيح الهوية إلى AL-ATTA بالإنجليزي فقط وتوحيد الشعار وألوان الدخول بين التطبيق والموقع. الإصدار 1.0.299: بوستر إيقاف يخفي أيقونات ونصوص يوتيوب الداخلية الضخمة الممددة في شاشة السحب مع زر تشغيل مركزي صغير، وتصغير الأزرار العلوية والتحكم السفلي. الإصدار 1.0.298: استطلاعات رأي حقيقية بالتصويت، تثبيت منشور في البروفايل، كتم مستخدم، حفظ مسودة منشور تلقائيًا، ونسخ/مشاركة رابط المنشور خارجيًا. الإصدار 1.0.297: توحيد الاسم والأيقونات مع الموقع وسطح المكتب (اسم عربي وAL-ATTA، شعار وأيقونات هيدر الموقع؛ صُحح في 1.0.300). الإصدار 1.0.296: فيديو يوتيوب الطولي يتمدد لـ70% من الارتفاع، مع زر تدوير ظاهر للعرض وزر مشاركة صغير وتصغير زر الإغلاق. الإصدار 1.0.295: مراجعة شاملة للمكالمات الصوتية والمرئية: رنين موحّد بلا تكرار في الخلفية والقفل، كرت اتصال أسود/ذهبي، إعادة اتصال ICE، خدمة مقدمة للمكالمة الجارية، وتأكيد خادم قبل الميكروفون. الإصدار 1.0.294: فيديو يوتيوب الطولي يتمدد لـ80% من الارتفاع مع إخفاء أيقونات ونصوص يوتيوب المشوهة وتحكم بسيط غير ممدد وحذف العنوان والقناة من شاشة السحب. الإصدار 1.0.293: إصلاحات مرحلة 1 (منع المكالمة المزوّرة، تشفير توكن الجلسة، تقييد WebViews، إزالة الموقع الدقيق، تمديد فيديو يوتيوب بملء الشاشة الطولي). الإصدار 1.0.292: إعادة الأذكار لتصميمها الأسود والذهبي كما كانت، ومشغل فيديوهات يوتيوب طبق الأصل من الموقع (تشغيل في المكان وتكبير بملء الشاشة مع الحفاظ على العرض والسحب بين الفيديوهات)، وضبط عارض الريلز، ونقل شريط التبويبات إلى الأعلى تحت الشريط العلوي مثل الموقع.
-        versionCode = 402
-        versionName = "1.0.302"
+        // الإصدار 1.0.303: أيقونة التطبيق مطابقة لأيقونة الموقع الزرقاء الكاملة، مولّدة وقت البناء من صورة الشعار المضمّنة نصيًا في AttaBlueLogo.kt (mipmap بكل الكثافات وأيقونة تكيفية داخل منطقة الأمان). الإصدار 1.0.302: فيديو يوتيوب الطولي 60% من الارتفاع وحذف الأزرار فوق الفيديو بطلب عمر، مع بقاء بوستر الإيقاف والتحكم السفلي. الإصدار 1.0.301: الشعار الأزرق/الأبيض المربع في التطبيق والموقع معًا بطلب عمر (لا الشعار الذهبي)، والاسم AL-ATTA بالإنجليزي فقط. الإصدار 1.0.300: تصحيح الهوية إلى AL-ATTA بالإنجليزي فقط وتوحيد الشعار وألوان الدخول بين التطبيق والموقع. الإصدار 1.0.299: بوستر إيقاف يخفي أيقونات ونصوص يوتيوب الداخلية الضخمة الممددة في شاشة السحب مع زر تشغيل مركزي صغير، وتصغير الأزرار العلوية والتحكم السفلي. الإصدار 1.0.298: استطلاعات رأي حقيقية بالتصويت، تثبيت منشور في البروفايل، كتم مستخدم، حفظ مسودة منشور تلقائيًا، ونسخ/مشاركة رابط المنشور خارجيًا. الإصدار 1.0.297: توحيد الاسم والأيقونات مع الموقع وسطح المكتب (اسم عربي وAL-ATTA، شعار وأيقونات هيدر الموقع؛ صُحح في 1.0.300). الإصدار 1.0.296: فيديو يوتيوب الطولي يتمدد لـ70% من الارتفاع، مع زر تدوير ظاهر للعرض وزر مشاركة صغير وتصغير زر الإغلاق. الإصدار 1.0.295: مراجعة شاملة للمكالمات الصوتية والمرئية: رنين موحّد بلا تكرار في الخلفية والقفل، كرت اتصال أسود/ذهبي، إعادة اتصال ICE، خدمة مقدمة للمكالمة الجارية، وتأكيد خادم قبل الميكروفون. الإصدار 1.0.294: فيديو يوتيوب الطولي يتمدد لـ80% من الارتفاع مع إخفاء أيقونات ونصوص يوتيوب المشوهة وتحكم بسيط غير ممدد وحذف العنوان والقناة من شاشة السحب. الإصدار 1.0.293: إصلاحات مرحلة 1 (منع المكالمة المزوّرة، تشفير توكن الجلسة، تقييد WebViews، إزالة الموقع الدقيق، تمديد فيديو يوتيوب بملء الشاشة الطولي). الإصدار 1.0.292: إعادة الأذكار لتصميمها الأسود والذهبي كما كانت، ومشغل فيديوهات يوتيوب طبق الأصل من الموقع (تشغيل في المكان وتكبير بملء الشاشة مع الحفاظ على العرض والسحب بين الفيديوهات)، وضبط عارض الريلز، ونقل شريط التبويبات إلى الأعلى تحت الشريط العلوي مثل الموقع.
+        versionCode = 403
+        versionName = "1.0.303"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "IS_APPGALLERY", appGalleryBuild.toString())
         val hmsId = (System.getenv("ALATTA_HMS_APP_ID") ?: "").trim().takeIf { it.matches(Regex("[0-9]{1,20}")) } ?: ""
@@ -88,7 +149,12 @@ android {
     kotlinOptions { jvmTarget = "17" }
     testOptions.unitTests.isIncludeAndroidResources = true
 }
-tasks.named("preBuild").configure { dependsOn(syncLegalAssets, slimMushafAssets) }
+tasks.named("preBuild").configure { dependsOn(syncLegalAssets, slimMushafAssets, generateLauncherIcons) }
+// الأيقونات المولّدة يجب أن تسبق دمج الموارد وتجميعها في كل variant.
+tasks.matching {
+    it.name.startsWith("merge") && it.name.endsWith("Resources") ||
+        it.name.startsWith("process") && it.name.endsWith("Resources")
+}.configureEach { dependsOn(generateLauncherIcons) }
 // يحتاج Gradle 8 إلى اعتماديات صريحة لمدخلات الأصول المُنشأة.
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }
     .configureEach { dependsOn(syncLegalAssets, slimMushafAssets) }

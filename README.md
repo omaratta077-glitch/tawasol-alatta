@@ -1,11 +1,11 @@
-# AL-ATTA — الإصدار الحالي 1.0.302
+# AL-ATTA — الإصدار الحالي 1.0.303
 
 المشروع الكامل لتطبيق Android وموقعه وخادم Cloudflare: تواصل اجتماعي عربي
 (منشورات، أصدقاء، رسائل، مكالمات صوت وفيديو، قصص، إشعارات) مع قرآن كريم
 وأحاديث وأذكار ومواقيت صلاة ورياضة وبث قنوات ويوتيوب.
 
 - Android: `android-native/`، الحزمة `com.alatta.nativeapp`، الإصدار
-  `1.0.302` ورقم البناء `402`، Kotlin + Jetpack Compose أصلي بالكامل.
+  `1.0.303` ورقم البناء `403`، Kotlin + Jetpack Compose أصلي بالكامل.
   قناتا توزيع: `direct` (تحديث ذاتي من GitHub Releases) و`appgallery`
   (Huawei Push بدل FCM).
 - الموقع: `cloudflare-site/public/`، والخادم: `cloudflare-site/src/worker.js`
