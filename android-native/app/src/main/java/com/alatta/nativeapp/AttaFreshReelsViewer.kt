@@ -2,30 +2,23 @@ package com.alatta.nativeapp
 
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -37,8 +30,8 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
@@ -104,8 +97,11 @@ internal fun AttaFreshReelsViewer(
     val isUploaded=reel.videoUrl.isNotBlank()
     val youtubeId=reel.youtubeId
     val social=reel.social
-    var controls by remember(reel.key){mutableStateOf(true)}
+    // Controls/interactions live in a permanent panel below the video;
+    // nothing auto-hides (Omar: no visible control over the reel).
+    var muted by remember{mutableStateOf(false)}
     var error by remember(reel.key){mutableStateOf("")}
+    var playbackError by remember(reel.key){mutableStateOf(false)}
     var sheet by remember(reel.key){mutableStateOf<String?>(null)}
     var shareMenu by remember(reel.key){mutableStateOf(false)}
     val externalShareLink = remember(reel.key){externalReelShareUrl(reel)}
@@ -122,6 +118,7 @@ internal fun AttaFreshReelsViewer(
     var progress by remember(reel.key){mutableFloatStateOf(0f)}
     var scrubbing by remember(reel.key){mutableStateOf(false)}
     var duration by remember(reel.key){mutableLongStateOf(0L)}
+    var positionMs by remember(reel.key){mutableLongStateOf(0L)}
     var playing by remember{mutableStateOf(false)}
     var buffering by remember{mutableStateOf(false)}
     // Reels are vertical first: defaulting to 16/9 made every clip start
@@ -144,7 +141,15 @@ internal fun AttaFreshReelsViewer(
         source?.let { ExoPlayer.Builder(context)
             .setMediaSourceFactory(DefaultMediaSourceFactory(it))
             .setLoadControl(VideoTransport.loadControl(false))
-            .build().apply{repeatMode=Player.REPEAT_MODE_ONE} }
+            // تركيز صوتي: مكالمة هاتف/تطبيق آخر توقف أو تخفض الصوت تلقائيًا.
+            .setAudioAttributes(AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                .build(),true)
+            .build().apply{
+                repeatMode=Player.REPEAT_MODE_ONE
+                // يستمر الصوت/البث مع قفل الشاشة (WAKE_LOCK موجود أصلًا).
+                setWakeMode(C.WAKE_MODE_NETWORK)
+            } }
     }
     DisposableEffect(player){
         val listener=object:Player.Listener{
@@ -157,35 +162,22 @@ internal fun AttaFreshReelsViewer(
             }
             override fun onPlayerError(failure:androidx.media3.common.PlaybackException){
                 error="تعذّر تشغيل الفيديو. اضغط إعادة المحاولة."
-                controls=true
+                playbackError=true
             }
         }
         player?.addListener(listener)
-        val activity=context.mediaActivity()
-        // Pause in background, but resume on return if it was playing;
-        // previously the reel stayed paused with hidden controls.
-        var resumeOnStart=false
-        val lifecycle=LifecycleEventObserver{_,event->
-            when(event){
-                Lifecycle.Event.ON_STOP->{
-                    resumeOnStart=player?.isPlaying==true
-                    player?.pause()
-                }
-                Lifecycle.Event.ON_START->if(resumeOnStart){
-                    resumeOnStart=false
-                    player?.play()
-                }
-                else->{}
-            }
-        }
-        activity?.lifecycle?.addObserver(lifecycle)
+        // بطلب عمر: لا إيقاف عند تصغير التطبيق/قفل الشاشة؛ يستمر
+        // الفيديو المرفوع في الخلفية (PiP + خدمة مقدمة بإشعار تحكم)،
+        // ولا يتوقف إلا بإغلاق العارض صراحة أو تبديل الفيديو أو مكالمة.
         onDispose{
-            activity?.lifecycle?.removeObserver(lifecycle)
             player?.removeListener(listener)
             player?.release()
         }
     }
+    LaunchedEffect(player,muted){player?.volume=if(muted)0f else 1f}
     var youtubeAutoplaySent by remember(reel.key){mutableStateOf(false)}
+    // يوتيوب داخل الريلز: لا أمر إيقاف عند الخلفية أيضًا؛ PiP يُبقيه
+    // ظاهرًا، وقفل الشاشة قد يوقفه من جهة يوتيوب/WebView (حدّ منصة).
     LaunchedEffect(reel.key,player){
         error=""
         youtubePlaying=false
@@ -216,15 +208,9 @@ internal fun AttaFreshReelsViewer(
         if(player==null || !isUploaded)return@LaunchedEffect
         while(true){
             duration=player.duration.coerceAtLeast(0L)
-            if(!scrubbing)progress=if(duration>0)(player.currentPosition.toFloat()/duration).coerceIn(0f,1f)else 0f
-            delay(400)
-        }
-    }
-    // Auto-hide only while actually playing; hiding controls over a paused
-    // reel left no visible way to resume except a blind tap.
-    LaunchedEffect(controls,reel.key,sheet,shareMenu,playing,isUploaded){
-        if(controls&&sheet==null&&!shareMenu&&(!isUploaded||playing)){
-            delay(3200);controls=false
+            positionMs=player.currentPosition.coerceAtLeast(0L)
+            if(!scrubbing)progress=if(duration>0)(positionMs.toFloat()/duration).coerceIn(0f,1f)else 0f
+            delay(250)
         }
     }
     LaunchedEffect(index,reels.size,reelsLoading,nextReelsCursor){
@@ -235,6 +221,7 @@ internal fun AttaFreshReelsViewer(
             val next=index+delta
             if(next in reels.indices){
                 player?.pause()
+                if(youtubeId!=null){youtubeCommandPlay=false;youtubeCommand++}
                 activeKey=reels[next].key
             }else if(!reelsLoading){
                 // Refresh only from the first reel, load-more only from the
@@ -269,14 +256,76 @@ internal fun AttaFreshReelsViewer(
         onDismiss()
     }
     val togglePlayback:()->Unit={
+        BackgroundVideo.noteUserToggle()
         player?.let{
             if(it.isPlaying)it.pause() else{
                 if(it.playbackState==Player.STATE_ENDED)it.seekTo(0)
-                if(it.playerError!=null){error="";it.prepare()}
+                if(it.playerError!=null){error="";playbackError=false;it.prepare()}
                 it.play()
             }
-            controls=true
         }
+    }
+    val toggleYoutube:()->Unit={
+        BackgroundVideo.noteUserToggle()
+        youtubeCommandPlay=!youtubePlaying
+        youtubeCommand++
+    }
+    // جلسة الخلفية الحالية (أولوية العارض فوق أي مشغّل مصغّر): PiP
+    // التلقائي/الزر وإشعار التحكم وأزرار PiP كلها توجَّه من هنا.
+    val pipMode=(context.mediaActivity() as? MainActivity)?.youtubePipMode==true
+    val currentToggle by rememberUpdatedState(if(isUploaded)togglePlayback else toggleYoutube)
+    val currentYoutubePlaying by rememberUpdatedState(youtubePlaying)
+    val currentDismiss by rememberUpdatedState(dismiss)
+    val currentAspect by rememberUpdatedState(
+        if(isUploaded)aspect else if(reel.youtubeIsShort)9f/16f else 16f/9f)
+    val currentTitle by rememberUpdatedState(
+        post.optJSONObject("authorInfo")?.optString("fullName").orEmpty()
+            .ifBlank{post.optString("author")}.ifBlank{"فيديو AL-ATTA"})
+    val backgroundSession=remember(reel.key,player){
+        BackgroundVideoSession(
+            priority=2,
+            title={currentTitle},
+            aspect={currentAspect},
+            isPlaying={if(isUploaded)player?.playWhenReady==true &&
+                player.playbackState!=Player.STATE_ENDED else currentYoutubePlaying},
+            toggle={currentToggle()},
+            pause={if(isUploaded)player?.pause()
+                else if(currentYoutubePlaying){youtubeCommandPlay=false;youtubeCommand++}},
+            play={if(isUploaded)player?.play()
+                else if(!currentYoutubePlaying){youtubeCommandPlay=true;youtubeCommand++}},
+            stop={currentDismiss()},
+            foregroundService=isUploaded
+        )
+    }
+    DisposableEffect(backgroundSession){
+        BackgroundVideo.register(context.mediaActivity(),backgroundSession)
+        BackgroundVideo.refreshPipParams(context.mediaActivity())
+        onDispose{
+            BackgroundVideo.unregister(backgroundSession)
+            BackgroundVideo.refreshPipParams(context.mediaActivity())
+            // إغلاق العارض يوقف إشعار الخلفية؛ تبديل الفيديو يعيد
+            // تشغيله من الأثر التالي إن كان الجديد مرفوعًا.
+            if(BackgroundVideo.current()?.foregroundService!=true)
+                BackgroundVideoService.stop(context)
+        }
+    }
+    // خدمة مقدمة للمرفوع فقط، تبدأ والتطبيق في المقدمة وتُحدَّث مع
+    // كل تشغيل/إيقاف/تبديل؛ يوتيوب بلا خدمة (PiP فقط).
+    LaunchedEffect(isUploaded,player,playing,reel.key){
+        if(isUploaded && player!=null)
+            BackgroundVideoService.startOrUpdate(context,currentTitle)
+        else BackgroundVideoService.stop(context)
+        BackgroundVideo.refreshPipParams(context.mediaActivity())
+    }
+    LaunchedEffect(youtubePlaying,reel.key){
+        BackgroundVideo.refreshPipParams(context.mediaActivity())
+    }
+    val enterPip:()->Unit={
+        val activity=context.mediaActivity()
+        if(activity==null || !BackgroundVideo.enterPip(activity,force=true))
+            error=if(isUploaded)
+                "النافذة العائمة غير متاحة على هذا الجهاز؛ سيستمر الفيديو في الخلفية."
+            else "النافذة العائمة غير متاحة على هذا الجهاز."
     }
     val react:()->Unit={
         if(sendReaction!=null && !reactBusy){
@@ -303,7 +352,6 @@ internal fun AttaFreshReelsViewer(
                     myReaction=previousReaction
                     reactions=previousCount
                     error="تعذّر تسجيل التفاعل."
-                    controls=true
                 }
                 finally{reactBusy=false}
             }
@@ -337,7 +385,7 @@ internal fun AttaFreshReelsViewer(
         }
         BackHandler{if(sheet!=null)sheet=null else dismiss()}
         // Reserve the whole navigation area; the footer must not be cut in half.
-        Column(Modifier.fillMaxSize().background(Color.Black).padding(bottom=bottomSafe)){
+        Column(Modifier.fillMaxSize().background(Color.Black).padding(bottom=if(pipMode)0.dp else bottomSafe)){
             Box(Modifier.weight(1f).fillMaxWidth()
                 .pointerInput(reel.key,reels.size){
                     var movement=0f
@@ -437,132 +485,141 @@ internal fun AttaFreshReelsViewer(
                     Box(edgeSwipe.align(Alignment.CenterStart))
                     Box(edgeSwipe.align(Alignment.CenterEnd))
                 }
-                val author=post.optJSONObject("authorInfo")
-                val name=author?.optString("fullName").orEmpty()
-                    .ifBlank{author?.optString("displayName").orEmpty()}
-                    .ifBlank{post.optString("author")}
-                val authorUsername=author?.optString("username").orEmpty()
-                    .ifBlank{post.optString("author")}
-                val caption=visibleYoutubePostText(post.optString("text")).trim()
-                // Fixed bottom offset: the caption used to jump up/down when
-                // controls auto-hid. It sits above the thin seek track.
-                Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(.76f)
-                    .padding(start=14.dp,bottom=56.dp),
-                    verticalArrangement=Arrangement.spacedBy(6.dp)){
-                    if(name.isNotBlank())Text(name,color=Color.White,fontSize=17.sp,
-                        fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis,
-                        modifier=if(authorUsername.isNotBlank())
-                            Modifier.clickable{dismiss();onOpenProfile(authorUsername)}
-                        else Modifier)
-                    if(caption.isNotBlank())Text(caption,color=Color.White,fontSize=14.sp,
-                        maxLines=if(captionExpanded)12 else 2,overflow=TextOverflow.Ellipsis,
-                        modifier=Modifier.clickable{captionExpanded=!captionExpanded})
-                }
                 if(isUploaded && player!=null && buffering && !playing){
                     CircularProgressIndicator(Modifier.align(Alignment.Center).size(46.dp),
                         color=Color.White,strokeWidth=3.dp)
-                }else if(isUploaded && player!=null && (controls || !playing)){
-                    // Always visible while paused, so resume is discoverable.
+                }else if(isUploaded && player!=null && !playing){
+                    // Paused affordance on the video itself; the permanent
+                    // control bar below the video is the primary control.
                     Box(Modifier.align(Alignment.Center).size(64.dp)
                         .background(Color(0xA8000000),CircleShape)
                         .border(1.dp,Color.White,CircleShape)
                         .clickable{togglePlayback()},contentAlignment=Alignment.Center){
-                        SiteIcon(if(playing)"pause" else "play",size=31.dp,tint=Color.White)
+                        SiteIcon("play",size=31.dp,tint=Color.White)
                     }
                 }
-                IconButton(onClick=dismiss,modifier=Modifier.align(AbsoluteAlignment.TopLeft)
+                if(!pipMode)IconButton(onClick=dismiss,modifier=Modifier.align(AbsoluteAlignment.TopLeft)
                     .padding(10.dp).background(Color(0x99000000),CircleShape)){
                     SiteIcon("x",size=23.dp,tint=Color.White)
                 }
-                // Facebook-style action rail: bottom-right above the caption,
-                // not floating at mid-height. Counts stay below their icons.
-                Column(Modifier.align(AbsoluteAlignment.BottomRight)
-                    .padding(end=10.dp,bottom=64.dp),
-                    verticalArrangement=Arrangement.spacedBy(12.dp),
-                    horizontalAlignment=Alignment.CenterHorizontally){
-                    if(sendReaction!=null){
-                        Column(horizontalAlignment=Alignment.CenterHorizontally,
-                            verticalArrangement=Arrangement.spacedBy(0.dp)){
-                            IconButton(onClick=react,enabled=!reactBusy,
-                                modifier=Modifier.size(42.dp)
-                                    .background(Color(0xAA070707),CircleShape)){
-                                SiteIcon("heart",size=27.dp,
-                                    tint=if(myReaction=="like")Color(0xFF1877F2) else Color.White)
+                if(reelsLoading)CircularProgressIndicator(modifier=Modifier.align(Alignment.TopCenter)
+                    .padding(top=22.dp).size(23.dp),color=Color.White)
+            }
+            // Permanent panel below the video stage: author, caption,
+            // interactions and playback control never overlay the video
+            // (the old right rail overlapped the author name) and never
+            // auto-hide.
+            val author=post.optJSONObject("authorInfo")
+            val name=author?.optString("fullName").orEmpty()
+                .ifBlank{author?.optString("displayName").orEmpty()}
+                .ifBlank{post.optString("author")}
+            val authorUsername=author?.optString("username").orEmpty()
+                .ifBlank{post.optString("author")}
+            val caption=visibleYoutubePostText(post.optString("text")).trim()
+            if(!pipMode)Column(Modifier.fillMaxWidth().background(Color(0xFF101010))
+                .padding(horizontal=14.dp,vertical=8.dp),
+                verticalArrangement=Arrangement.spacedBy(4.dp)){
+                if(isUploaded && player!=null){
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                        IconButton(onClick=togglePlayback,modifier=Modifier.size(44.dp)){
+                            SiteIcon(if(playing)"pause" else "play",size=27.dp,tint=Color.White)
+                        }
+                        Text(reelTimeLabel(if(scrubbing)reelSeekTargetMs(progress,duration)
+                            else positionMs),
+                            color=Color.White,fontSize=12.sp,maxLines=1)
+                        Slider(value=progress.coerceIn(0f,1f),
+                            onValueChange={scrubbing=true;progress=it.coerceIn(0f,1f)},
+                            onValueChangeFinished={
+                                player.seekTo(reelSeekTargetMs(progress,duration))
+                                scrubbing=false
+                            },
+                            enabled=duration>0L,
+                            colors=SliderDefaults.colors(thumbColor=Color.White,
+                                activeTrackColor=Color(0xFF1877F2),
+                                inactiveTrackColor=Color(0xFF545762)),
+                            modifier=Modifier.weight(1f))
+                        Text(reelTimeLabel(duration),color=Color.White,
+                            fontSize=12.sp,maxLines=1)
+                        IconButton(onClick={muted=!muted},modifier=Modifier.size(44.dp)){
+                            SiteIcon(if(muted)"volume-off" else "volume",
+                                size=25.dp,tint=Color.White)
+                        }
+                        IconButton(onClick=enterPip,modifier=Modifier.size(44.dp)){
+                            SiteIcon("pip",size=25.dp,tint=Color.White,
+                                contentDescription="تشغيل في نافذة عائمة")
+                        }
+                    }
+                }else if(youtubeId!=null && youtubeShortContent!=null){
+                    // YouTube seek/mute stay inside its own player; only
+                    // play/pause is driven from here via the existing
+                    // command channel, without touching that player.
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                        IconButton(onClick=toggleYoutube,modifier=Modifier.size(44.dp)){
+                            SiteIcon(if(youtubePlaying)"pause" else "play",
+                                size=27.dp,tint=Color.White)
+                        }
+                        Text(AttaLocale.tr(if(youtubePlaying)"إيقاف" else "تشغيل"),
+                            color=Color.White,fontSize=14.sp,maxLines=1,
+                            modifier=Modifier.weight(1f))
+                        IconButton(onClick=enterPip,modifier=Modifier.size(44.dp)){
+                            SiteIcon("pip",size=25.dp,tint=Color.White,
+                                contentDescription="تشغيل في نافذة عائمة")
+                        }
+                    }
+                }
+                if(error.isNotBlank()){
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                        Text(error,color=Color(0xFFFFAAAA),fontSize=13.sp,
+                            modifier=Modifier.weight(1f))
+                        if(playbackError && isUploaded && player!=null)
+                            TextButton(onClick={error="";playbackError=false
+                                player.prepare();player.play()}){
+                                Text(AttaLocale.tr("إعادة المحاولة"),
+                                    color=Color(0xFF1877F2),fontSize=14.sp)
                             }
-                            Text("$reactions",color=Color.White,fontSize=12.sp,
-                                lineHeight=15.sp,maxLines=1)
+                    }
+                }
+                if(name.isNotBlank())Text(name,color=Color.White,fontSize=17.sp,
+                    fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis,
+                    modifier=if(authorUsername.isNotBlank())
+                        Modifier.clickable{dismiss();onOpenProfile(authorUsername)}
+                    else Modifier)
+                if(caption.isNotBlank())Text(caption,color=Color.White,fontSize=14.sp,
+                    maxLines=if(captionExpanded)12 else 2,overflow=TextOverflow.Ellipsis,
+                    modifier=Modifier.clickable{captionExpanded=!captionExpanded})
+                Row(Modifier.fillMaxWidth(),
+                    horizontalArrangement=Arrangement.spacedBy(20.dp),
+                    verticalAlignment=Alignment.CenterVertically){
+                    if(sendReaction!=null){
+                        Row(verticalAlignment=Alignment.CenterVertically){
+                            IconButton(onClick=react,enabled=!reactBusy,
+                                modifier=Modifier.size(44.dp)){
+                                SiteIcon("heart",size=27.dp,
+                                    tint=if(myReaction=="like")Color(0xFF1877F2)
+                                        else Color.White)
+                            }
+                            Text("$reactions",color=Color.White,fontSize=13.sp,maxLines=1)
                         }
                     }
                     if(loadInteractions!=null && sendComment!=null){
-                        Column(horizontalAlignment=Alignment.CenterHorizontally,
-                            verticalArrangement=Arrangement.spacedBy(0.dp)){
+                        Row(verticalAlignment=Alignment.CenterVertically){
                             IconButton(onClick={sheet="comments"},
-                                modifier=Modifier.size(42.dp)
-                                    .background(Color(0xAA070707),CircleShape)){
+                                modifier=Modifier.size(44.dp)){
                                 SiteIcon("message-circle",size=26.dp,tint=Color.White)
                             }
-                            Text("$comments",color=Color.White,fontSize=12.sp,
-                                lineHeight=15.sp,maxLines=1)
+                            Text("$comments",color=Color.White,fontSize=13.sp,maxLines=1)
                         }
                     }
                     if(onShare!=null || externalShareLink!=null){
-                        Column(horizontalAlignment=Alignment.CenterHorizontally,
-                            verticalArrangement=Arrangement.spacedBy(0.dp)){
-                            IconButton(onClick={shareMenu=true},modifier=Modifier.size(42.dp)
-                                .background(Color(0xAA070707),CircleShape)){
+                        Row(verticalAlignment=Alignment.CenterVertically){
+                            IconButton(onClick={shareMenu=true},
+                                modifier=Modifier.size(44.dp)){
                                 SiteIcon("send",size=26.dp,tint=Color.White)
                             }
                             val shareCount=post.optInt("shareCount",0)
-                            if(shareCount>0)Text("$shareCount",color=Color.White,fontSize=12.sp,
-                                lineHeight=15.sp,maxLines=1)
+                            if(shareCount>0)Text("$shareCount",color=Color.White,
+                                fontSize=13.sp,maxLines=1)
                         }
-                    }
-                }
-                if(reelsLoading)CircularProgressIndicator(modifier=Modifier.align(Alignment.TopCenter)
-                    .padding(top=22.dp).size(23.dp),color=Color.White)
-                if(error.isNotBlank()){
-                    Column(Modifier.align(Alignment.BottomCenter).padding(bottom=150.dp),
-                        horizontalAlignment=Alignment.CenterHorizontally){
-                        Text(error,color=Color(0xFFFFAAAA),fontSize=12.sp)
-                        if(isUploaded&&player!=null)TextButton(onClick={error="";player.prepare();player.play()}){
-                            Text(AttaLocale.tr("إعادة المحاولة"),color=Color(0xFF1877F2))
-                        }
-                    }
-                }
-                if(isUploaded && player!=null && duration>0L && (controls||!playing||scrubbing)){
-                    Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                        .padding(start=17.dp,end=17.dp,bottom=6.dp).height(36.dp)
-                        .pointerInput(player,duration){
-                            detectTapGestures { position ->
-                                val fraction=(position.x/size.width.coerceAtLeast(1)).coerceIn(0f,1f)
-                                progress=fraction
-                                player.seekTo((duration*fraction).toLong())
-                            }
-                        }
-                        .pointerInput(player,duration){
-                            detectHorizontalDragGestures(
-                                onDragStart={ pos ->
-                                    scrubbing=true
-                                    progress=(pos.x/size.width.coerceAtLeast(1)).coerceIn(0f,1f)
-                                },
-                                onDragCancel={scrubbing=false},
-                                onDragEnd={
-                                    player.seekTo((duration*progress).toLong())
-                                    scrubbing=false
-                                },
-                                onHorizontalDrag={change,_ ->
-                                    progress=(change.position.x/size.width.coerceAtLeast(1)).coerceIn(0f,1f)
-                                    change.consume()
-                                }
-                            )
-                        }){
-                        val y=size.height/2f
-                        val filled=size.width*progress.coerceIn(0f,1f)
-                        drawLine(Color(0xFF545762),Offset(0f,y),Offset(size.width,y),
-                            strokeWidth=2.5.dp.toPx(),cap=StrokeCap.Round)
-                        drawLine(Color(0xFF1877F2),Offset(0f,y),Offset(filled,y),
-                            strokeWidth=2.5.dp.toPx(),cap=StrokeCap.Round)
-                        drawCircle(Color.White,radius=3.dp.toPx(),center=Offset(filled,y))
                     }
                 }
             }
@@ -578,7 +635,7 @@ internal fun AttaFreshReelsViewer(
                             scope.launch {
                                 try { onShare(id) }
                                 catch(cancelled:CancellationException){throw cancelled}
-                                catch(_:Exception){error="تعذّرت مشاركة المنشور.";controls=true}
+                                catch(_:Exception){error="تعذّرت مشاركة المنشور."}
                             }
                         }){Text(AttaLocale.tr("مشاركة كمنشور داخل العطا"))}
                         if(externalShareLink!=null) TextButton(onClick={
@@ -592,7 +649,6 @@ internal fun AttaFreshReelsViewer(
                                     intent,AttaLocale.tr("مشاركة خارج التطبيق")))
                             }catch(_:Exception){
                                 error="تعذّرت المشاركة الخارجية."
-                                controls=true
                             }
                         }){Text(AttaLocale.tr("مشاركة خارج التطبيق"))}
                     }
@@ -617,3 +673,19 @@ internal fun AttaFreshReelsViewer(
         }
     }
 }
+
+/** mm:ss (h:mm:ss past an hour) for the reels control bar. */
+internal fun reelTimeLabel(ms:Long):String{
+    val total=(ms.coerceAtLeast(0L)/1000L)
+    val seconds=total%60
+    val minutes=(total/60)%60
+    val hours=total/3600
+    return if(hours>0)"$hours:${minutes.toString().padStart(2,'0')}:"+
+        seconds.toString().padStart(2,'0')
+    else "$minutes:${seconds.toString().padStart(2,'0')}"
+}
+
+/** Seek target for a slider fraction, clamped to the known duration. */
+internal fun reelSeekTargetMs(fraction:Float,durationMs:Long):Long=
+    if(durationMs<=0L)0L
+    else (durationMs*fraction.coerceIn(0f,1f)).toLong().coerceIn(0L,durationMs)

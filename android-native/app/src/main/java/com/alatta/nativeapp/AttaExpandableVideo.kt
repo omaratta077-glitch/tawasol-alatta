@@ -47,8 +47,6 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.media3.common.MediaItem
 import androidx.media3.common.C
 import androidx.media3.common.Tracks
@@ -305,7 +303,11 @@ internal fun AttaPostMediaViewer(
     val player = remember(nativeVideo, sources, playbackKey) {
         if (nativeVideo && sources != null) ExoPlayer.Builder(context)
             .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(requireNotNull(sources)))
-            .setLoadControl(VideoTransport.loadControl(live != null)).build() else null
+            .setLoadControl(VideoTransport.loadControl(live != null))
+            .setAudioAttributes(androidx.media3.common.AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
+            .build().apply { setWakeMode(C.WAKE_MODE_NETWORK) } else null
     }
     val updateStats: (String, JSONObject) -> Unit = { postId, data ->
         if (postId == id) {
@@ -367,10 +369,9 @@ internal fun AttaPostMediaViewer(
         player?.addListener(listener)
         player?.addAnalyticsListener(loadListener)
         player?.let { snapshotCallback?.invoke(mediaPlaybackSnapshot("player_created", it)) }
-        val activity = context.mediaActivity()
-        val lifecycleListener = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) player?.pause() }
-        activity?.lifecycle?.addObserver(lifecycleListener)
-        onDispose { activity?.lifecycle?.removeObserver(lifecycleListener); player?.removeListener(listener); player?.removeAnalyticsListener(loadListener); player?.release() }
+        // بطلب عمر: لا إيقاف عند الخلفية لأي فيديو (قنوات/بث/منشورات)؛
+        // PiP التلقائي + خدمة مقدمة بإشعار تحكم، والإيقاف عند الإغلاق فقط.
+        onDispose { player?.removeListener(listener); player?.removeAnalyticsListener(loadListener); player?.release() }
     }
     // يبدأ التشغيل عند فتح مشغّل Media3 الوحيد بملء الشاشة؛ وتبدّل
     // حركات السحب الرأسية المقاطع من دون إنشاء مشغّل فيديو ثانٍ.
@@ -472,6 +473,46 @@ internal fun AttaPostMediaViewer(
         }
     }
     fun dismissViewer(reason: String) { onViewerDismissReason?.invoke(reason); onDismiss() }
+    val currentDismissViewer by rememberUpdatedState(::dismissViewer)
+    val currentVideoAspect by rememberUpdatedState(videoAspectRatio)
+    val backgroundSession = remember(player, reel.key) {
+        player?.let { exo ->
+            BackgroundVideoSession(
+                priority = 2,
+                title = { live?.title?.takeIf { it.isNotBlank() }
+                    ?: current.optString("author").ifBlank { "فيديو AL-ATTA" } },
+                aspect = { currentVideoAspect },
+                isPlaying = { exo.playWhenReady &&
+                    exo.playbackState != Player.STATE_ENDED },
+                toggle = {
+                    BackgroundVideo.noteUserToggle()
+                    if (exo.isPlaying) exo.pause() else exo.play()
+                },
+                pause = { exo.pause() },
+                play = { exo.play() },
+                stop = { exo.pause(); currentDismissViewer("background_stop") },
+                foregroundService = true
+            )
+        }
+    }
+    DisposableEffect(backgroundSession) {
+        backgroundSession?.let {
+            BackgroundVideo.register(context.mediaActivity(), it)
+            BackgroundVideo.refreshPipParams(context.mediaActivity())
+        }
+        onDispose {
+            backgroundSession?.let { BackgroundVideo.unregister(it) }
+            BackgroundVideo.refreshPipParams(context.mediaActivity())
+            if (BackgroundVideo.current()?.foregroundService != true)
+                BackgroundVideoService.stop(context)
+        }
+    }
+    LaunchedEffect(backgroundSession, playing) {
+        if (backgroundSession != null)
+            BackgroundVideoService.startOrUpdate(context,
+                live?.title?.takeIf { it.isNotBlank() } ?: "فيديو AL-ATTA")
+        BackgroundVideo.refreshPipParams(context.mediaActivity())
+    }
     Dialog(onDismissRequest = { if (sheet != null) sheet = null else dismissViewer("dialog_dismiss") },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = reelsMode,
             dismissOnClickOutside = live == null)) {

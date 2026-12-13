@@ -93,6 +93,7 @@ internal fun SiteIcon(
         "camera-off" -> R.drawable.atta_ic_camera_off
         "monitor" -> R.drawable.atta_ic_monitor
         "volume" -> R.drawable.atta_ic_volume
+        "volume-off" -> R.drawable.atta_ic_volume_off
         "heart" -> R.drawable.atta_ic_heart
         "heart-filled" -> R.drawable.atta_ic_heart_filled
         "repeat" -> R.drawable.atta_ic_repeat
@@ -111,6 +112,7 @@ internal fun SiteIcon(
         "skip-forward" -> R.drawable.atta_ic_skip_forward
         "arrow-left" -> R.drawable.atta_ic_arrow_left
         "check" -> R.drawable.atta_ic_check
+        "pip" -> R.drawable.atta_ic_pip
         else -> R.drawable.atta_ic_ellipsis
     }
     Icon(painter = painterResource(resId), contentDescription = contentDescription, tint = tint, modifier = modifier.size(size))

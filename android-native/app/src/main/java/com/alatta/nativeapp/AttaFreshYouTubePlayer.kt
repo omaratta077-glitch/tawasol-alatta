@@ -2,7 +2,6 @@ package com.alatta.nativeapp
 
 import android.content.pm.ActivityInfo
 import android.graphics.Color as AndroidColor
-import android.os.PowerManager
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.webkit.WebView
@@ -112,10 +111,13 @@ body.controls #controls{display:flex}
 #playBtn{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:12px;line-height:1}
 #rotateBtn{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:rgba(24,119,242,.85);color:#fff;display:flex;align-items:center;justify-content:center;padding:0}
 #rotateBtn svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#pipBtn{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;display:flex;align-items:center;justify-content:center;padding:0}
+#pipBtn svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#pipBtn svg rect:last-child{fill:#fff;stroke:none}
 #seek{flex:1;min-width:0;accent-color:#f03}
 #time{flex:none;font-variant-numeric:tabular-nums;white-space:nowrap}
 </style></head><body><div id="stage"><div id="player"></div></div><div id="tap"></div>
-<div id="controls"><button id="playBtn" type="button" aria-label="تشغيل أو إيقاف">▶</button><input id="seek" type="range" min="0" max="0" step="0.1" value="0" aria-label="تقديم الفيديو"><span id="time">0:00 / 0:00</span><button id="rotateBtn" type="button" aria-label="تدوير الشاشة بالعرض" title="تدوير الشاشة بالعرض"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button></div>
+<div id="controls"><button id="playBtn" type="button" aria-label="تشغيل أو إيقاف">▶</button><input id="seek" type="range" min="0" max="0" step="0.1" value="0" aria-label="تقديم الفيديو"><span id="time">0:00 / 0:00</span><button id="pipBtn" type="button" aria-label="تشغيل في نافذة عائمة" title="تشغيل في نافذة عائمة"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="12" width="7" height="5"/></svg></button><button id="rotateBtn" type="button" aria-label="تدوير الشاشة بالعرض" title="تدوير الشاشة بالعرض"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button></div>
 <script>
 'use strict';
 (function(){
@@ -190,6 +192,7 @@ body.controls #controls{display:flex}
  document.getElementById('tap').addEventListener('click',window.attaToggle);
  document.getElementById('playBtn').addEventListener('click',window.attaToggle);
  document.getElementById('rotateBtn').addEventListener('click',function(){emit('ROTATE')});
+ document.getElementById('pipBtn').addEventListener('click',function(){emit('PIP')});
  const seekEl=document.getElementById('seek');
  seekEl.addEventListener('input',function(){window.__attaScrubbing=true;refreshControls()});
  seekEl.addEventListener('change',function(){
@@ -253,6 +256,7 @@ internal fun AttaFreshYouTubePlayer(
     val context = LocalContext.current
     val composeView = LocalView.current
     var ready by remember { mutableStateOf(false) }
+    var playingNow by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var reload by remember { mutableIntStateOf(0) }
     val changed by rememberUpdatedState(onPlaybackChanged)
@@ -264,8 +268,13 @@ internal fun AttaFreshYouTubePlayer(
             when {
                 event == "FRAME_LOADED" -> { ready = true; error = "" }
                 event == "ROTATE" -> rotateRequested?.invoke()
-                event == "PLAYING" -> changed?.invoke(true)
-                event == "PAUSED" || event == "ENDED" -> changed?.invoke(false)
+                event == "PIP" -> context.mediaActivity()?.let {
+                    BackgroundVideo.enterPip(it, force = true)
+                }
+                event == "PLAYING" -> { playingNow = true; changed?.invoke(true) }
+                event == "PAUSED" || event == "ENDED" -> {
+                    playingNow = false; changed?.invoke(false)
+                }
                 event.startsWith("PLAYER_ERROR:") -> {
                     ready = true
                     val code = event.substringAfter(':')
@@ -346,25 +355,45 @@ internal fun AttaFreshYouTubePlayer(
             web.evaluateJavascript("window.attaCommand('$method');",null)
         }
     }
+    // جلسة خلفية بأولوية أقل من عارض الريلز: PiP التلقائي عند الخروج
+    // أثناء التشغيل وأزرار PiP. بلا خدمة مقدمة ليوتيوب.
+    val currentShort by rememberUpdatedState(videoIsShort)
+    val currentPlaying by rememberUpdatedState(playingNow)
+    val backgroundSession = remember(web) {
+        BackgroundVideoSession(
+            priority = 1,
+            title = { "YouTube • AL-ATTA" },
+            aspect = { if (currentShort) 9f / 16f else 16f / 9f },
+            isPlaying = { currentPlaying },
+            toggle = {
+                BackgroundVideo.noteUserToggle()
+                web.evaluateJavascript(
+                    if (currentPlaying) "window.attaCommand('pause');"
+                    else "window.attaCommand('play');", null)
+            },
+            pause = { web.evaluateJavascript("window.attaCommand('pause');", null) },
+            play = { web.evaluateJavascript("window.attaCommand('play');", null) },
+            stop = { web.evaluateJavascript("window.attaCommand('pause');", null) },
+            foregroundService = false
+        )
+    }
+    LaunchedEffect(playingNow) {
+        BackgroundVideo.refreshPipParams(context.mediaActivity())
+    }
     DisposableEffect(web,chrome) {
         val activity=context.mediaActivity()
+        BackgroundVideo.register(activity, backgroundSession)
+        // بطلب عمر: لا إيقاف عند تصغير التطبيق؛ لا نرسل pause ولا
+        // إيقاف WebView عند الخلفية، فيستمر قدر ما يسمح WebView/
+        // يوتيوب (PiP يُبقيه ظاهرًا؛ قفل الشاشة يوقفه عادةً من جهة
+        // يوتيوب، وهو حدّ منصة لا يُتجاوز بلا كسر شروط التضمين).
         val observer=LifecycleEventObserver { _,event ->
-            when(event){
-                Lifecycle.Event.ON_STOP -> {
-                    val native = activity as? MainActivity
-                    val pip = native?.isInPictureInPictureMode == true &&
-                        activity.getSystemService(PowerManager::class.java)?.isInteractive == true
-                    if(!pip){
-                        web.evaluateJavascript("window.attaCommand('pause');",null)
-                        web.onPause()
-                    }
-                }
-                Lifecycle.Event.ON_START -> web.onResume()
-                else -> Unit
-            }
+            if (event == Lifecycle.Event.ON_START) web.onResume()
         }
         activity?.lifecycle?.addObserver(observer)
         onDispose {
+            BackgroundVideo.unregister(backgroundSession)
+            BackgroundVideo.refreshPipParams(activity)
             activity?.lifecycle?.removeObserver(observer)
             chrome.release()
             (host.parent as? ViewGroup)?.removeView(host)

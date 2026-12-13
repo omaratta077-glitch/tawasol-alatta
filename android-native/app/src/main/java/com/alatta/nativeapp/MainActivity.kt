@@ -635,6 +635,12 @@ class MainActivity : ComponentActivity(), WatchRoomPipStateHost {
     }
 
     private fun updatePip(active: Boolean) {
+        // جلسة فيديو خلفية (ريلز مرفوع/يوتيوب) تملك PiP بأبعادها
+        // وأزرارها؛ وإلا سلوك يوتيوب/غرفة المشاهدة كما كان.
+        if (BackgroundVideo.current() != null) {
+            BackgroundVideo.refreshPipParams(this)
+            return
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
             val params = PictureInPictureParams.Builder()
                 .setAspectRatio(Rational(16, 9))
@@ -649,6 +655,9 @@ class MainActivity : ComponentActivity(), WatchRoomPipStateHost {
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         if (WatchRoomController.active) { WatchRoomPip.enterNow(this); return }
+        // أي فيديو يُشغَّل (مرفوع/ريلز/يوتيوب) يدخل PiP عند الخروج
+        // من التطبيق بدل أن يتوقف؛ الصوت يستمر حتى لو تعذّر PiP.
+        if (BackgroundVideo.enterPip(this)) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && youtubePlaybackActive && !isInPictureInPictureMode) {
             runCatching { enterPictureInPictureMode(
                 PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()
@@ -1275,6 +1284,10 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
         if (activeCall != null || incomingCall != null) {
             youtubePlayRequested = false
             activeYoutubePostId = ""
+            // مكالمة واردة/جارية توقف أي فيديو مؤقتًا (يُستأنف بعدها).
+            BackgroundVideo.pauseForCall()
+        } else {
+            BackgroundVideo.resumeAfterCall()
         }
         // فوق شاشة القفل فقط أثناء مكالمة واردة/جارية موثّقة، لا التطبيق كله.
         val activity = ctx as? ComponentActivity
@@ -4908,12 +4921,13 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                 }
             }
             // A YouTube post is owned by the root screen, not by a recyclable LazyColumn item.
+            // يبقى مركّبًا في PiP أيضًا حتى لا ينقطع التشغيل في الخلفية.
             if (token.isNotBlank() && activeYoutubePostId.isNotBlank() &&
-                activeYoutubePostVideoId.isNotBlank() && !youtubePipMode) {
+                activeYoutubePostVideoId.isNotBlank()) {
                 val landscapePost = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
                 BackHandler { activeYoutubePostId = ""; activeYoutubePostVideoId = "" }
                 Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
-                    if (!landscapePost) Row(Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 12.dp),
+                    if (!landscapePost && !youtubePipMode) Row(Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { activeYoutubePostId = ""; activeYoutubePostVideoId = "" }) {
                             SiteIcon("x", tint = Color.White, size = 25.dp)

@@ -85,6 +85,9 @@ class YouTubeStretchTest {
         assertTrue(html.contains("body.controls #controls{display:flex}"))
         assertFalse(html.contains("body.stretch #controls"))
         assertTrue(html.contains("emit('ROTATE')"))
+        // زر PiP واضح في شريط التحكم السفلي بجانب التدوير، لا فوق الفيديو.
+        assertTrue(controls.contains("id=\"pipBtn\""))
+        assertTrue(html.contains("emit('PIP')"))
         assertTrue(html.contains("الرجوع للوضع الطولي"))
         // عامل تصغير واجهة يوتيوب 3 والفيديو 60% طوليًا بلا تغيير.
         assertTrue(html.contains("width:300%!important;height:300%!important"))

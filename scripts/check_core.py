@@ -85,7 +85,14 @@ check("Official Android release version/build sequence",
 check("YouTube player persists across tabs and enters visible PiP",
       'android:supportsPictureInPicture="true"' in read("android-native/app/src/main/AndroidManifest.xml") and
       'setAutoEnterEnabled(active)' in main and
-      'isInPictureInPictureMode' in fresh_player and
+      # Background playback (Omar): no ON_STOP pause for uploaded/YouTube,
+      # PiP + mediaPlayback foreground service via BackgroundVideo.
+      'BackgroundVideo.enterPip(this)' in main and
+      'BackgroundVideoSession(' in fresh_player and
+      'BackgroundVideoSession(' in fresh_reels and
+      'web.onPause()' not in fresh_player and
+      'Lifecycle.Event.ON_STOP' not in fresh_reels and
+      '.BackgroundVideoService' in read("android-native/app/src/main/AndroidManifest.xml") and
       ('playerContent(videoId)' in main or
        ('YouTubePlayer(activeYoutubePostVideoId, portrait = landscapePost)' in main and
         'activeYoutubePostId.isNotBlank()' in main and

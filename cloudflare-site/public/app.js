@@ -52,6 +52,11 @@ function youtubePostInfo(text){
   const match=raw.match(youtubePostMarker);
   return {id:match?match[2]:'',short:!!(match&&match[1]),text:raw.replace(youtubePostMarker,'').replace(/\n{3,}/g,'\n\n').trim()};
 }
+// تشغيل YouTube في الخلفية: لا نوقف iframe عند تبديل التبويب أبدًا،
+// فيستمر ما دام المتصفح يسمح. لكن حدود المنصة صريحة: PiP وقفل الشاشة
+// وتشغيل الخلفية على الهاتف يتحكم فيها المتصفح وYouTube نفسه داخل
+// iframe، ولا تستطيع الصفحة فرضها أو تجاوزها؛ زر PiP الخاص بنا
+// وMedia Session يعملان على فيديوهات المنشورات المرفوعة فقط.
 function youtubePostFrame(post){
   const info=youtubePostInfo(post.text),id=info.id;
   if(!id)return '';
@@ -75,6 +80,7 @@ document.addEventListener('click',event=>{
   const id=button.dataset.youtubeId;
   if(!/^[A-Za-z0-9_-]{11}$/.test(id)||!window.AttaYouTubeEmbed)return;
   document.querySelectorAll('.atta-youtube-post-media iframe').forEach(frame=>frame.remove());
+  if(typeof pauseFeedVideos==="function")pauseFeedVideos();
   const media=button.closest('.atta-youtube-post-media');
   media.classList.add('is-playing');media.replaceChildren(window.AttaYouTubeEmbed.create(id,'فيديو المنشور'));
 });
@@ -2549,7 +2555,64 @@ document.addEventListener("click",e=>{
 });
 
 // عارض غامر واحد لوسائط المنشور؛ ويظل مشغّل YouTube الحالي مستقلًا.
-const postMediaUI={catalogue:new Map(),playlist:[],index:0,kind:"image",root:null,panel:null,session:null,viewerOpen:false,controls:true,hideTimer:0,panelSerial:0,zoom:1,panX:0,panY:0};
+const postMediaUI={catalogue:new Map(),playlist:[],index:0,kind:"image",root:null,panel:null,session:null,viewerOpen:false,controls:true,hideTimer:0,panelSerial:0,playSerial:0,zoom:1,panX:0,panY:0,wantPlaying:false};
+
+// بطاقات فيديو الموجز: مراقب واحد، تشغيل صامت تلقائي عند الظهور،
+// وإيقاف عند الابتعاد، وفيديو واحد فقط يعمل في الموجز في أي وقت.
+const feedVideoRatios=new Map();
+let feedVideoObserver=null,feedVideoPlaying=null;
+function pauseFeedVideos(except=null){
+  document.querySelectorAll(".post-video-preview video").forEach(v=>{
+    if(v!==except&&!v.paused)v.pause();
+    if(v!==except)v.closest(".post-video-preview")?.classList.remove("is-playing");
+  });
+  if(feedVideoPlaying&&feedVideoPlaying!==except)feedVideoPlaying=null;
+}
+function refreshFeedVideoAutoplay(){
+  for(const v of [...feedVideoRatios.keys()])if(!v.isConnected){feedVideoRatios.delete(v);feedVideoObserver?.unobserve(v);}
+  if(postMediaUI.viewerOpen){pauseFeedVideos();return;}
+  // تبديل التبويب/تصغير المتصفح لا يوقف فيديو الموجز: نتركه يعمل في
+  // الخلفية، وإن أوقفه المتصفح (يفعلها مع الصامت أحيانًا) نستأنفه عند
+  // العودة لأن هذا المستمع نفسه يُستدعى عند ظهور التبويب من جديد.
+  if(document.hidden)return;
+  let best=null,bestRatio=0.6;
+  for(const [v,ratio] of feedVideoRatios){
+    if(ratio>=bestRatio&&v.isConnected){best=v;bestRatio=ratio;}
+  }
+  if(!best){pauseFeedVideos();return;}
+  pauseFeedVideos(best);
+  best.muted=true;best.loop=true;best.playsInline=true;
+  if(best.paused){
+    const attempt=best.play();
+    if(attempt?.catch)attempt.catch(()=>{best.closest(".post-video-preview")?.classList.remove("is-playing");});
+  }
+  feedVideoPlaying=best;
+  best.closest(".post-video-preview")?.classList.add("is-playing");
+}
+function observeFeedVideos(scope){
+  if(!("IntersectionObserver" in window))return;
+  if(!feedVideoObserver){
+    feedVideoObserver=new IntersectionObserver(entries=>{
+      // أثناء إخفاء التبويب قد يبلّغ المراقب بنسبة صفر؛ تجاهلها حتى لا
+      // نوقف الفيديو ولا نفسد النسب التي نستأنف بها عند العودة.
+      if(document.hidden)return;
+      for(const entry of entries)feedVideoRatios.set(entry.target,entry.isIntersecting?entry.intersectionRatio:0);
+      refreshFeedVideoAutoplay();
+    },{threshold:[0,0.25,0.5,0.6,0.75,1]});
+    document.addEventListener("visibilitychange",refreshFeedVideoAutoplay);
+  }
+  scope.querySelectorAll(".post-video-preview video").forEach(v=>{
+    v.muted=true;v.loop=true;v.playsInline=true;
+    if(!feedVideoRatios.has(v)){feedVideoRatios.set(v,0);feedVideoObserver.observe(v);}
+    if(!v.dataset.feedBound){v.dataset.feedBound="1";v.addEventListener("pause",()=>v.closest(".post-video-preview")?.classList.remove("is-playing"));}
+  });
+  refreshFeedVideoAutoplay();
+}
+function formatMediaTime(seconds){
+  if(!Number.isFinite(seconds)||seconds<0)return "0:00";
+  const total=Math.floor(seconds),h=Math.floor(total/3600),m=Math.floor(total%3600/60),sec=total%60;
+  return (h?h+":"+String(m).padStart(2,"0"):String(m))+":"+String(sec).padStart(2,"0");
+}
 function postTotalReactionCount(post){
   if(Number.isFinite(post.reactionCount))return Math.max(0,post.reactionCount);
   const names=new Set(post.likes||[]);
@@ -2557,6 +2620,78 @@ function postTotalReactionCount(post){
   return names.size;
 }
 function currentMediaPost(){return postMediaUI.playlist[postMediaUI.index]||null;}
+
+// ---- تشغيل الخلفية لفيديوهات المنشورات المرفوعة (العارض) ----
+// Media Session: عنوان/مؤلف/صورة على شاشة القفل وإشعار الوسائط،
+// وتحكم تشغيل/إيقاف/تقديم/تأخير/إيقاف كامل. لا نطالب بها لفيديو
+// الموجز الصامت حتى لا نخطف تحكم نظام التشغيل بلا صوت.
+function mediaSessionArtwork(post,author){
+  for(const value of [author?.avatar,post?.image]){
+    const s=String(value||"");
+    if(!s||s.length>524288)continue;
+    if(/^\/media\/[a-z0-9_-]+\/[a-z0-9._-]+$/i.test(s))return [{src:new URL(s,location.origin).href}];
+    if(/^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(s))return [{src:s}];
+    try{const u=new URL(s);if(u.protocol==="https:"&&u.hostname&&!u.username&&!u.password)return [{src:u.href}];}catch(_){}
+  }
+  return [];
+}
+function syncMediaSessionState(video){
+  if(!("mediaSession" in navigator)||!postMediaUI.viewerOpen||postMediaUI.kind!=="video")return;
+  const state=video.ended?"none":video.paused?"paused":"playing";
+  const key=state+"|"+Math.floor(video.currentTime||0)+"|"+Math.floor(video.duration||0);
+  if(postMediaUI.mediaSessionKey===key)return;
+  postMediaUI.mediaSessionKey=key;
+  try{navigator.mediaSession.playbackState=state;}catch(_){}
+  if(Number.isFinite(video.duration)&&video.duration>0&&navigator.mediaSession.setPositionState){
+    try{navigator.mediaSession.setPositionState({duration:video.duration,
+      playbackRate:video.playbackRate||1,
+      position:Math.min(Math.max(0,video.currentTime||0),video.duration)});}catch(_){}
+  }
+}
+function updateViewerMediaSession(video){
+  if(!("mediaSession" in navigator)||typeof MediaMetadata!=="function")return;
+  const post=currentMediaPost();
+  if(!post||!postMediaUI.viewerOpen||postMediaUI.kind!=="video")return;
+  const author=post.authorInfo||{username:post.author,displayName:post.author};
+  const authorName=author.fullName||author.displayName||author.username||post.author||"مستخدم";
+  const caption=youtubePostInfo(post.text).text.split("\n").find(line=>line.trim())?.trim()||"";
+  try{
+    navigator.mediaSession.metadata=new MediaMetadata({
+      title:(caption||"فيديو من "+authorName).slice(0,120),
+      artist:authorName,album:"AL-ATTA",
+      artwork:mediaSessionArtwork(post,author)});
+  }catch(_){}
+  const seekBy=delta=>{if(Number.isFinite(video.duration))
+    video.currentTime=Math.min(video.duration,Math.max(0,video.currentTime+delta));};
+  const handlers={
+    play:()=>{postMediaUI.wantPlaying=true;postMediaUI.playViewerVideo?.(false);},
+    pause:()=>{postMediaUI.wantPlaying=false;video.pause();},
+    stop:()=>{postMediaUI.wantPlaying=false;video.pause();try{video.currentTime=0;}catch(_){}},
+    seekbackward:details=>seekBy(-(details?.seekOffset||10)),
+    seekforward:details=>seekBy(details?.seekOffset||10),
+    seekto:details=>{if(Number.isFinite(details?.seekTime)){
+      if(details.fastSeek&&video.fastSeek)video.fastSeek(details.seekTime);
+      else video.currentTime=details.seekTime;}},
+    previoustrack:()=>changePostVideo(-1),
+    nexttrack:()=>changePostVideo(1),
+    // متصفحات تدعمها (Chrome): نافذة مصغرة تلقائيًا عند مغادرة التبويب
+    // إن فعّلها المستخدم من إعدادات المتصفح؛ غيرها يتجاهلها بأمان.
+    enterpictureinpicture:()=>{video.requestPictureInPicture?.().catch(()=>{});}
+  };
+  for(const [action,handler] of Object.entries(handlers)){
+    try{navigator.mediaSession.setActionHandler(action,handler);}catch(_){}
+  }
+  postMediaUI.mediaSessionKey="";
+  syncMediaSessionState(video);
+}
+function clearViewerMediaSession(){
+  if(!("mediaSession" in navigator))return;
+  postMediaUI.mediaSessionKey="";
+  try{navigator.mediaSession.metadata=null;navigator.mediaSession.playbackState="none";}catch(_){}
+  for(const action of ["play","pause","stop","seekbackward","seekforward","seekto","previoustrack","nexttrack","enterpictureinpicture"]){
+    try{navigator.mediaSession.setActionHandler(action,null);}catch(_){}
+  }
+}
 
 /** Share only public HTTPS reels; don't expose session credentials or local data URLs. */
 function externalReelUrl(post){
@@ -2571,16 +2706,16 @@ function externalReelUrl(post){
 }
 async function shareReelExternally(){
   const url=externalReelUrl(currentMediaPost());
-  const note=postMediaUI.root?.querySelector('.post-media-error');
-  if(!url){if(note)note.textContent="هذا الفيديو ليس له رابط عام قابل للمشاركة.";return;}
+  const note=msg=>postMediaUI.showMediaError?.(msg,false);
+  if(!url){note("هذا الفيديو ليس له رابط عام قابل للمشاركة.");return;}
   try{
     if(navigator.share){await navigator.share({title:"AL-ATTA Media",url});return;}
     if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);
-      if(note)note.textContent="تم نسخ رابط الفيديو للمشاركة.";return;}
+      note("تم نسخ رابط الفيديو للمشاركة.");return;}
     const copyVals=await fbDialog({title:"رابط الفيديو",confirmText:"نسخ الرابط",fields:[{label:"انسخ الرابط وشاركه",value:url,readonly:true}]});
-    if(copyVals!==null){try{await navigator.clipboard.writeText(url);if(note)note.textContent="تم نسخ رابط الفيديو للمشاركة.";}catch(_){}}
+    if(copyVals!==null){try{await navigator.clipboard.writeText(url);note("تم نسخ رابط الفيديو للمشاركة.");}catch(_){}}
   }catch(error){
-    if(error?.name!=="AbortError"&&note)note.textContent="تعذر فتح المشاركة. انسخ الرابط وأعد المحاولة.";
+    if(error?.name!=="AbortError")note("تعذر فتح المشاركة. انسخ الرابط وأعد المحاولة.");
   }
 }
 
@@ -2588,14 +2723,11 @@ function mediaLayerState(panel=null){return {session:postMediaUI.session,viewer:
 function pushMediaHistory(panel=null){history.pushState({...history.state,attaPostMedia:mediaLayerState(panel)},"");}
 function postMediaBack(){history.back();}
 function refreshMediaBody(){document.body.classList.toggle("post-media-open",postMediaUI.viewerOpen||!!postMediaUI.panel);}
-function setMediaControls(show){
-  postMediaUI.controls=show;
-  postMediaUI.root?.classList.toggle("controls-hidden",!show);
+// شريط التحكم والتفاعل أسفل الفيديو ودائم الظهور؛ لا يُخفى تلقائيًا.
+function setMediaControls(){
+  postMediaUI.controls=true;
+  postMediaUI.root?.classList.remove("controls-hidden");
   clearTimeout(postMediaUI.hideTimer);
-  const video=postMediaUI.root?.querySelector("video");
-  if(show&&postMediaUI.viewerOpen&&postMediaUI.kind==="video"&&video&&!video.paused&&!postMediaUI.panel){
-    postMediaUI.hideTimer=setTimeout(()=>setMediaControls(false),2500);
-  }
 }
 function updateMediaStats(id,data){
   const post=postMediaUI.catalogue.get(id);
@@ -2613,12 +2745,15 @@ function closePostPanel(){
   if(postMediaUI.viewerOpen)postMediaUI.root?.focus();
 }
 function closePostViewer(){
-  postMediaUI.viewerOpen=false;postMediaUI.wasFullscreen=false;clearTimeout(postMediaUI.hideTimer);
+  postMediaUI.viewerOpen=false;postMediaUI.wasFullscreen=false;postMediaUI.wantPlaying=false;clearTimeout(postMediaUI.hideTimer);postMediaUI.playSerial++;
   const video=postMediaUI.root?.querySelector("video");
+  if(video&&document.pictureInPictureElement===video)document.exitPictureInPicture?.().catch(()=>{});
   if(video){video.pause();video.removeAttribute("src");video.load();}
+  clearViewerMediaSession();
   if(postMediaUI.root)postMediaUI.root.hidden=true;
   if(document.fullscreenElement===postMediaUI.root)postMediaUI.exitPromise=document.exitFullscreen?.().catch(()=>{});
   refreshMediaBody();postMediaUI.previousFocus?.focus?.();
+  refreshFeedVideoAutoplay();
 }
 function resetPostMedia(){closePostPanel();closePostViewer();postMediaUI.catalogue.clear();postMediaUI.playlist=[];postMediaUI.session=null;}
 window.addEventListener("popstate",event=>{
@@ -3074,34 +3209,178 @@ function bindPostMedia(posts,scope){
   });
   scope.querySelectorAll('[data-post-people]').forEach(button=>button.onclick=()=>openPostPanel(button.dataset.postPeople,"reactions"));
   scope.querySelectorAll('[data-post-comments]').forEach(button=>button.onclick=()=>openPostPanel(button.dataset.postComments,"comments"));
+  observeFeedVideos(scope);
 }
 function createPostMediaRoot(){
   if(postMediaUI.root)return postMediaUI.root;
   const root=document.createElement("section");root.id="postMediaViewer";root.className="post-media-viewer";root.hidden=true;root.tabIndex=-1;
   root.setAttribute("role","dialog");root.setAttribute("aria-modal","true");root.setAttribute("aria-label","وسائط المنشور");
-  root.innerHTML=`<div class="post-media-stage"><img alt="صورة المنشور" draggable="false"><video playsinline preload="metadata"></video></div>
-    <button class="post-media-play" aria-label="تشغيل الفيديو">${uiIcon("play")}</button>
-    <div class="post-media-tools"><div class="post-media-error" role="status"></div><input class="post-media-progress" type="range" min="0" max="1000" value="0" aria-label="موضع تشغيل الفيديو">
-    <div class="post-media-actions"><button data-media-react aria-label="إعجاب">${iconHeart()}</button><button data-media-people aria-label="عرض أصحاب التفاعلات">0</button><button data-media-comments aria-label="عرض التعليقات">${iconComment()}<span>0</span></button><button data-media-external-share aria-label="مشاركة الفيديو خارج التطبيق">${iconShare()}</button></div></div>
+  // الفيديو في الأعلى، وكل شيء آخر (المؤلف والوصف والتحكم والتفاعل)
+  // في شريط سفلي ثابت أسفل الفيديو، لا متداخلًا فوقه.
+  root.innerHTML=`<div class="post-media-stage"><img alt="صورة المنشور" draggable="false"><video playsinline preload="metadata"></video>
+    <button class="post-media-play" aria-label="تشغيل الفيديو">${uiIcon("play")}</button></div>
+    <div class="post-media-bottom post-media-tools">
+      <div class="post-media-meta"><img class="post-media-avatar" alt="">
+        <div class="post-media-meta-text"><strong class="post-media-author"></strong><small class="post-media-username"></small>
+        <p class="post-media-caption"></p></div></div>
+      <div class="post-media-error-row" hidden><span class="post-media-error" role="alert"></span><button class="post-media-retry" type="button">إعادة المحاولة</button></div>
+      <div class="post-media-controls">
+        <button class="post-media-toggle" type="button" aria-label="تشغيل الفيديو">${uiIcon("play")}</button>
+        <span class="post-media-time post-media-time-current" dir="ltr">0:00</span>
+        <input class="post-media-progress" type="range" min="0" max="1000" step="1" value="0" dir="ltr" aria-label="موضع تشغيل الفيديو">
+        <span class="post-media-time post-media-time-duration" dir="ltr">0:00</span>
+        <button class="post-media-mute" type="button" aria-label="كتم الصوت" aria-pressed="false">${uiIcon("volume")}</button>
+        <button class="post-media-pip" type="button" aria-label="تشغيل في نافذة مصغرة" aria-pressed="false" title="نافذة مصغرة" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><rect x="12" y="12" width="7" height="5" rx="1" fill="currentColor" stroke="none"/></svg></button>
+      </div>
+      <div class="post-media-actions"><button data-media-react aria-label="إعجاب">${iconHeart()}</button><button data-media-people aria-label="عرض أصحاب التفاعلات">0</button><button data-media-comments aria-label="عرض التعليقات">${iconComment()}<span>0</span></button><button data-media-external-share aria-label="مشاركة الفيديو خارج التطبيق">${iconShare()}</button></div>
+    </div>
     <button class="post-media-accessible-close" aria-label="الرجوع إلى المنشورات">الرجوع</button>`;
   document.body.append(root);postMediaUI.root=root;
-  const video=root.querySelector("video"),play=root.querySelector(".post-media-play"),range=root.querySelector("input"),stage=root.querySelector(".post-media-stage"),image=root.querySelector("img");
-  play.onclick=async()=>{if(video.paused){if(video.error)video.load();if(video.ended)video.currentTime=0;try{await video.play()}catch{root.querySelector('.post-media-error').textContent="تعذر تشغيل الفيديو. تحقق من الاتصال ثم حاول مجددًا.";}}else video.pause();setMediaControls(true);};
-  video.addEventListener("play",()=>{root.querySelector('.post-media-error').textContent="";play.textContent="Ⅱ";play.setAttribute("aria-label","إيقاف مؤقت");root.classList.add("playing");setMediaControls(true);});
-  video.addEventListener("pause",()=>{play.innerHTML=uiIcon("play");play.setAttribute("aria-label","تشغيل الفيديو");root.classList.remove("playing");setMediaControls(true);});
-  video.addEventListener("ended",()=>setMediaControls(true));
-  video.addEventListener("error",()=>{if(postMediaUI.viewerOpen&&postMediaUI.kind==="video"){root.querySelector('.post-media-error').textContent="تعذر تحميل الفيديو. تحقق من الاتصال ثم حاول مجددًا.";setMediaControls(true);}});
-  video.addEventListener("timeupdate",()=>{range.value=Number.isFinite(video.duration)&&video.duration>0?Math.round(video.currentTime/video.duration*1000):0;});
-  range.oninput=()=>{if(Number.isFinite(video.duration)&&video.duration>0)video.currentTime=Number(range.value)/1000*video.duration;};
+  const video=root.querySelector("video"),play=root.querySelector(".post-media-play"),range=root.querySelector(".post-media-progress"),
+    stage=root.querySelector(".post-media-stage"),image=root.querySelector(".post-media-stage img"),
+    toggle=root.querySelector(".post-media-toggle"),mute=root.querySelector(".post-media-mute"),
+    pip=root.querySelector(".post-media-pip"),
+    timeCurrent=root.querySelector(".post-media-time-current"),timeDuration=root.querySelector(".post-media-time-duration"),
+    errorRow=root.querySelector(".post-media-error-row"),errorText=root.querySelector(".post-media-error"),
+    retry=root.querySelector(".post-media-retry");
+  let scrubbing=false;
+  function showMediaError(message,canRetry=false){
+    errorText.textContent=message||"";
+    errorRow.hidden=!message;
+    retry.hidden=!canRetry;
+  }
+  function syncMediaControls(){
+    const isVideo=postMediaUI.kind==="video";
+    const paused=video.paused||video.ended;
+    const toggleState=paused?"play":"pause";
+    if(toggle.dataset.state!==toggleState){toggle.dataset.state=toggleState;toggle.innerHTML=uiIcon(toggleState);}
+    toggle.setAttribute("aria-label",paused?"تشغيل الفيديو":"إيقاف مؤقت");
+    play.hidden=!isVideo||!paused;
+    play.setAttribute("aria-label",video.ended?"إعادة تشغيل الفيديو":"تشغيل الفيديو");
+    mute.classList.toggle("is-muted",video.muted||video.volume===0);
+    mute.setAttribute("aria-pressed",String(video.muted));
+    mute.setAttribute("aria-label",video.muted?"تشغيل الصوت":"كتم الصوت");
+    const pipSupported=!!((document.pictureInPictureEnabled&&video.requestPictureInPicture)||video.webkitSupportsPresentationMode);
+    pip.hidden=!isVideo||!pipSupported;
+    const pipActive=document.pictureInPictureElement===video||video.webkitPresentationMode==="picture-in-picture";
+    pip.classList.toggle("is-active",pipActive);
+    pip.setAttribute("aria-pressed",String(pipActive));
+    pip.setAttribute("aria-label",pipActive?"إغلاق النافذة المصغرة":"تشغيل في نافذة مصغرة");
+    root.classList.toggle("playing",isVideo&&!paused);
+    syncMediaSessionState(video);
+    if(!scrubbing){
+      range.value=Number.isFinite(video.duration)&&video.duration>0?Math.round(video.currentTime/video.duration*1000):0;
+      timeCurrent.textContent=formatMediaTime(video.currentTime);
+    }
+    timeDuration.textContent=formatMediaTime(video.duration);
+  }
+  async function playViewerVideo(autoplay=false,resume=false){
+    const serial=postMediaUI.playSerial;
+    postMediaUI.wantPlaying=true;
+    if(video.ended)video.currentTime=0;
+    try{await video.play();}
+    catch(error){
+      if(serial!==postMediaUI.playSerial||!postMediaUI.viewerOpen||postMediaUI.kind!=="video")return;
+      // رفض المتصفح التشغيل بصوت: جرّب صامتًا، ويبقى زر الصوت متاحًا.
+      if(autoplay&&!video.muted){
+        video.muted=true;postMediaUI.mutedByFallback=true;syncMediaControls();
+        try{await video.play();return;}catch(_){/* يبقى زر التشغيل الكبير ظاهرًا */}
+      }else if(!resume&&error?.name!=="AbortError"&&!video.error){
+        showMediaError("تعذر تشغيل الفيديو. تحقق من الاتصال ثم حاول مجددًا.",true);
+      }
+    }finally{
+      // رفض التشغيل والتبويب ظاهر يعني أن النية انتهت؛ أما في الخلفية
+      // فنحتفظ بها لنستأنف عند العودة إن كان المتصفح هو من أوقف.
+      if(serial===postMediaUI.playSerial&&video.paused&&!document.hidden)postMediaUI.wantPlaying=false;
+      if(serial===postMediaUI.playSerial)syncMediaControls();
+    }
+  }
+  function toggleViewerVideo(){
+    if(postMediaUI.kind!=="video")return;
+    if(video.paused){
+      if(postMediaUI.mutedByFallback){video.muted=false;postMediaUI.mutedByFallback=false;}
+      if(video.error){retry.onclick();return;}
+      playViewerVideo(false);
+    }else{postMediaUI.wantPlaying=false;video.pause();}
+    syncMediaControls();
+  }
+  postMediaUI.showMediaError=showMediaError;
+  postMediaUI.syncMediaControls=syncMediaControls;
+  postMediaUI.playViewerVideo=playViewerVideo;
+  play.onclick=toggleViewerVideo;
+  toggle.onclick=toggleViewerVideo;
+  mute.onclick=()=>{
+    video.muted=!video.muted;postMediaUI.mutedByFallback=false;
+    if(!video.muted&&video.volume===0)video.volume=1;
+    syncMediaControls();
+  };
+  pip.onclick=async()=>{
+    try{
+      if(document.pictureInPictureElement===video)await document.exitPictureInPicture();
+      else if(video.requestPictureInPicture&&document.pictureInPictureEnabled)await video.requestPictureInPicture();
+      else if(video.webkitSupportsPresentationMode)
+        video.webkitSetPresentationMode(video.webkitPresentationMode==="picture-in-picture"?"inline":"picture-in-picture");
+    }catch(_){showMediaError("تعذر فتح النافذة المصغرة في هذا المتصفح.",false);}
+    syncMediaControls();
+  };
+  video.addEventListener("enterpictureinpicture",syncMediaControls);
+  video.addEventListener("leavepictureinpicture",()=>{
+    syncMediaControls();
+    // إغلاق النافذة المصغرة قد يوقف الفيديو؛ إن عدنا للصفحة وكان
+    // يعمل بنية المستخدم نستأنفه، ولا نعيد تشغيله في الخلفية.
+    if(!document.hidden&&postMediaUI.viewerOpen&&postMediaUI.kind==="video"&&postMediaUI.wantPlaying&&video.paused&&!video.ended)
+      playViewerVideo(false,true);
+  });
+  retry.onclick=()=>{
+    const resumeAt=Number.isFinite(video.currentTime)?video.currentTime:0;
+    showMediaError("");
+    video.load();
+    if(resumeAt>0)video.addEventListener("loadedmetadata",()=>{try{video.currentTime=resumeAt;}catch(_){}},{once:true});
+    playViewerVideo(false);
+  };
+  video.addEventListener("play",()=>{showMediaError("");updateViewerMediaSession(video);syncMediaControls();});
+  // إيقاف المتصفح في الخلفية لا يلغي نية المستخدم؛ الإيقاف اليدوي فقط
+  // (زر/شاشة قفل) يصفّر wantPlaying قبل pause.
+  video.addEventListener("pause",syncMediaControls);
+  video.addEventListener("ended",()=>{postMediaUI.wantPlaying=false;syncMediaControls();});
+  video.addEventListener("timeupdate",syncMediaControls);
+  video.addEventListener("loadedmetadata",syncMediaControls);
+  video.addEventListener("durationchange",syncMediaControls);
+  video.addEventListener("seeked",syncMediaControls);
+  video.addEventListener("volumechange",syncMediaControls);
+  video.addEventListener("error",()=>{
+    if(postMediaUI.viewerOpen&&postMediaUI.kind==="video"&&video.getAttribute("src")){
+      showMediaError("تعذر تحميل الفيديو. تحقق من الاتصال ثم حاول مجددًا.",true);syncMediaControls();
+    }
+  });
+  range.addEventListener("input",()=>{
+    scrubbing=true;
+    if(Number.isFinite(video.duration)&&video.duration>0)
+      timeCurrent.textContent=formatMediaTime(Number(range.value)/1000*video.duration);
+  });
+  range.addEventListener("change",()=>{
+    if(Number.isFinite(video.duration)&&video.duration>0)
+      video.currentTime=Number(range.value)/1000*video.duration;
+    scrubbing=false;syncMediaControls();
+  });
   root.querySelector('[data-media-react]').onclick=async e=>{
     const post=currentMediaPost();if(!post)return;const button=e.currentTarget;button.disabled=true;
     try{const data=await api('/api/post-react',{method:'POST',body:JSON.stringify({token,postId:post.id,reaction:"like",remove:post.myReaction==="like"})});updateMediaStats(post.id,data);await loadPosts();}
-    catch(error){root.querySelector('.post-media-error').textContent=error.message;setMediaControls(true);}finally{button.disabled=false;}
+    catch(error){showMediaError(error.message);}finally{button.disabled=false;}
   };
   root.querySelector('[data-media-people]').onclick=()=>openPostPanel(currentMediaPost().id,"reactions");
   root.querySelector('[data-media-comments]').onclick=()=>openPostPanel(currentMediaPost().id,"comments");
   root.querySelector('[data-media-external-share]').onclick=shareReelExternally;
   root.querySelector('.post-media-accessible-close').onclick=postMediaBack;
+  // لا إيقاف عند تبديل التبويب/تصغير المتصفح: الفيديو يكمل في الخلفية
+  // (مع Media Session والنافذة المصغرة حيث يدعمها المتصفح). وإن أوقفه
+  // المتصفح نفسه وكان يعمل بنية المستخدم، نستأنفه تلقائيًا عند العودة.
+  function resumeViewerIfWanted(){
+    if(document.hidden||!postMediaUI.viewerOpen||postMediaUI.kind!=="video")return;
+    if(postMediaUI.wantPlaying&&video.paused&&!video.ended)playViewerVideo(false,true);
+  }
+  document.addEventListener("visibilitychange",resumeViewerIfWanted);
+  window.addEventListener("focus",resumeViewerIfWanted);
   const points=new Map();let down=null,pinch=0,baseZoom=1,moved=false,wasPinch=false;
   function transformImage(){
     const bounds=stage.getBoundingClientRect();
@@ -3110,6 +3389,7 @@ function createPostMediaRoot(){
     image.style.transform=`translate(${postMediaUI.panX}px,${postMediaUI.panY}px) scale(${postMediaUI.zoom})`;
   }
   stage.addEventListener("pointerdown",e=>{
+    if(e.target.closest(".post-media-play"))return;
     points.set(e.pointerId,{x:e.clientX,y:e.clientY});stage.setPointerCapture?.(e.pointerId);
     if(points.size===1){down={x:e.clientX,y:e.clientY};moved=false;wasPinch=false;}
     if(points.size===2){const [a,b]=[...points.values()];pinch=Math.hypot(a.x-b.x,a.y-b.y);baseZoom=postMediaUI.zoom;wasPinch=true;}
@@ -3123,17 +3403,25 @@ function createPostMediaRoot(){
   });
   stage.addEventListener("pointerup",e=>{
     points.delete(e.pointerId);
+    if(e.target.closest(".post-media-play")){down=null;return;}
     if(wasPinch||points.size||!down)return;
     const dy=e.clientY-down.y,dx=e.clientX-down.x;
     if(postMediaUI.kind==="video"&&Math.abs(dy)>80&&Math.abs(dy)>Math.abs(dx)*1.5){changePostVideo(dy<0?1:-1);}
-    else if(!moved)setMediaControls(!postMediaUI.controls);
+    else if(!moved&&postMediaUI.kind==="video")toggleViewerVideo();
     down=null;
   });
   stage.addEventListener("pointercancel",()=>{points.clear();down=null;wasPinch=false;});
   image.ondblclick=()=>{postMediaUI.zoom=postMediaUI.zoom>1?1:2;postMediaUI.panX=0;postMediaUI.panY=0;transformImage();};
   root.addEventListener("keydown",e=>{
     if(e.key==="Escape"){e.preventDefault();postMediaBack();}
-    if(!postMediaUI.panel&&postMediaUI.kind==="video"&&["ArrowUp","ArrowDown"].includes(e.key)){e.preventDefault();changePostVideo(e.key==="ArrowUp"?1:-1);}
+    if(!postMediaUI.panel&&postMediaUI.kind==="video"){
+      if(["ArrowUp","ArrowDown"].includes(e.key)){e.preventDefault();changePostVideo(e.key==="ArrowUp"?1:-1);}
+      else if((e.key===" "||e.key.toLowerCase()==="k")&&!/BUTTON|INPUT/.test(document.activeElement?.tagName||"")){e.preventDefault();toggleViewerVideo();}
+      else if(e.key.toLowerCase()==="m"&&document.activeElement?.tagName!=="INPUT"){mute.onclick();}
+      else if(["ArrowRight","ArrowLeft"].includes(e.key)&&document.activeElement!==range&&Number.isFinite(video.duration)){
+        e.preventDefault();video.currentTime=Math.min(video.duration,Math.max(0,video.currentTime+(e.key==="ArrowRight"?5:-5)));
+      }
+    }
     if(e.key==="Tab"){
       const host=postMediaUI.panel||root,items=[...host.querySelectorAll('button:not(:disabled),input:not(:disabled)')].filter(x=>x.offsetParent!==null);
       const first=items[0],last=items.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}
@@ -3143,31 +3431,55 @@ function createPostMediaRoot(){
 }
 function renderPostMedia(autoplay=false){
   const post=currentMediaPost(),root=postMediaUI.root;if(!post||!root)return;
-  const video=root.querySelector("video"),image=root.querySelector("img");
-  video.pause();root.querySelector('.post-media-error').textContent="";
+  const video=root.querySelector("video"),image=root.querySelector(".post-media-stage img");
+  postMediaUI.playSerial++;postMediaUI.wantPlaying=false;
+  video.pause();postMediaUI.showMediaError?.("");
   postMediaUI.zoom=1;postMediaUI.panX=0;postMediaUI.panY=0;image.style.transform="";
   root.dataset.postId=post.id;root.dataset.kind=postMediaUI.kind;
   const isVideo=postMediaUI.kind==="video";video.hidden=!isVideo;image.hidden=isVideo;
-  root.querySelector('.post-media-play').hidden=!isVideo;root.querySelector('.post-media-progress').hidden=!isVideo;
+  root.querySelector(".post-media-controls").hidden=!isVideo;
   root.querySelector('[data-media-external-share]').hidden=!isVideo;
-  if(isVideo){image.removeAttribute('src');video.src=post.video;video.load();if(autoplay)video.play().catch(()=>setMediaControls(true));}
-  else{video.removeAttribute('src');video.load();image.src=post.image;}
+  const author=post.authorInfo||{username:post.author,displayName:post.author};
+  const authorName=author.fullName||author.displayName||author.username||post.author||"مستخدم";
+  root.querySelector(".post-media-author").textContent=authorName;
+  root.querySelector(".post-media-username").textContent=author.username?"@"+author.username:"";
+  root.querySelector(".post-media-avatar").src=safeMediaSrc(author.avatar||avatarFallback(authorName));
+  const caption=youtubePostInfo(post.text).text;
+  const captionEl=root.querySelector(".post-media-caption");
+  captionEl.textContent=caption;captionEl.hidden=!caption;captionEl.title=caption;
+  if(isVideo){
+    image.removeAttribute('src');
+    pauseFeedVideos();
+    video.src=post.video;video.load();
+    updateViewerMediaSession(video);
+    postMediaUI.syncMediaControls?.();
+    if(autoplay)postMediaUI.playViewerVideo?.(true);
+  }else{
+    video.removeAttribute('src');video.load();image.src=post.image;
+    clearViewerMediaSession();
+    postMediaUI.syncMediaControls?.();
+  }
   updateMediaStats(post.id,{reactionCount:postTotalReactionCount(post),commentCount:post.commentCount||post.comments?.length||0,myReaction:post.myReaction||""});
   setMediaControls(true);
 }
 function changePostVideo(delta){
   const next=postMediaUI.index+delta;if(next<0||next>=postMediaUI.playlist.length)return;
-  const wasPlaying=!postMediaUI.root.querySelector('video').paused;
-  postMediaUI.index=next;renderPostMedia(wasPlaying);
+  postMediaUI.index=next;renderPostMedia(true);
 }
 function openPostMedia(id,kind,posts){
   const post=postMediaUI.catalogue.get(id);if(!post||!post[kind])return;
   const root=createPostMediaRoot();
-  document.querySelectorAll('video').forEach(v=>v.pause());
+  pauseFeedVideos();
+  document.querySelectorAll('.atta-youtube-post-media iframe').forEach(frame=>{
+    try{frame.contentWindow?.postMessage(JSON.stringify({event:"command",func:"pauseVideo",args:[]}),"https://www.youtube-nocookie.com");}catch(_){}
+  });
   postMediaUI.previousFocus=document.activeElement;postMediaUI.session=Date.now()+":"+Math.random();
   postMediaUI.playlist=posts.filter(p=>p[kind]);postMediaUI.index=postMediaUI.playlist.findIndex(p=>p.id===id);postMediaUI.kind=kind;
   if(postMediaUI.index<0)return;
-  postMediaUI.viewerOpen=true;root.hidden=false;refreshMediaBody();pushMediaHistory();renderPostMedia();root.focus();
+  const video=root.querySelector("video");
+  video.muted=false;postMediaUI.mutedByFallback=false;
+  postMediaUI.viewerOpen=true;root.hidden=false;refreshMediaBody();pushMediaHistory();
+  renderPostMedia(kind==="video");root.focus();
 }
 async function openPostPanel(id,kind){
   closePostPanel();
@@ -3268,7 +3580,7 @@ async function loadProfilePosts(username){
         ${renderPoll(post)}
         ${youtubePostFrame(post)}
         ${post.image?`<img class="profile-post-image" data-open-post-media="${esc(post.id)}" data-media-kind="image" loading="lazy" decoding="async" src="${safeMediaSrc(post.image)}" alt="صورة المنشور">`:""}
-        ${post.video?`<button class="post-video-preview" data-open-post-media="${esc(post.id)}" data-media-kind="video" aria-label="فتح الفيديو"><video muted playsinline preload="metadata" src="${safeMediaSrc(post.video)}"></video><span class="post-video-play">${uiIcon("play")}</span></button>`:""}
+        ${post.video?`<button class="post-video-preview" data-open-post-media="${esc(post.id)}" data-media-kind="video" aria-label="فتح الفيديو"><video muted loop playsinline preload="metadata" src="${safeMediaSrc(post.video)}"></video><span class="post-video-play">${uiIcon("play")}</span><span class="post-video-muted" aria-hidden="true">${uiIcon("volume")}</span></button>`:""}
         ${post.sharedPost?`<div class="shared-post-box"><div class="shared-post-head">@${esc(post.sharedPost.authorInfo?.username||post.sharedPost.author)} ${pinnedBadge(post.sharedPost)} ${editedBadge(post.sharedPost)}</div>${renderPostText(post.sharedPost)}${renderPoll(post.sharedPost)}
           ${youtubePostFrame(post.sharedPost)}${post.sharedPost.image?`<img loading="lazy" decoding="async" src="${safeMediaSrc(post.sharedPost.image)}" class="shared-post-image" alt="">`:""}</div>`:""}
         <div class="profile-post-footer"><div class="profile-post-stats"><button data-post-people="${esc(post.id)}" aria-label="عرض المعجبين والمتفاعلين">${iconHeart()} ${reactionCount} <span>المتفاعلون</span></button><button data-post-comments="${esc(post.id)}" aria-label="عرض أصحاب التعليقات">${iconComment()} ${commentCount} <span>التعليقات</span></button></div><button class="profile-post-open" data-profile-post-open="${esc(post.id)}">عرض المنشور</button></div>
@@ -3472,7 +3784,7 @@ async function loadPosts(){
         ${renderPoll(post)}
         ${youtubePostFrame(post)}
         ${post.image?`<img class="post-image reference-post-image" data-open-post-media="${esc(post.id)}" data-media-kind="image" loading="lazy" decoding="async" src="${safeMediaSrc(post.image)}" alt="صورة المنشور">`:""}
-        ${post.video?`<button class="post-video-preview" data-open-post-media="${esc(post.id)}" data-media-kind="video" aria-label="فتح الفيديو"><video muted playsinline preload="metadata" src="${safeMediaSrc(post.video)}"></video><span class="post-video-play">${uiIcon("play")}</span></button>`:""}
+        ${post.video?`<button class="post-video-preview" data-open-post-media="${esc(post.id)}" data-media-kind="video" aria-label="فتح الفيديو"><video muted loop playsinline preload="metadata" src="${safeMediaSrc(post.video)}"></video><span class="post-video-play">${uiIcon("play")}</span><span class="post-video-muted" aria-hidden="true">${uiIcon("volume")}</span></button>`:""}
         ${post.sharedPost?`
         <div class="shared-post-box">
           <div class="shared-post-head">@${esc(post.sharedPost.authorInfo?.username||post.sharedPost.author)} ${pinnedBadge(post.sharedPost)} ${editedBadge(post.sharedPost)}</div>

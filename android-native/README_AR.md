@@ -1,7 +1,7 @@
 # AL-ATTA — تطبيق أندرويد أصلي
 
 تطبيق **Kotlin + Jetpack Compose** أصلي بالكامل (ليس غلاف WebView للموقع)،
-الحزمة `com.alatta.nativeapp`، الإصدار الحالي `1.0.308` (versionCode ‏408)،
+الحزمة `com.alatta.nativeapp`، الإصدار الحالي `1.0.309` (versionCode ‏409)،
 minSdk ‏26 وtargetSdk ‏36.
 
 ## الميزات الحالية
