@@ -119,7 +119,9 @@ import java.net.URLEncoder
 
                         @Composable
 private fun AttaCommentEntry(entry: JSONObject, nested: Boolean,
-    onProfile: (String) -> Unit, onReply: (String, String) -> Unit) {
+    onProfile: (String) -> Unit, onReply: (String, String) -> Unit,
+    canPin: Boolean = false, pinBusy: Boolean = false,
+    onTogglePin: ((String, Boolean) -> Unit)? = null) {
                             val person = entry.optJSONObject("authorInfo") ?: JSONObject()
                             val name = person.optString("fullName")
                                 .ifBlank { person.optString("displayName") }
@@ -150,16 +152,31 @@ private fun AttaCommentEntry(entry: JSONObject, nested: Boolean,
                                             modifier = Modifier.fillMaxWidth().clickable(enabled = !person.optBoolean("anonymous")) {
                                                 if (author.isNotBlank()) onProfile(author)
                                             })
+                                        if (commentIsPinned(entry)) AttaPinnedBadge()
                                         Text(entry.optString("text"), color = White,
                                             textAlign = TextAlign.End, fontSize = 14.sp,
                                             modifier = Modifier.fillMaxWidth().padding(top = 3.dp))
                                     }
-                                    TextButton(onClick = {
-                                        if (!nested) onReply(entry.optString("id"), name)
-                                    }, enabled = !nested && entry.optString("id").isNotBlank(),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)) {
-                                        Text(if (nested) "رد" else "رد على التعليق",
-                                            color = Muted, fontSize = 12.sp)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        TextButton(onClick = {
+                                            if (!nested) onReply(entry.optString("id"), name)
+                                        }, enabled = !nested && entry.optString("id").isNotBlank(),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)) {
+                                            Text(if (nested) "رد" else "رد على التعليق",
+                                                color = Muted, fontSize = 12.sp)
+                                        }
+                                        // تثبيت التعليق لصاحب المنشور فقط؛ المثبّت أولًا من الخادم.
+                                        if (canPin && !nested && onTogglePin != null) {
+                                            val pinnedNow = commentIsPinned(entry)
+                                            TextButton(onClick = {
+                                                onTogglePin(entry.optString("id"), !pinnedNow)
+                                            }, enabled = !pinBusy && entry.optString("id").isNotBlank(),
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)) {
+                                                Text(if (pinnedNow) "إلغاء تثبيت التعليق" else "تثبيت التعليق",
+                                                    color = Gold, fontSize = 12.sp,
+                                                    fontWeight = FontWeight.SemiBold)
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -280,7 +297,9 @@ private fun AttaRightAlignedComments(
     fetchComments: suspend () -> JSONObject,
     sendComment: suspend (String) -> Unit,
     sendReply: suspend (String, String) -> Unit,
-    onProfile: (String) -> Unit
+    onProfile: (String) -> Unit,
+    canPinComments: Boolean = false,
+    onPinComment: suspend (String, Boolean) -> Unit = { _, _ -> }
 ) {
     val scope = rememberCoroutineScope()
     var comments by remember(postId) { mutableStateOf(emptyList<JSONObject>()) }
@@ -289,11 +308,13 @@ private fun AttaRightAlignedComments(
     var replyName by remember(postId) { mutableStateOf("") }
     var loading by remember(postId) { mutableStateOf(true) }
     var sending by remember(postId) { mutableStateOf(false) }
+    var pinningCommentId by remember(postId) { mutableStateOf("") }
     var failure by remember(postId) { mutableStateOf("") }
     val commentFocusRequester = remember(postId) { FocusRequester() }
     suspend fun refresh() {
         val result = fetchComments()
-        comments = result.arr("comments")
+        // الخادم يضع المثبّت أولًا؛ الترتيب المحلي تأكيد فوري بعد التبديل.
+        comments = sortCommentsPinnedFirst(result.arr("comments"))
     }
     LaunchedEffect(postId) {
         try { refresh() }
@@ -359,13 +380,28 @@ private fun AttaRightAlignedComments(
                 LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(comments, key = { it.optString("id").ifBlank { it.hashCode().toString() } }) { comment ->
-                        AttaCommentEntry(comment, false, onProfile) { id, name ->
+                        AttaCommentEntry(comment, false, onProfile, { id, name ->
                             replyTo = id; replyName = name
                             commentFocusRequester.requestFocus()
                             keyboard?.show()
-                        }
+                        }, canPin = canPinComments,
+                            pinBusy = pinningCommentId.isNotBlank(),
+                            onTogglePin = { commentId, pinned ->
+                                if (pinningCommentId.isBlank()) scope.launch {
+                                    pinningCommentId = commentId; failure = ""
+                                    try {
+                                        onPinComment(commentId, pinned)
+                                        refresh()
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (e: Exception) {
+                                        failure = arabicApiError(e,
+                                            "تعذر تغيير تثبيت التعليق؛ تحقق من الاتصال وحاول مجددًا.")
+                                    } finally { pinningCommentId = "" }
+                                }
+                            })
                         comment.arr("replies").forEach { reply ->
-                            AttaCommentEntry(reply, true, onProfile) { _, _ -> }
+                            AttaCommentEntry(reply, true, onProfile, { _, _ -> })
                         }
                     }
                 }
@@ -774,7 +810,7 @@ private fun SignupLegalConsent(
     }
 }
 /** زر نشر أزرق أساسي بنص أبيض، ويصبح رماديًا عند عدم جهوزية المحتوى. */
-@Composable private fun GoldPublishButton(enabled: Boolean, onClick: () -> Unit) {
+@Composable private fun GoldPublishButton(enabled: Boolean, label: String = "نشر", onClick: () -> Unit) {
     Button(onClick = onClick, enabled = enabled,
         colors = ButtonDefaults.buttonColors(
             containerColor = Gold, contentColor = Color.White,
@@ -783,7 +819,7 @@ private fun SignupLegalConsent(
         shape = RoundedCornerShape(13.dp),
         modifier = Modifier
             .heightIn(min = 36.dp).clip(RoundedCornerShape(13.dp)).attaGoldShine(enabled)) {
-        Text(AttaLocale.tr("نشر"), fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+        Text(AttaLocale.tr(label), fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
     }
 }
 
@@ -900,12 +936,15 @@ internal class AttaYoutubeFullscreenChrome(
     onPlaybackChanged: ((Boolean) -> Unit)? = null,
     autoPlay: Boolean = false,
     verticalSwipeDrag: Boolean = false,
-    stretchToFill: Boolean = false
+    stretchToFill: Boolean = false,
+    showControls: Boolean = false,
+    onRotateRequest: (() -> Unit)? = null
 ) {
     AttaFreshYouTubePlayer(id, onMiniDrag, portrait, videoIsShort,
         playbackCommand, commandShouldPlay, onPlaybackChanged,
         autoPlay = autoPlay, verticalSwipeDrag = verticalSwipeDrag,
-        stretchToFill = stretchToFill)
+        stretchToFill = stretchToFill, showControls = showControls,
+        onRotateRequest = onRotateRequest)
 }
 
 /** تستخدم المنشورات مشغّل الموقع نفسه داخل البطاقة؛ والقسم YouTube وحده يملك نافذة عائمة. */
@@ -1106,6 +1145,19 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
     var pollDraft by remember { mutableStateOf<PollDraft?>(null) }
     var showPollComposer by remember { mutableStateOf(false) }
     var mutedUsers by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // إخفاء فوري محلي حتى يختفي المنشور من الرئيسية قبل أي إعادة تحميل.
+    var locallyHiddenPostIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var editingPost by remember { mutableStateOf<JSONObject?>(null) }
+    var scheduledPublishAt by remember {
+        mutableStateOf(prefs.getLong(
+            "post_schedule_" + myUsername.trim().lowercase(), 0L)
+            .takeIf { it > System.currentTimeMillis() })
+    }
+    var showSchedulePicker by remember { mutableStateOf(false) }
+    var showScheduledPosts by remember { mutableStateOf(false) }
+    var scheduledPosts by remember { mutableStateOf<List<ScheduledPostSummary>>(emptyList()) }
+    var scheduledLoading by remember { mutableStateOf(false) }
+    var scheduledFailure by remember { mutableStateOf("") }
     var pickedUri by remember { mutableStateOf<Uri?>(null) }
     var pickedMime by remember { mutableStateOf("") }
     var mushafPostDraft by remember { mutableStateOf<MushafPostDraft?>(null) }
@@ -1339,6 +1391,9 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
         profile = JSONObject(); publicProfile = null; displayName = ""; myUsername = ""; myAvatar = ""
         googleIdToken = ""; googleEmail = ""; ownerResetPlan = null; ownerResetConfirmation = ""
         mushafPostDraft?.discard(); mushafPostDraft = null; pickedUri = null; draft = ""
+        locallyHiddenPostIds = emptySet(); editingPost = null
+        scheduledPublishAt = null; showSchedulePicker = false; showScheduledPosts = false
+        scheduledPosts = emptyList(); scheduledFailure = ""
         youtubePostDraftId = ""; youtubePostDraftTitle = ""; activeYoutubePostId = ""
         youtubePlayRequested = false; youtubeId = ""
         visited.clear(); tab = "الرئيسية"; token = ""; authMode = "login"
@@ -1423,6 +1478,10 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                 }
                 draft = postDraftKey(owner)?.let { prefs.getString(it, "") } ?: ""
                 pollDraft = null
+                locallyHiddenPostIds = emptySet(); editingPost = null
+                scheduledPublishAt = prefs.getLong("post_schedule_$owner", 0L)
+                    .takeIf { it > System.currentTimeMillis() }
+                scheduledPosts = emptyList()
                 draftOwner = owner
             }
         }
@@ -1434,6 +1493,17 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
         delay(400)
         if (draft.isBlank()) prefs.edit().remove(key).apply()
         else prefs.edit().putString(key, draft).apply()
+    }
+    // موعد الجدولة المختار يبقى مع المسودة لكل مستخدم، حتى لا يُنشر
+    // فورًا بالخطأ بعد إغلاق التطبيق؛ الموعد الماضي يُتجاهل عند الاستعادة.
+    LaunchedEffect(scheduledPublishAt, draftOwner) {
+        val owner = draftOwner.trim().lowercase()
+        if (owner.isNotBlank() && owner != "null") {
+            val key = "post_schedule_$owner"
+            val publishAt = scheduledPublishAt
+            if (publishAt == null) prefs.edit().remove(key).apply()
+            else prefs.edit().putLong(key, publishAt).apply()
+        }
     }
     // قائمة المكتومين لتسمية إجراء الكتم/إلغائه بدقة؛ الخادم القديم بلا الميزة
     // لا يجب أن يكسر فتح التطبيق، فيبقى الإجراء متاحًا ويُظهر خطأ عربيًا عند الاستخدام.
@@ -1449,6 +1519,18 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                 // توافق رجعي مع خادم لم تُنشر فيه ميزة الكتم بعد.
             }
         }
+    }
+    suspend fun refreshScheduledPosts() {
+        if (token.isBlank()) { scheduledPosts = emptyList(); return }
+        scheduledLoading = true; scheduledFailure = ""
+        try {
+            scheduledPosts = parseScheduledPosts(get("/api/scheduled-posts"))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            scheduledFailure = arabicApiError(e,
+                "تعذر تحميل المنشورات المجدولة؛ تحقق من الاتصال وحاول مجددًا.")
+        } finally { scheduledLoading = false }
     }
     val callPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         val next = pendingPermissionCall
@@ -2555,6 +2637,61 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
         }) { Text(AttaLocale.tr("حفظ"), color = GoldLight) } },
         dismissButton = { TextButton(onClick = { adminEditUser = ""; adminEditPost = "" }) { Text(AttaLocale.tr("إلغاء")) } }
     )
+    editingPost?.let { target ->
+        val targetId = target.optString("id")
+        AttaEditPostDialog(
+            initialText = target.optString("text"),
+            hasOtherContent = target.optString("image").isNotBlank() ||
+                target.optString("video").isNotBlank() ||
+                target.optJSONObject("poll") != null ||
+                target.optJSONObject("sharedPost") != null,
+            onDismiss = { editingPost = null },
+            onSave = { newText ->
+                val response = try {
+                    post("/api/post-edit", JSONObject()
+                        .put("postId", targetId).put("text", newText))
+                } catch (e: Exception) {
+                    throw IllegalStateException(arabicApiError(e,
+                        "تعذر حفظ تعديل المنشور؛ تحقق من الاتصال وحاول مجددًا."))
+                }
+                val updated = response.optJSONObject("post")
+                    ?: JSONObject(target.toString()).put("text", newText)
+                        .put("editedAt", System.currentTimeMillis())
+                posts = replacePostInList(posts, updated)
+                ownPosts = replacePostInList(ownPosts, updated)
+                publicPosts = replacePostInList(publicPosts, updated)
+                featureMessage = "تم حفظ تعديل المنشور"
+            }
+        )
+    }
+    if (showSchedulePicker) {
+        AttaSchedulePickerDialog(
+            initialPublishAtMillis = scheduledPublishAt,
+            onDismiss = { showSchedulePicker = false },
+            onPick = { publishAt ->
+                scheduledPublishAt = publishAt
+                showSchedulePicker = false
+            }
+        )
+    }
+    if (showScheduledPosts) {
+        AttaScheduledPostsDialog(
+            scheduled = scheduledPosts,
+            loading = scheduledLoading,
+            failure = scheduledFailure,
+            onDismiss = { showScheduledPosts = false },
+            onRefresh = { scope.launch { refreshScheduledPosts() } },
+            onCancel = { postId ->
+                try {
+                    post("/api/scheduled-post-cancel", JSONObject().put("postId", postId))
+                } catch (e: Exception) {
+                    throw IllegalStateException(arabicApiError(e,
+                        "تعذر إلغاء جدولة المنشور؛ تحقق من الاتصال وحاول مجددًا."))
+                }
+                scheduledPosts = scheduledPosts.filter { it.id != postId }
+            }
+        )
+    }
     if (confirmPostDelete.isNotBlank()) AlertDialog(
         onDismissRequest = { confirmPostDelete = "" }, containerColor = Panel,
         title = { Text(AttaLocale.tr("حذف المنشور؟"), color = GoldLight) },
@@ -3337,10 +3474,19 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                             Box(Modifier.padding(horizontal = 6.dp)) {
                                                 GoldPublishButton(!busy && (draft.isNotBlank() || pickedUri != null ||
                                                     youtubePostDraftId.isNotBlank() || mushafPostDraft != null ||
-                                                    pollDraft != null)) {
+                                                    pollDraft != null),
+                                                    label = if (scheduledPublishAt != null) "نشر مجدول" else "نشر") {
                                                 task {
                                                     var image = ""; var video = ""
                                                     var postText = draft
+                                                    val publishAt = scheduledPublishAt
+                                                    if (publishAt != null) {
+                                                        val scheduleErr = scheduleError(publishAt,
+                                                            System.currentTimeMillis())
+                                                        require(scheduleErr == null) {
+                                                            scheduleErr ?: "موعد الجدولة غير صالح."
+                                                        }
+                                                    }
                                                     val sharedMushaf = mushafPostDraft
                                                     val sharedYoutube = youtubePostDraftId
                                                     require(sharedYoutube.isBlank() || (sharedMushaf == null && pickedUri == null)) {
@@ -3378,14 +3524,22 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                                     val postPayload = JSONObject().put("text", postText)
                                                         .put("image", image).put("video", video)
                                                     attachedPoll?.let { postPayload.put("poll", it.toJson()) }
+                                                    if (publishAt != null) postPayload.put("publishAt", publishAt)
                                                     post("/api/posts", postPayload)
                                                     // لا تُمسح المسودة والاستطلاع إلا بعد نجاح النشر فعليًا؛
                                                     // عند أي خطأ يبقيان كما هما لإعادة المحاولة.
                                                     sharedMushaf?.discard(); mushafPostDraft = null
                                                     youtubePostDraftId = ""; youtubePostDraftTitle = ""; youtubePostDraftIsShort = false
                                                     pollDraft = null
+                                                    scheduledPublishAt = null
                                                     postDraftKey(draftOwner)?.let { prefs.edit().remove(it).apply() }
-                                                    draft = ""; pickedUri = null; load("الرئيسية")
+                                                    draft = ""; pickedUri = null
+                                                    if (publishAt != null) {
+                                                        featureMessage = "تمت جدولة المنشور للنشر في " +
+                                                            scheduleLabel(publishAt)
+                                                        scope.launch { refreshScheduledPosts() }
+                                                    }
+                                                    load("الرئيسية")
                                                     homeScrollTarget = 1
                                                     homeFirstPostRequest++
 
@@ -3422,6 +3576,14 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                                 onRemove = { pollDraft = null }
                                             )
                                         }
+                                        scheduledPublishAt?.let { publishAt ->
+                                            AttaSchedulePreview(
+                                                publishAtMillis = publishAt,
+                                                enabled = !busy,
+                                                onChange = { showSchedulePicker = true },
+                                                onClear = { scheduledPublishAt = null }
+                                            )
+                                        }
                                         if (showPollComposer) {
                                             AttaPollComposerDialog(
                                                 initial = pollDraft,
@@ -3441,16 +3603,25 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                             ComposerAction("smile", "مشاركة مشاعر", Color(0xFFF7B928)) {
                                                 featureMessage = "مشاركة المشاعر كمنشور خاص لم تُفعّل بعد."
                                             }
+                                            ComposerAction("clock", "جدولة", Color(0xFF1877F2)) {
+                                                if (!busy) showSchedulePicker = true
+                                            }
+                                            ComposerAction("bookmark", "منشوراتي المجدولة", Color(0xFF1877F2)) {
+                                                showScheduledPosts = true
+                                                scope.launch { refreshScheduledPosts() }
+                                            }
                                         }
                                     }
                                 }
 
                             }
-                            items(if (tab == "استكشاف" && search.isNotBlank()) posts.filter { p ->
+                            val visibleFeedPosts = visiblePostsForTab(
+                                posts, locallyHiddenPostIds, tab == "الرئيسية")
+                            items(if (tab == "استكشاف" && search.isNotBlank()) visibleFeedPosts.filter { p ->
                                 p.optString("text").contains(search.trim(), ignoreCase = true) ||
                                 p.optString("author").contains(search.trim(), ignoreCase = true) ||
                                 (p.optJSONObject("authorInfo")?.name() ?: "").contains(search.trim(), ignoreCase = true)
-                            } else posts, key = { it.optString("id", it.hashCode().toString()) }) { p ->
+                            } else visibleFeedPosts, key = { it.optString("id", it.hashCode().toString()) }) { p ->
                                 val author = p.optJSONObject("authorInfo") ?: JSONObject()
                                 val postId = p.optString("id")
                                 var comment by remember(postId) { mutableStateOf("") }
@@ -3483,7 +3654,12 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                         Column(Modifier.weight(1f)) {
                                             Text(author.name().ifBlank { p.optString("author") }, color = GoldLight,
                                                 fontWeight = FontWeight.Bold, modifier = Modifier.clickable { openPublicProfile(p.optString("author")) })
-                                            if (p.optBoolean("pinned")) AttaPinnedBadge()
+                                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                if (p.optBoolean("pinned")) AttaPinnedBadge()
+                                                if (postWasEdited(p)) AttaEditedBadge()
+                                                if (postHiddenByMe(p) || postId in locallyHiddenPostIds)
+                                                    AttaHiddenBadge()
+                                            }
                                         }
                                         Box {
                                             IconButton(onClick = { postMenuExpanded = true }) {
@@ -3504,6 +3680,12 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                                     })
                                                 }
                                                 if (isMyPost && postId.isNotBlank()) {
+                                                    DropdownMenuItem(text = {
+                                                        Text(AttaLocale.tr("تعديل المنشور"), color = GoldLight)
+                                                    }, onClick = {
+                                                        postMenuExpanded = false
+                                                        editingPost = p
+                                                    })
                                                     val pinnedNow = p.optBoolean("pinned")
                                                     DropdownMenuItem(text = {
                                                         Text(AttaLocale.tr(if (pinnedNow) "إلغاء تثبيت المنشور" else "تثبيت المنشور"), color = GoldLight)
@@ -3520,6 +3702,38 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                                             featureMessage = if (pinnedNow) "أُلغي تثبيت المنشور"
                                                                 else "تم تثبيت المنشور"
                                                             load(tab)
+                                                        }
+                                                    })
+                                                }
+                                                if (!isMyPost && postId.isNotBlank()) {
+                                                    val hiddenNow = postHiddenByMe(p) ||
+                                                        postId in locallyHiddenPostIds
+                                                    DropdownMenuItem(text = {
+                                                        Text(AttaLocale.tr(if (hiddenNow) "إظهار المنشور"
+                                                            else "إخفاء المنشور"), color = GoldLight)
+                                                    }, onClick = {
+                                                        postMenuExpanded = false
+                                                        task {
+                                                            try {
+                                                                post("/api/post-hide", JSONObject()
+                                                                    .put("postId", postId)
+                                                                    .put("hidden", !hiddenNow))
+                                                            } catch (e: Exception) {
+                                                                throw IllegalStateException(arabicApiError(e,
+                                                                    if (hiddenNow) "تعذر إظهار المنشور؛ تحقق من الاتصال وحاول مجددًا."
+                                                                    else "تعذر إخفاء المنشور؛ تحقق من الاتصال وحاول مجددًا."))
+                                                            }
+                                                            locallyHiddenPostIds = if (hiddenNow)
+                                                                locallyHiddenPostIds - postId
+                                                            else locallyHiddenPostIds + postId
+                                                            posts = posts.map {
+                                                                if (it.optString("id") == postId)
+                                                                    postWithHiddenFlag(it, !hiddenNow)
+                                                                else it
+                                                            }
+                                                            featureMessage = if (hiddenNow)
+                                                                "أُظهر المنشور من جديد"
+                                                            else "أُخفي المنشور ولن يظهر في الرئيسية"
                                                         }
                                                     })
                                                 }
@@ -3654,7 +3868,10 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                     p.optJSONObject("sharedPost")?.let { shared ->
                                         val visibleSharedText = visibleYoutubePostText(visibleMushafPostText(shared.optString("text"), BASE))
                                         if (visibleSharedText.isNotBlank()) PostTextContent(visibleSharedText, color = GoldLight)
-                                        if (shared.optBoolean("pinned")) AttaPinnedBadge()
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            if (shared.optBoolean("pinned")) AttaPinnedBadge()
+                                            if (postWasEdited(shared)) AttaEditedBadge()
+                                        }
                                         AttaPollCard(
                                             postId = shared.optString("id"),
                                             poll = shared.optJSONObject("poll"),
@@ -3767,7 +3984,19 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                                     .put("commentId", commentId).put("text", message))
                                                 load(tab)
                                             },
-                                            onProfile = { user -> showComments = false; openPublicProfile(user) }
+                                            onProfile = { user -> showComments = false; openPublicProfile(user) },
+                                            canPinComments = isMyPost,
+                                            onPinComment = { commentId, pinned ->
+                                                try {
+                                                    post("/api/post-comment-pin", JSONObject()
+                                                        .put("postId", postId)
+                                                        .put("commentId", commentId)
+                                                        .put("pinned", pinned))
+                                                } catch (e: Exception) {
+                                                    throw IllegalStateException(arabicApiError(e,
+                                                        "تعذر تغيير تثبيت التعليق؛ تحقق من الاتصال وحاول مجددًا."))
+                                                }
+                                            }
                                         )
                                     }
                                 }
@@ -4506,6 +4735,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                         Text(profile.name(), color = GoldLight, fontWeight = FontWeight.Bold,
                                             modifier = Modifier.weight(1f))
                                         if (post.optBoolean("pinned")) AttaPinnedBadge()
+                                        if (postWasEdited(post)) AttaEditedBadge()
                                     }
                                     val ownText = visibleYoutubePostText(visibleMushafPostText(post.optString("text"), BASE))
                                     if (ownText.isNotBlank()) PostTextContent(ownText)
@@ -4523,6 +4753,10 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                         val ownPostId = post.optString("id")
                                         val ownPinned = post.optBoolean("pinned")
+                                        TextButton(onClick = { editingPost = post },
+                                            enabled = !busy && ownPostId.isNotBlank()) {
+                                            Text("تعديل المنشور", color = GoldLight)
+                                        }
                                         TextButton(onClick = {
                                             task {
                                                 try {
@@ -4605,7 +4839,28 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                         onFriendAction = { action -> updateFriend(profilePeer, action) },
                         onVoiceCall = { openCall(profilePeer, "audio") },
                         onVideoCall = { openCall(profilePeer, "video") },
-                        onReport = { kind, id -> reportReason = ""; reportTarget = kind to id }
+                        onReport = { kind, id -> reportReason = ""; reportTarget = kind to id },
+                        onUnhidePost = { postId ->
+                            task {
+                                try {
+                                    post("/api/post-hide", JSONObject()
+                                        .put("postId", postId).put("hidden", false))
+                                } catch (e: Exception) {
+                                    throw IllegalStateException(arabicApiError(e,
+                                        "تعذر إظهار المنشور؛ تحقق من الاتصال وحاول مجددًا."))
+                                }
+                                locallyHiddenPostIds = locallyHiddenPostIds - postId
+                                publicPosts = publicPosts.map {
+                                    if (it.optString("id") == postId)
+                                        postWithHiddenFlag(it, false) else it
+                                }
+                                posts = posts.map {
+                                    if (it.optString("id") == postId)
+                                        postWithHiddenFlag(it, false) else it
+                                }
+                                featureMessage = "أُظهر المنشور من جديد"
+                            }
+                        }
                     )
                 }
             }
@@ -4644,10 +4899,11 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                         },
                         onClose = { youtubePlayRequested = false; activeYoutubePostId = "" },
                         onExpand = { navigate("يوتيوب") }
-                    ) { onMiniDrag, stretchToFill ->
+                    ) { onMiniDrag, stretchToFill, showControls, onRotate ->
                         YouTubePlayer(youtubeId, onMiniDrag = onMiniDrag,
                             autoPlay = swipeActive, verticalSwipeDrag = swipeActive,
-                            stretchToFill = stretchToFill)
+                            stretchToFill = stretchToFill, showControls = showControls,
+                            onRotateRequest = onRotate)
                     }
                 }
             }

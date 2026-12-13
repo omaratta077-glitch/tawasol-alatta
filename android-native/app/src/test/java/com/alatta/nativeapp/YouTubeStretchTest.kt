@@ -38,7 +38,7 @@ class YouTubeStretchTest {
         assertTrue(stretched.contains("modestbranding:1"))
         assertTrue(stretched.contains("iv_load_policy:3"))
         assertTrue(stretched.contains("fs:0"))
-        assertTrue(stretched.contains("body.stretch #controls{display:flex}"))
+        assertTrue(stretched.contains("body.controls #controls{display:flex}"))
         assertTrue(stretched.contains("id=\"playBtn\""))
         assertTrue(stretched.contains("id=\"seek\""))
         assertTrue(stretched.contains("seekTo(target,true)"))
@@ -59,5 +59,36 @@ class YouTubeStretchTest {
         val plain = AttaFreshYouTubeHtml.create("dQw4w9WgXcQ", autoPlay = true)
         assertTrue(plain.contains("window.__attaStretch=0===1"))
         assertFalse(plain.contains("window.__attaStretch=1===1"))
+        assertTrue(plain.contains("window.__attaControls=0===1"))
+    }
+
+    @Test fun rotateButtonLivesInBottomControlsAndTogglesOrientation() {
+        // من الطولي للعرض، ومن العرض رجوعًا للطولي بالزر نفسه.
+        assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
+            attaRotateTargetOrientation(isLandscape = false))
+        assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
+            attaRotateTargetOrientation(isLandscape = true))
+
+        val html = AttaFreshYouTubeHtml.create(
+            "dQw4w9WgXcQ", autoPlay = true, stretchToFill = true, showControls = true)
+        assertTrue(html.contains("window.__attaControls=1===1"))
+        assertTrue(html.contains("window.attaSetControls"))
+        // زر التدوير داخل شريط التحكم السفلي بجانب التشغيل والتقدم والوقت،
+        // لا فوق الفيديو، ويبقى الشريط ظاهرًا أفقيًا (body.controls لا stretch).
+        val controls = html.substringAfter("id=\"controls\"")
+            .substringBefore("</div>")
+        assertTrue(controls.contains("id=\"playBtn\""))
+        assertTrue(controls.contains("id=\"seek\""))
+        assertTrue(controls.contains("id=\"time\""))
+        assertTrue(controls.contains("id=\"rotateBtn\""))
+        assertTrue(controls.contains("تدوير الشاشة بالعرض"))
+        assertTrue(html.contains("body.controls #controls{display:flex}"))
+        assertFalse(html.contains("body.stretch #controls"))
+        assertTrue(html.contains("emit('ROTATE')"))
+        assertTrue(html.contains("الرجوع للوضع الطولي"))
+        // عامل تصغير واجهة يوتيوب 3 والفيديو 60% طوليًا بلا تغيير.
+        assertTrue(html.contains("width:300%!important;height:300%!important"))
+        assertTrue(html.contains("transform:scale(0.333333)"))
+        assertTrue(html.contains("window.innerHeight*0.6"))
     }
 }

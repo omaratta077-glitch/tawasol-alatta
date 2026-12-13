@@ -60,14 +60,25 @@ internal fun attaYouTubeStretchFactor(width: Float, height: Float): Float {
     return (height * 0.6f / (width * 9f / 16f)).coerceAtLeast(1f)
 }
 
+/**
+ * زر تدوير الشاشة في شريط التحكم السفلي: من الطولي يفرض الأفقي،
+ * ومن الأفقي يفرض الطولي، حتى يقدر عمر يرجع من العرض بالزر نفسه.
+ * تُستعاد الاتجاهات الطبيعية (UNSPECIFIED) عند الإغلاق/التصغير/PiP.
+ */
+internal fun attaRotateTargetOrientation(isLandscape: Boolean): Int =
+    if (isLandscape) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+
 /** مشغّل مستقل يستخدم YouTube IFrame API الرسمي فقط. لا يفتح صفحة العطا أو جسر YouTube القديم. */
 internal object AttaFreshYouTubeHtml {
-    fun create(id: String, autoPlay: Boolean = false, stretchToFill: Boolean = false): String {
+    fun create(id: String, autoPlay: Boolean = false, stretchToFill: Boolean = false,
+        showControls: Boolean = false): String {
         require(Regex("[A-Za-z0-9_-]{11}").matches(id))
         // Stable app-owned origin, independent from the Cloudflare website.
         val origin = "https://appassets.androidplatform.net"
         val autoPlayFlag = if (autoPlay) 1 else 0
         val stretchFlag = if (stretchToFill) 1 else 0
+        val controlsFlag = if (showControls) 1 else 0
         return """
 <!doctype html><html lang="ar" dir="rtl"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
@@ -94,12 +105,17 @@ html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}
 body.stretch #stage{inset:auto;left:0;top:50%;width:100%;height:56.25vw;transform-origin:center center}
 #tap{position:absolute;inset:0;z-index:3;background:transparent}
 #controls{display:none;position:absolute;left:12px;right:12px;bottom:14px;z-index:4;direction:ltr;align-items:center;gap:8px;padding:6px 10px;border-radius:12px;background:rgba(0,0,0,.45);color:#fff;font:12px system-ui,sans-serif}
-body.stretch #controls{display:flex}
+/* شريط التحكم السفلي يظهر في شاشة السحب طوليًا وأفقيًا معًا حتى
+   يبقى زر التدوير ظاهرًا في العرض للرجوع للطولي؛ لا يظهر في
+   المصغّر/PiP/منشورات الموجز. */
+body.controls #controls{display:flex}
 #playBtn{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:12px;line-height:1}
+#rotateBtn{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:rgba(24,119,242,.85);color:#fff;display:flex;align-items:center;justify-content:center;padding:0}
+#rotateBtn svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #seek{flex:1;min-width:0;accent-color:#f03}
 #time{flex:none;font-variant-numeric:tabular-nums;white-space:nowrap}
 </style></head><body><div id="stage"><div id="player"></div></div><div id="tap"></div>
-<div id="controls"><button id="playBtn" type="button" aria-label="تشغيل أو إيقاف">▶</button><input id="seek" type="range" min="0" max="0" step="0.1" value="0" aria-label="تقديم الفيديو"><span id="time">0:00 / 0:00</span></div>
+<div id="controls"><button id="playBtn" type="button" aria-label="تشغيل أو إيقاف">▶</button><input id="seek" type="range" min="0" max="0" step="0.1" value="0" aria-label="تقديم الفيديو"><span id="time">0:00 / 0:00</span><button id="rotateBtn" type="button" aria-label="تدوير الشاشة بالعرض" title="تدوير الشاشة بالعرض"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button></div>
 <script>
 'use strict';
 (function(){
@@ -140,6 +156,12 @@ body.stretch #controls{display:flex}
    }catch(_){}
  };
  window.__attaStretch=$stretchFlag===1;
+ window.__attaControls=$controlsFlag===1;
+ window.attaSetControls=function(enabled){
+   window.__attaControls=!!enabled;
+   document.body.classList.toggle('controls',window.__attaControls);
+ };
+ window.attaSetControls(window.__attaControls);
  window.attaApplyStretch=function(){
    const stage=document.getElementById('stage');
    if(!stage)return;
@@ -151,6 +173,13 @@ body.stretch #controls{display:flex}
      document.body.classList.remove('stretch');
      stage.style.transform='';
    }
+   const rotateBtn=document.getElementById('rotateBtn');
+   if(rotateBtn){
+     const landscape=window.innerWidth>window.innerHeight;
+     const label=landscape?'الرجوع للوضع الطولي':'تدوير الشاشة بالعرض';
+     rotateBtn.setAttribute('aria-label',label);
+     rotateBtn.setAttribute('title',label);
+   }
  };
  window.attaSetStretch=function(enabled){
    window.__attaStretch=!!enabled;
@@ -160,6 +189,7 @@ body.stretch #controls{display:flex}
  window.attaApplyStretch();
  document.getElementById('tap').addEventListener('click',window.attaToggle);
  document.getElementById('playBtn').addEventListener('click',window.attaToggle);
+ document.getElementById('rotateBtn').addEventListener('click',function(){emit('ROTATE')});
  const seekEl=document.getElementById('seek');
  seekEl.addEventListener('input',function(){window.__attaScrubbing=true;refreshControls()});
  seekEl.addEventListener('change',function(){
@@ -213,7 +243,11 @@ internal fun AttaFreshYouTubePlayer(
     autoPlay: Boolean = false,
     verticalSwipeDrag: Boolean = false,
     // تمديد رأسي لـ60% من الشاشة الطولية بلا قصّ (شاشة السحب فقط، بطلب عمر).
-    stretchToFill: Boolean = false
+    stretchToFill: Boolean = false,
+    // شريط التحكم السفلي (تشغيل/تقدم/وقت/تدوير) في شاشة السحب فقط،
+    // طوليًا وأفقيًا؛ زر التدوير يطلب تبديل الاتجاه من المضيف.
+    showControls: Boolean = false,
+    onRotateRequest: (() -> Unit)? = null
 ) {
     val safeId = id.takeIf { Regex("[A-Za-z0-9_-]{11}").matches(it) } ?: return
     val context = LocalContext.current
@@ -222,12 +256,14 @@ internal fun AttaFreshYouTubePlayer(
     var error by remember { mutableStateOf("") }
     var reload by remember { mutableIntStateOf(0) }
     val changed by rememberUpdatedState(onPlaybackChanged)
+    val rotateRequested by rememberUpdatedState(onRotateRequest)
     val chrome = remember(context, composeView) {
         AttaYoutubeFullscreenChrome(context, hostWindow = {
             (composeView.parent as? DialogWindowProvider)?.window
         }) { event ->
             when {
                 event == "FRAME_LOADED" -> { ready = true; error = "" }
+                event == "ROTATE" -> rotateRequested?.invoke()
                 event == "PLAYING" -> changed?.invoke(true)
                 event == "PAUSED" || event == "ENDED" -> changed?.invoke(false)
                 event.startsWith("PLAYER_ERROR:") -> {
@@ -280,7 +316,7 @@ internal fun AttaFreshYouTubePlayer(
     LaunchedEffect(web, reload) {
         loadedVideoId = safeId
         ready = false; error = ""
-        web.loadDataWithBaseURL("https://appassets.androidplatform.net/", AttaFreshYouTubeHtml.create(safeId, autoPlay, stretchToFill), "text/html", "UTF-8", null)
+        web.loadDataWithBaseURL("https://appassets.androidplatform.net/", AttaFreshYouTubeHtml.create(safeId, autoPlay, stretchToFill, showControls), "text/html", "UTF-8", null)
         kotlinx.coroutines.delay(18000)
         if (!ready && error.isBlank()) error = "استغرق تجهيز YouTube وقتًا أطول من المعتاد."
     }
@@ -294,6 +330,11 @@ internal fun AttaFreshYouTubePlayer(
     // فلا تنقطع إعادة التشغيل؛ نفس المشغّل يبقى مركّبًا.
     LaunchedEffect(web, stretchToFill, ready) {
         web.evaluateJavascript("window.attaSetStretch(${if (stretchToFill) "true" else "false"});", null)
+    }
+    // إظهار/إخفاء شريط التحكم السفلي عند التصغير/PiP من دون إعادة تحميل،
+    // فلا تنقطع إعادة التشغيل ولا يتغير عامل تصغير واجهة يوتيوب.
+    LaunchedEffect(web, showControls, ready) {
+        web.evaluateJavascript("window.attaSetControls(${if (showControls) "true" else "false"});", null)
     }
     LaunchedEffect(web, autoPlay, ready) {
         web.settings.mediaPlaybackRequiresUserGesture = !autoPlay
@@ -403,9 +444,11 @@ internal fun attaYouTubeVideoIdFromUrl(value: String): String? {
  * بطلب عمر: في الوضع الطولي يتمدد الفيديو رأسيًا ليغطي 60% من
  * ارتفاع الشاشة متمركزًا، بعرض كامل دون قصّ الجوانب، وخلفه صورة
  * مصغّرة مموّهة تظهر في الشريطين فوقه وتحته وأثناء سحب التنقل.
- * أيقونات ونصوص يوتيوب مخفية، والتحكم بسيط غير ممدد أسفل الشاشة،
- * ولا عنوان ولا اسم قناة من التطبيق، ولا أي زر فوق الفيديو بطلب
- * عمر؛ الخروج بزر الرجوع. في الوضع الأفقي لا
+ * أيقونات ونصوص يوتيوب مخفية، والتحكم بسيط غير ممدد أسفل الشاشة
+ * وفيه زر تدوير الشاشة بالعرض بجانب التشغيل وشريط التقدم والوقت
+ * (ظاهر طوليًا وأفقيًا للرجوع للطولي)، ولا عنوان ولا اسم قناة من
+ * التطبيق، ولا أي زر فوق الفيديو بطلب عمر؛ الخروج بزر الرجوع.
+ * في الوضع الأفقي لا
  * تمديد: 16:9 في المنتصف فوق الخلفية المموّهة كما كان.
  * السحب لأعلى ينتقل للفيديو التالي ولأسفل للسابق (مثل تمرير الموقع
  * scroll-snap)، سواء بدأ السحب فوق الفيديو نفسه أو فوق الخلفية المموّهة.
@@ -426,7 +469,8 @@ internal fun AttaYouTubeSwipeStage(
     onSelect: (AttaYouTubeSwipeVideo) -> Unit,
     onClose: () -> Unit,
     onExpand: () -> Unit,
-    player: @Composable (onDrag: (Float, Float) -> Unit, stretchToFill: Boolean) -> Unit
+    player: @Composable (onDrag: (Float, Float) -> Unit, stretchToFill: Boolean,
+        showControls: Boolean, onRotate: () -> Unit) -> Unit
 ) {
     val index = videos.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
     val current = videos.getOrNull(index)
@@ -436,14 +480,22 @@ internal fun AttaYouTubeSwipeStage(
     var lastDragAt by remember { mutableLongStateOf(0L) }
     var swipeLockUntil by remember { mutableLongStateOf(0L) }
     val context = LocalContext.current
-    // لا زر تدوير فوق الفيديو بطلب عمر؛ تبقى استعادة الاتجاه الطبيعي
+    // زر التدوير في شريط التحكم السفلي لا فوق الفيديو بطلب عمر؛
+    // يبدّل فعليًا بين الطولي والأفقي، وتُستعاد الاتجاهات الطبيعية
     // عند الإغلاق أو التصغير أو PiP حتى لا يعلق التطبيق أفقيًا أبدًا.
     var forcedOrientation by remember { mutableStateOf<Int?>(null) }
+    val isLandscapeNow = LocalConfiguration.current.orientation ==
+        android.content.res.Configuration.ORIENTATION_LANDSCAPE
     fun restoreOrientation() {
         if (forcedOrientation != null) {
             context.mediaActivity()?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             forcedOrientation = null
         }
+    }
+    fun toggleOrientation() {
+        val target = attaRotateTargetOrientation(isLandscapeNow)
+        forcedOrientation = target
+        context.mediaActivity()?.requestedOrientation = target
     }
     LaunchedEffect(swipeActive, pipMode) {
         if (!swipeActive || pipMode) restoreOrientation()
@@ -541,7 +593,8 @@ internal fun AttaYouTubeSwipeStage(
                 else -> Modifier.fillMaxWidth().padding(top = 28.dp)
             }
         ) {
-            player(if (swipeActive) onWebDrag else containerDrag ?: { _, _ -> }, stretchToFill)
+            player(if (swipeActive) onWebDrag else containerDrag ?: { _, _ -> }, stretchToFill,
+                swipeActive && !pipMode, ::toggleOrientation)
         }
         if (!swipeActive && !pipMode) {
             Row(

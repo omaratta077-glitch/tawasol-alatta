@@ -79,6 +79,7 @@ internal fun SiteIcon(
         "image" -> R.drawable.atta_ic_image
         "video" -> R.drawable.atta_ic_video
         "chart" -> R.drawable.atta_ic_chart
+        "clock" -> R.drawable.atta_ic_clock
         "smile" -> R.drawable.atta_ic_smile
         "send" -> R.drawable.atta_ic_send
         "chevron-left" -> R.drawable.atta_ic_chevron_left

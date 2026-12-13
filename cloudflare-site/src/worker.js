@@ -1246,6 +1246,8 @@ export class SignalingRoom extends DurableObject {
     this.accountStatusBusy=new Set();
     this.watchRooms=new Map();this.watchMembers=new Map();this.watchRates=new Map();
     this.pollVoteRates=new Map();
+    this.postEditRates=new Map();
+    this.scheduledPublishPromise=null;
     this.watchLock=Promise.resolve();
   }
 
@@ -1387,6 +1389,71 @@ export class SignalingRoom extends DurableObject {
       await this.ctx.storage.delete(`pinnedPost:${author}`);
   }
 
+  async hiddenPostIds(username){
+    const list=await this.ctx.storage.get(`hiddenPosts:${username}`)||[];
+    return Array.isArray(list)?list.filter(id=>typeof id==="string"): [];
+  }
+
+  async scheduledIds(username){
+    const list=await this.ctx.storage.get(`scheduledPosts:${username}`)||[];
+    return Array.isArray(list)?list.filter(id=>typeof id==="string"): [];
+  }
+
+  // نشر المنشورات المجدولة المستحقة. تُستدعى كسولًا عند جلب الموجز، ومن
+  // scheduled() في export default عبر RPC مباشر على الـ Durable Object،
+  // فلا يوجد أي endpoint داخلي يمكن تزويره من الخارج. المجدولة مخزنة في
+  // scheduledPost:<id> خارج postIds، فلا تظهر ولا تُشعِر قبل وقتها.
+  async publishDueScheduledPosts(now=Date.now()){
+    if(this.scheduledPublishPromise)return this.scheduledPublishPromise;
+    const run=(async()=>{
+      if(await this.resetActive())return 0;
+      const rawIndex=await this.ctx.storage.get("scheduledIndex")||[];
+      const entries=(Array.isArray(rawIndex)?rawIndex:[]).filter(e=>
+        e && typeof e.id==="string" && typeof e.author==="string" && Number.isFinite(Number(e.publishAt)));
+      const due=entries.filter(e=>Number(e.publishAt)<=now)
+        .sort((a,b)=>Number(a.publishAt)-Number(b.publishAt));
+      if(!due.length){
+        if(entries.length!==(Array.isArray(rawIndex)?rawIndex.length:0))
+          await this.ctx.storage.put("scheduledIndex",entries);
+        return 0;
+      }
+      const dueIds=new Set(due.map(e=>e.id));
+      let published=0;
+      for(const entry of due){
+        const stored=await this.ctx.storage.get(`scheduledPost:${entry.id}`);
+        const ownerIds=await this.scheduledIds(entry.author);
+        if(ownerIds.includes(entry.id))
+          await this.ctx.storage.put(`scheduledPosts:${entry.author}`,ownerIds.filter(id=>id!==entry.id));
+        if(!stored || stored.author!==entry.author){
+          if(stored)await this.ctx.storage.delete(`scheduledPost:${entry.id}`);
+          continue;
+        }
+        const author=await this.user(stored.author);
+        if(!author || author.banned || author.disabled){
+          await this.ctx.storage.delete(`scheduledPost:${entry.id}`);
+          continue;
+        }
+        // إعادة تحقق أخيرة قبل النشر حتى لا ينشر إلغاءٌ متزامن المنشور.
+        if(!await this.ctx.storage.get(`scheduledPost:${entry.id}`))continue;
+        if(!await this.ctx.storage.get(`post:${entry.id}`)){
+          const post={...stored,createdAt:now};
+          delete post.publishAt;delete post.scheduled;
+          await this.ctx.storage.put(`post:${entry.id}`,post);
+          const ids=await this.ctx.storage.get("postIds")||[];
+          if(!ids.includes(entry.id)){ids.push(entry.id);await this.ctx.storage.put("postIds",ids.slice(-500));}
+          await this.enqueuePostNotifications(post);
+          published++;
+        }
+        await this.ctx.storage.delete(`scheduledPost:${entry.id}`);
+      }
+      await this.ctx.storage.put("scheduledIndex",entries.filter(e=>!dueIds.has(e.id)));
+      return published;
+    })();
+    this.scheduledPublishPromise=run;
+    try{return await run;}
+    finally{if(this.scheduledPublishPromise===run)this.scheduledPublishPromise=null;}
+  }
+
   async visiblePost(post,viewer,depth=0){
     if(!post || !await this.canSeeContent(viewer,post.author))return null;
     const out={...post,likes:[],comments:[],reactions:{}};
@@ -1394,6 +1461,9 @@ export class SignalingRoom extends DurableObject {
     const summary=this.pollSummary(post,viewer);
     if(summary)out.poll=summary;else delete out.poll;
     out.pinned=await this.ctx.storage.get(`pinnedPost:${post.author}`)===post.id;
+    out.editedAt=Number(post.editedAt)||null;
+    out.pinnedCommentId=typeof post.pinnedCommentId==="string"&&post.pinnedCommentId?post.pinnedCommentId:null;
+    out.hiddenByMe=viewer?(await this.hiddenPostIds(viewer)).includes(post.id):false;
     const identities=new Map(),commentPeople=new Map();
     const identity=async name=>{
       if(identities.has(name))return identities.get(name);
@@ -1411,19 +1481,21 @@ export class SignalingRoom extends DurableObject {
       out.reactions[kind]=[];
       for(const name of Array.isArray(names)?names:[]){const id=await identity(name);if(id)out.reactions[kind].push(id)}
     }
-    const commentView=async comment=>{
+    const commentView=async (comment,pinned=false)=>{
       const author=await identity(comment.author);if(!author)return null;
       // تحتاج معاينات الموجز إلى الأسماء، لا إلى نسخة مضمّنة من الصورة نفسها في
       // كل تعليق. تُحمّل الصور الكاملة في لوحة الأشخاص المقسمة إلى صفحات.
       if(!commentPeople.has(author))commentPeople.set(author,await this.interactionPerson(author,false));
-      return {...comment,author,authorInfo:commentPeople.get(author)};
+      return {...comment,author,authorInfo:commentPeople.get(author),pinned};
     };
     for(const comment of post.comments||[]){
-      const visible=await commentView(comment);if(!visible)continue;
+      const visible=await commentView(comment,comment.id===out.pinnedCommentId);if(!visible)continue;
       const replies=[];
       for(const reply of comment.replies||[]){const item=await commentView(reply);if(item)replies.push(item)}
       out.comments.push({...visible,replies});
     }
+    // التعليق المثبت أولًا دائمًا، وباقي التعليقات بترتيبها الأصلي.
+    out.comments.sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0));
     delete out.sharedPost;
     if(post.sharedPostId){
       const original=await this.ctx.storage.get(`post:${post.sharedPostId}`);
@@ -3429,6 +3501,24 @@ export class SignalingRoom extends DurableObject {
 
       if(!text && !image && !video && !poll)return j({ok:false,error:"اكتب منشورًا أو أضف صورة أو فيديو أو استطلاعًا"},400);
 
+      const now=Date.now();
+      let publishAt=null;
+      if(body.publishAt!==undefined && body.publishAt!==null){
+        if(typeof body.publishAt!=="number" || !Number.isInteger(body.publishAt))
+          return j({ok:false,error:"وقت الجدولة غير صحيح"},400);
+        publishAt=body.publishAt;
+        if(publishAt<now+60000 || publishAt>now+30*24*60*60*1000)
+          return j({ok:false,error:"وقت الجدولة يجب أن يكون بعد دقيقة على الأقل وخلال 30 يومًا"},400);
+      }
+      let scheduledUserIds=[];
+      if(publishAt){
+        scheduledUserIds=await this.scheduledIds(s.username);
+        if(scheduledUserIds.length>=20)
+          return j({ok:false,error:"وصلت إلى حد المنشورات المجدولة الأقصى (20 منشورًا)"},400);
+        // مدة الاستطلاع تبدأ من النشر لا من الجدولة.
+        if(poll)poll.endsAt+=publishAt-now;
+      }
+
       const id=crypto.randomUUID();
       const post={
         id,
@@ -3436,11 +3526,22 @@ export class SignalingRoom extends DurableObject {
         text,
         image,
         video,
-        createdAt:Date.now(),
+        createdAt:now,
         likes:[],
         comments:[],
         ...(poll?{poll}:{})
       };
+
+      if(publishAt){
+        post.publishAt=publishAt;post.scheduled=true;
+        await this.ctx.storage.put(`scheduledPost:${id}`,post);
+        await this.ctx.storage.put(`scheduledPosts:${s.username}`,[...scheduledUserIds,id]);
+        const index=await this.ctx.storage.get("scheduledIndex")||[];
+        index.push({id,publishAt,author:s.username});
+        await this.ctx.storage.put("scheduledIndex",index);
+        const visible=await this.visiblePost(post,s.username);
+        return j({ok:true,scheduled:true,publishAt,post:{...visible,publishAt,scheduled:true}});
+      }
 
       await this.ctx.storage.put(`post:${id}`,post);
 
@@ -3534,6 +3635,108 @@ export class SignalingRoom extends DurableObject {
       return j({ok:true,postId:id,pinned:body.pinned});
     }
 
+    if(url.pathname==="/api/post-edit" && request.method==="POST"){
+      const s=await this.session(String(body.token||""));
+      if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
+      const now=Date.now();
+      const recent=(this.postEditRates.get(s.username)||[]).filter(t=>now-t<60000);
+      if(recent.length>=20)return j({ok:false,error:"عدّلت مرات كثيرة بسرعة. انتظر قليلًا ثم حاول مجددًا"},429);
+      recent.push(now);this.postEditRates.set(s.username,recent);
+      if(typeof body.text!=="string")return j({ok:false,error:"نص المنشور غير صحيح"},400);
+      const text=body.text.trim();
+      if(text.length>50000)return j({ok:false,error:"المنشور يتجاوز 50000 حرف"},400);
+      const id=String(body.postId||"");
+      let post=await this.ctx.storage.get(`post:${id}`),scheduled=false;
+      if(!post){post=await this.ctx.storage.get(`scheduledPost:${id}`);scheduled=!!post;}
+      if(!post)return j({ok:false,error:"المنشور غير موجود"},404);
+      if(post.author!==s.username)return j({ok:false,error:"لا يمكنك تعديل منشور شخص آخر"},403);
+      if(post.archived)return j({ok:false,error:"لا يمكن تعديل منشور مؤرشف"},400);
+      if(!text && !post.image && !post.video && !post.poll && !post.sharedPostId)
+        return j({ok:false,error:"لا يمكن إفراغ المنشور من النص وهو بلا وسائط أو استطلاع"},400);
+      post.text=text;post.editedAt=now;
+      await this.ctx.storage.put(`${scheduled?"scheduledPost":"post"}:${id}`,post);
+      const visible=await this.visiblePost(post,s.username);
+      if(!visible)return j({ok:false,error:"المنشور غير متاح"},403);
+      return j({ok:true,post:scheduled?{...visible,publishAt:post.publishAt,scheduled:true}:visible});
+    }
+
+    if(url.pathname==="/api/post-hide" && request.method==="POST"){
+      const s=await this.session(String(body.token||""));
+      if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
+      if(typeof body.hidden!=="boolean")return j({ok:false,error:"حدد الإخفاء أو الإظهار"},400);
+      const id=String(body.postId||"");
+      if(!id)return j({ok:false,error:"المنشور غير محدد"},400);
+      const list=await this.hiddenPostIds(s.username);
+      if(body.hidden){
+        const post=await this.ctx.storage.get(`post:${id}`);
+        if(!post)return j({ok:false,error:"المنشور غير موجود"},404);
+        if(post.archived || !await this.canSeeContent(s.username,post.author))
+          return j({ok:false,error:"المنشور غير متاح"},403);
+        if(!list.includes(id) && list.length>=500)
+          return j({ok:false,error:"وصلت إلى حد الإخفاء الأقصى (500 منشور)"},400);
+        await this.ctx.storage.put(`hiddenPosts:${s.username}`,[...new Set([...list,id])]);
+      }else{
+        // الإظهار مسموح حتى لو حُذف المنشور، لتنظيف القائمة.
+        await this.ctx.storage.put(`hiddenPosts:${s.username}`,list.filter(x=>x!==id));
+      }
+      return j({ok:true,postId:id,hidden:body.hidden});
+    }
+
+    if(url.pathname==="/api/post-comment-pin" && request.method==="POST"){
+      const s=await this.session(String(body.token||""));
+      if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
+      if(typeof body.pinned!=="boolean")return j({ok:false,error:"حدد التثبيت أو إلغاءه"},400);
+      const id=String(body.postId||""),commentId=String(body.commentId||"");
+      const post=await this.ctx.storage.get(`post:${id}`);
+      if(!post)return j({ok:false,error:"المنشور غير موجود"},404);
+      if(post.author!==s.username)return j({ok:false,error:"لا يمكنك تثبيت تعليق على منشور شخص آخر"},403);
+      if(post.archived)return j({ok:false,error:"لا يمكن تثبيت تعليق على منشور مؤرشف"},400);
+      const comment=(post.comments||[]).find(c=>c.id===commentId);
+      if(!comment)return j({ok:false,error:"التعليق غير موجود"},404);
+      // تعليق مثبت واحد لكل منشور؛ التثبيت الجديد يستبدل القديم.
+      if(body.pinned)post.pinnedCommentId=commentId;
+      else if(post.pinnedCommentId===commentId)delete post.pinnedCommentId;
+      await this.ctx.storage.put(`post:${id}`,post);
+      return j({ok:true,postId:id,commentId,
+        pinned:post.pinnedCommentId===commentId,
+        pinnedCommentId:post.pinnedCommentId||null});
+    }
+
+    if(url.pathname==="/api/scheduled-posts" && request.method==="GET"){
+      const s=await this.session(url.searchParams.get("token")||"");
+      if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
+      await this.publishDueScheduledPosts();
+      const ids=await this.scheduledIds(s.username);
+      const posts=[],validIds=[];
+      for(const id of ids){
+        const stored=await this.ctx.storage.get(`scheduledPost:${id}`);
+        if(!stored || stored.author!==s.username)continue;
+        validIds.push(id);
+        const visible=await this.visiblePost(stored,s.username);
+        if(visible)posts.push({...visible,publishAt:stored.publishAt,scheduled:true});
+      }
+      if(validIds.length!==ids.length)
+        await this.ctx.storage.put(`scheduledPosts:${s.username}`,validIds);
+      posts.sort((a,b)=>Number(a.publishAt)-Number(b.publishAt));
+      return j({ok:true,posts});
+    }
+
+    if(url.pathname==="/api/scheduled-post-cancel" && request.method==="POST"){
+      const s=await this.session(String(body.token||""));
+      if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
+      const id=String(body.postId||"");
+      const stored=await this.ctx.storage.get(`scheduledPost:${id}`);
+      if(!stored)return j({ok:false,error:"المنشور المجدول غير موجود"},404);
+      if(stored.author!==s.username)return j({ok:false,error:"لا يمكنك إلغاء منشور مجدول لشخص آخر"},403);
+      await this.ctx.storage.delete(`scheduledPost:${id}`);
+      const ids=await this.scheduledIds(s.username);
+      await this.ctx.storage.put(`scheduledPosts:${s.username}`,ids.filter(x=>x!==id));
+      const index=await this.ctx.storage.get("scheduledIndex")||[];
+      await this.ctx.storage.put("scheduledIndex",
+        (Array.isArray(index)?index:[]).filter(e=>e?.id!==id));
+      return j({ok:true,postId:id,cancelled:true});
+    }
+
     if(url.pathname==="/api/user-mute" && request.method==="POST"){
       const s=await this.session(String(body.token||""));
       if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
@@ -3561,6 +3764,8 @@ export class SignalingRoom extends DurableObject {
       const s=await this.session(url.searchParams.get("token")||"");
       if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
 
+      // نشر كسول: أي مجدول حان وقته يدخل الموجز والإشعارات الآن.
+      await this.publishDueScheduledPosts();
       const ids=await this.ctx.storage.get("postIds")||[];
       const posts=[];
       const paged=url.searchParams.get("page")==="1";
@@ -3579,6 +3784,8 @@ export class SignalingRoom extends DurableObject {
       const saved=await this.ctx.storage.get(`saved:${s.username}`)||[];
       // الكتم يستبعد المكتومين من الموجز العام فقط؛ بروفايلهم الصريح (author=) يبقى متاحًا.
       const muted=author?[]:await this.mutedUsers(s.username);
+      // الإخفاء يستبعد المنشور من الموجز العام فقط؛ بروفايل المؤلف يبقى متاحًا.
+      const hidden=author?[]:await this.hiddenPostIds(s.username);
       const formatPost=async raw=>{
         const p=await this.visiblePost(raw,s.username);if(!p)return null;
         const reactionCounts={};
@@ -3619,7 +3826,7 @@ export class SignalingRoom extends DurableObject {
         scanned++;
         if(id===pinnedId)continue;
         const raw=await this.ctx.storage.get(`post:${id}`);
-        if(!raw || raw.archived===true || (author && raw.author!==author) || muted.includes(raw.author))continue;
+        if(!raw || raw.archived===true || (author && raw.author!==author) || muted.includes(raw.author) || hidden.includes(id))continue;
         const entry=await formatPost(raw);if(!entry)continue;
         posts.push(entry);
         if(paged && posts.length-pinnedCount>=limit)break;
@@ -3651,7 +3858,8 @@ export class SignalingRoom extends DurableObject {
         }
         return j({...result,people,total:list.length,nextOffset:offset+limit<list.length?offset+limit:null});
       }
-      const list=[...post.comments].reverse(),comments=[];
+      const list=[...post.comments.filter(c=>c.pinned),
+        ...post.comments.filter(c=>!c.pinned).reverse()],comments=[];
       for(const comment of list.slice(offset,offset+limit)){
         const replies=[];
         for(const reply of (comment.replies||[]).slice(-30))replies.push({...reply,authorInfo:await person(reply.author)});
@@ -3737,7 +3945,7 @@ export class SignalingRoom extends DurableObject {
           createdAt:list[list.length-1].createdAt});
       }
 
-      return j({ok:true,comment});
+      return j({ok:true,comment:{...comment,pinned:false}});
     }
 
     if(url.pathname==="/api/notifications" && request.method==="GET"){
@@ -5426,7 +5634,15 @@ const BRAND_ICONS={"/brand/icon-512.png": "iVBORw0KGgoAAAANSUhEUgAAAgAAAAIACAMAA
 export default {
   async scheduled(controller,env,ctx){
     // Cloudflare Cron only; never runs from a browser request.
-    if(controller.cron!=='*/5 * * * *'||env.CLOUD_CATALOG_AUTO_ENABLED!=='yes')return;
+    if(controller.cron!=='*/5 * * * *')return;
+    // نشر المنشورات المجدولة المستحقة عبر RPC مباشر على الـ Durable Object؛
+    // لا يوجد endpoint داخلي يمكن الوصول إليه أو تزويره من الخارج، ولا يرتبط
+    // هذا ببوابة كتالوج القنوات التالية.
+    ctx.waitUntil((async()=>{
+      const roomId=env.SIGNALING.idFromName("global-room");
+      await env.SIGNALING.get(roomId).publishDueScheduledPosts();
+    })().catch(err=>console.error("Scheduled posts publish failed",err)));
+    if(env.CLOUD_CATALOG_AUTO_ENABLED!=='yes')return;
     if(typeof env.PROBE_KEY!=='string'||env.PROBE_KEY.length<24)return;
     const id=env.CATALOG_REFRESH.idFromName('catalog-refresh');
     const request=new Request('https://internal.invalid/api/internal/catalog-update',{
@@ -5457,7 +5673,7 @@ export default {
       return Response.json({
         ok:true,
         app:"AL-ATTA",
-        version:"V13.98-Clean"
+        version:"V13.99-Features"
       });
     }
 

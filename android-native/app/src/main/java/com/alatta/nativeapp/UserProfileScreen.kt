@@ -43,7 +43,8 @@ internal fun PublicUserProfile(
     onFriendAction: (String) -> Unit,
     onVoiceCall: () -> Unit,
     onVideoCall: () -> Unit,
-    onReport: (String, String) -> Unit = { _, _ -> }
+    onReport: (String, String) -> Unit = { _, _ -> },
+    onUnhidePost: ((String) -> Unit)? = null
 ) {
     val user = profile?.optJSONObject("user") ?: JSONObject().put("username", username)
     val fullName = user.optString("fullName").ifBlank { user.optString("displayName").ifBlank { "مستخدم" } }
@@ -197,7 +198,17 @@ internal fun PublicUserProfile(
                 Column(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 5.dp)
                     .clip(RoundedCornerShape(15.dp)).background(profilePanel)
                     .border(1.dp, profileBorder, RoundedCornerShape(15.dp)).padding(13.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (postWasEdited(post)) AttaEditedBadge()
+                        if (postHiddenByMe(post)) AttaHiddenBadge()
+                    }
                     PostTextContent(post.optString("text"), modifier = Modifier.padding(bottom = 10.dp))
+                    if (postHiddenByMe(post) && onUnhidePost != null) {
+                        TextButton(onClick = { onUnhidePost(post.optString("id")) }) {
+                            Text(AttaLocale.tr("إظهار المنشور"), color = profileBlue,
+                                fontWeight = FontWeight.Bold)
+                        }
+                    }
                     MushafPostActions(post.optString("text"))
                     TextButton(onClick = { onReport("post", post.optString("id")) }) { Text(AttaLocale.tr("إبلاغ عن المنشور أو تعليقاته"), color = profileBlue) }
                     val photo = media(post.optString("image"))

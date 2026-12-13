@@ -20,18 +20,29 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDefaults
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -51,6 +62,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -63,19 +75,28 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
 import java.time.Instant
+import java.time.LocalDate
 import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * مزايا المنشورات: استطلاعات الرأي، التثبيت، كتم المؤلف، نسخ/مشاركة الرابط،
- * ومسودة نص المنشور. الهوية هنا سوداء/ذهبية صراحة كما طلبت الحزمة،
+ * مسودة نص المنشور، تعديل/إخفاء المنشور، تثبيت التعليق، وجدولة النشر.
+ * الهوية زرقاء/بيضاء موحدة مع الموقع (الأزرق الأساسي #1877F2)،
  * ولا تعتمد على ألوان الثيم العام المتغيرة في MainActivity.
  */
-private val PollBlack = Color(0xFF111111)
-private val PollPanel = Color(0xFF1B1B1B)
-private val PollGold = Color(0xFFD4AF37)
-private val PollGoldLight = Color(0xFFF3D27A)
-private val PollMuted = Color(0xFFB8B0A0)
-private val PollError = Color(0xFFFF8A80)
+private val AttaSurface = Color(0xFFFFFFFF)
+private val AttaPanel = Color(0xFFF0F2F5)
+private val AttaBlue = Color(0xFF1877F2)
+private val AttaBlueDark = Color(0xFF0B5ED7)
+private val AttaBlueSoft = Color(0xFFE7F0FE)
+private val AttaText = Color(0xFF050505)
+private val AttaMuted = Color(0xFF65676B)
+private val AttaBorder = Color(0xFFCED0D4)
+private val AttaError = Color(0xFFE41E3F)
 
 internal const val POST_SHARE_BASE = "https://tawasol-alatta.omaratta077-4fd.workers.dev"
 
@@ -239,6 +260,135 @@ internal fun parseMutedUsers(response: JSONObject?): Set<String> {
     }.toSet()
 }
 
+
+// ---------------------------------------------------------------------------
+// تعديل/إخفاء المنشور، تثبيت التعليق، جدولة النشر (منطق نقي قابل للاختبار)
+// ---------------------------------------------------------------------------
+
+/** أي طابع زمني من الخادم: مللي ثانية أو ثوانٍ أو ISO-8601 أو نص رقمي. */
+internal fun parseTimestampMillis(raw: Any?): Long = parsePollEndsAt(raw)
+
+/** المنشور المعدَّل يحمل editedAt؛ قد يصل طابعًا زمنيًا أو true من خادم أقدم. */
+internal fun postWasEdited(post: JSONObject?): Boolean {
+    val raw = post?.opt("editedAt") ?: return false
+    return raw == true || parseTimestampMillis(raw) > 0
+}
+
+internal fun postHiddenByMe(post: JSONObject?): Boolean =
+    post?.optBoolean("hiddenByMe") == true
+
+internal fun commentIsPinned(comment: JSONObject?): Boolean =
+    comment?.optBoolean("pinned") == true
+
+/**
+ * تحقق نص التعديل قبل الإرسال. إفراغ النص مسموح فقط إن بقي محتوى آخر
+ * (وسائط/استطلاع) حتى لا يتحول المنشور إلى فراغ كامل.
+ */
+internal fun editedPostError(text: String, hasOtherContent: Boolean): String? = when {
+    text.isBlank() && !hasOtherContent -> "اكتب نص المنشور أولًا؛ لا يمكن حفظ منشور فارغ."
+    text.length > 50_000 -> "نص المنشور طويل جدًا؛ اختصره إلى 50000 حرف أو أقل."
+    else -> null
+}
+
+/** استبدال نسخة المنشور المعدَّلة في القائمة محليًا من دون إعادة تحميل الموجز. */
+internal fun replacePostInList(posts: List<JSONObject>, updated: JSONObject): List<JSONObject> {
+    val id = updated.optString("id")
+    if (id.isBlank()) return posts
+    return posts.map { if (it.optString("id") == id) updated else it }
+}
+
+internal fun removePostFromList(posts: List<JSONObject>, postId: String): List<JSONObject> =
+    posts.filter { it.optString("id") != postId }
+
+/** نسخة جديدة من المنشور بعلم الإخفاء محدّثًا، حتى تلاحظ Compose التغيير. */
+internal fun postWithHiddenFlag(post: JSONObject, hidden: Boolean): JSONObject =
+    JSONObject(post.toString()).put("hiddenByMe", hidden)
+
+/**
+ * في الرئيسية يختفي المنشور المخفي فورًا (محليًا أو بعلم الخادم)، بينما
+ * يبقى ظاهرًا في المحفوظات/الاستكشاف مع إجراء «إظهار المنشور» في قائمته.
+ */
+internal fun visiblePostsForTab(
+    posts: List<JSONObject>,
+    locallyHiddenIds: Set<String>,
+    isHomeFeed: Boolean
+): List<JSONObject> = if (!isHomeFeed) posts else posts.filter {
+    it.optString("id") !in locallyHiddenIds && !postHiddenByMe(it)
+}
+
+/** المثبّت أولًا مع الحفاظ على ترتيب الباقي (الخادم يرتّب، وهذا تأكيد محلي بعد التبديل). */
+internal fun sortCommentsPinnedFirst(comments: List<JSONObject>): List<JSONObject> =
+    comments.filter { commentIsPinned(it) } + comments.filter { !commentIsPinned(it) }
+
+/** أقل مهلة جدولة عملية: دقيقة من الآن حتى لا يصبح الموعد ماضيًا أثناء الإرسال. */
+internal const val SCHEDULE_MIN_LEAD_MILLIS = 60_000L
+
+internal fun scheduleError(publishAtMillis: Long, nowMillis: Long): String? = when {
+    publishAtMillis <= 0 -> "اختر تاريخ ووقت النشر أولًا."
+    publishAtMillis < nowMillis + SCHEDULE_MIN_LEAD_MILLIS ->
+        "اختر وقتًا في المستقبل بعد دقيقة على الأقل من الآن."
+    else -> null
+}
+
+/**
+ * منتقي تاريخ Compose يعيد منتصف ليل UTC؛ نركّب اليوم المختار مع الساعة
+ * والدقيقة بتوقيت الجهاز المحلي حتى يُنشر في الوقت الذي رآه المستخدم.
+ */
+internal fun combineScheduleMillis(
+    selectedDateMillisUtc: Long,
+    hour: Int,
+    minute: Int,
+    zone: ZoneId
+): Long {
+    val date: LocalDate = Instant.ofEpochMilli(selectedDateMillisUtc)
+        .atZone(ZoneOffset.UTC).toLocalDate()
+    return date.atTime(hour.coerceIn(0, 23), minute.coerceIn(0, 59))
+        .atZone(zone).toInstant().toEpochMilli()
+}
+
+/** منتصف ليل UTC لليوم المحلي الحالي/المختار، كما يتوقعه منتقي تاريخ Compose. */
+internal fun scheduleDatePickerMillis(publishAtMillis: Long, zone: ZoneId): Long =
+    Instant.ofEpochMilli(publishAtMillis).atZone(zone).toLocalDate()
+        .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+
+internal fun scheduleLabel(publishAtMillis: Long, zone: ZoneId = ZoneId.systemDefault()): String {
+    if (publishAtMillis <= 0) return ""
+    val formatter = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy • h:mm a", Locale.forLanguageTag("ar-EG"))
+    return Instant.ofEpochMilli(publishAtMillis).atZone(zone).format(formatter)
+}
+
+internal data class ScheduledPostSummary(
+    val id: String,
+    val text: String,
+    val publishAtMillis: Long,
+    val hasMediaOrPoll: Boolean
+)
+
+/**
+ * قائمة المجدولة قد تصل تحت posts أو scheduled أو scheduledPosts، وموعدها
+ * publishAt (أو scheduledAt احتياطًا)؛ تُرتَّب بالأقرب نشرًا أولًا.
+ */
+internal fun parseScheduledPosts(response: JSONObject?): List<ScheduledPostSummary> {
+    val array = response?.optJSONArray("posts")
+        ?: response?.optJSONArray("scheduled")
+        ?: response?.optJSONArray("scheduledPosts")
+        ?: return emptyList()
+    return (0 until array.length()).mapNotNull { index ->
+        val post = array.optJSONObject(index) ?: return@mapNotNull null
+        val id = post.optString("id").ifBlank { post.optString("postId") }
+        if (id.isBlank() || id == "null") return@mapNotNull null
+        val publishAt = parseTimestampMillis(post.opt("publishAt"))
+            .takeIf { it > 0 } ?: parseTimestampMillis(post.opt("scheduledAt"))
+        ScheduledPostSummary(
+            id = id,
+            text = post.optString("text").trim(),
+            publishAtMillis = publishAt,
+            hasMediaOrPoll = post.optString("image").isNotBlank() ||
+                post.optString("video").isNotBlank() || post.optJSONObject("poll") != null
+        )
+    }.sortedBy { if (it.publishAtMillis > 0) it.publishAtMillis else Long.MAX_VALUE }
+}
+
 /** رسالة الخادم العربية كما هي، وإلا رسالة عربية عامة بدل رموز HTTP. */
 internal fun arabicApiError(error: Throwable?, fallback: String): String {
     val message = error?.message?.trim().orEmpty()
@@ -286,13 +436,13 @@ internal fun sharePostExternally(context: Context, postId: String): Boolean {
 internal fun AttaPinnedBadge() {
     Text(
         "مثبت",
-        color = PollGoldLight,
+        color = AttaBlueDark,
         fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
-            .background(PollBlack)
-            .border(0.7.dp, PollGold.copy(alpha = 0.75f), RoundedCornerShape(8.dp))
+            .background(AttaBlueSoft)
+            .border(0.7.dp, AttaBlue.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
             .padding(horizontal = 7.dp, vertical = 2.dp)
     )
 }
@@ -328,20 +478,20 @@ internal fun AttaPollCard(
         Column(
             modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
-                .background(PollBlack)
-                .border(1.dp, PollGold.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
+                .background(AttaSurface)
+                .border(1.dp, AttaBlue.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("استطلاع رأي", color = PollGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("استطلاع رأي", color = AttaBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 val remaining = pollRemainingLabel(summary.endsAtMillis, nowMillis)
-                if (remaining.isNotEmpty()) Text(remaining, color = PollMuted, fontSize = 11.sp)
+                if (remaining.isNotEmpty()) Text(remaining, color = AttaMuted, fontSize = 11.sp)
             }
             Text(
                 summary.question,
-                color = Color.White,
+                color = AttaText,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Start,
@@ -354,17 +504,17 @@ internal fun AttaPollCard(
                 Box(
                     Modifier.fillMaxWidth()
                         .clip(RoundedCornerShape(11.dp))
-                        .background(PollPanel)
+                        .background(AttaPanel)
                         .border(
                             if (mine) 1.4.dp else 0.7.dp,
-                            if (mine) PollGold else PollMuted.copy(alpha = 0.45f),
+                            if (mine) AttaBlue else AttaMuted.copy(alpha = 0.45f),
                             RoundedCornerShape(11.dp)
                         )
                         .drawBehind {
                             if (showResults && percent > 0) {
                                 val barWidth = size.width * percent / 100f
                                 drawRect(
-                                    color = PollGold.copy(alpha = if (mine) 0.38f else 0.20f),
+                                    color = AttaBlue.copy(alpha = if (mine) 0.38f else 0.20f),
                                     topLeft = Offset(size.width - barWidth, 0f),
                                     size = androidx.compose.ui.geometry.Size(barWidth, size.height)
                                 )
@@ -397,22 +547,22 @@ internal fun AttaPollCard(
                     ) {
                         Text(
                             option.text,
-                            color = Color.White,
+                            color = AttaText,
                             fontSize = 14.sp,
                             fontWeight = if (mine) FontWeight.Bold else FontWeight.Normal,
                             modifier = Modifier.weight(1f)
                         )
                         if (votingId == option.id.toString()) {
                             CircularProgressIndicator(
-                                color = PollGold, strokeWidth = 2.dp,
+                                color = AttaBlue, strokeWidth = 2.dp,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
-                        if (mine) Text("✓ صوتك", color = PollGoldLight, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        if (mine) Text("✓ صوتك", color = AttaBlueDark, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         if (showResults) {
                             Text(
                                 "${option.count} • $percent%",
-                                color = PollGoldLight, fontSize = 12.sp, fontWeight = FontWeight.SemiBold
+                                color = AttaBlueDark, fontSize = 12.sp, fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
@@ -421,7 +571,7 @@ internal fun AttaPollCard(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "إجمالي الأصوات: ${summary.totalVotes}",
-                    color = PollMuted, fontSize = 12.sp
+                    color = AttaMuted, fontSize = 12.sp
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
@@ -430,10 +580,10 @@ internal fun AttaPollCard(
                         summary.myVote != null -> "يمكنك تغيير صوتك قبل الانتهاء"
                         else -> "اضغط خيارًا للتصويت"
                     },
-                    color = PollMuted, fontSize = 11.sp
+                    color = AttaMuted, fontSize = 11.sp
                 )
             }
-            if (failure.isNotEmpty()) Text(failure, color = PollError, fontSize = 12.sp)
+            if (failure.isNotEmpty()) Text(failure, color = AttaError, fontSize = 12.sp)
         }
     }
 }
@@ -449,23 +599,23 @@ internal fun AttaPollDraftPreview(
         Column(
             Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
-                .background(PollBlack)
-                .border(1.dp, PollGold.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
+                .background(AttaSurface)
+                .border(1.dp, AttaBlue.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Text("استطلاع رأي • ${pollDurationLabel(draft.durationHours)}",
-                color = PollGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text(draft.question, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                color = AttaBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(draft.question, color = AttaText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             draft.options.forEach { option ->
-                Text("• $option", color = PollGoldLight, fontSize = 13.sp)
+                Text("• $option", color = AttaBlueDark, fontSize = 13.sp)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = onEdit, enabled = enabled) {
-                    Text("تعديل الاستطلاع", color = PollGoldLight)
+                    Text("تعديل الاستطلاع", color = AttaBlueDark)
                 }
                 TextButton(onClick = onRemove, enabled = enabled) {
-                    Text("إزالة الاستطلاع", color = PollError)
+                    Text("إزالة الاستطلاع", color = AttaError)
                 }
             }
         }
@@ -488,15 +638,15 @@ internal fun AttaPollComposerDialog(
     var durationHours by remember(initial) { mutableStateOf(initial?.durationHours ?: 24) }
     var failure by remember(initial) { mutableStateOf("") }
     val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedTextColor = Color.White,
-        unfocusedTextColor = Color.White,
-        focusedContainerColor = PollPanel,
-        unfocusedContainerColor = PollPanel,
-        cursorColor = PollGold,
-        focusedBorderColor = PollGold,
-        unfocusedBorderColor = PollMuted.copy(alpha = 0.55f),
-        focusedLabelColor = PollGoldLight,
-        unfocusedLabelColor = PollMuted
+        focusedTextColor = AttaText,
+        unfocusedTextColor = AttaText,
+        focusedContainerColor = AttaPanel,
+        unfocusedContainerColor = AttaPanel,
+        cursorColor = AttaBlue,
+        focusedBorderColor = AttaBlue,
+        unfocusedBorderColor = AttaMuted.copy(alpha = 0.55f),
+        focusedLabelColor = AttaBlueDark,
+        unfocusedLabelColor = AttaMuted
     )
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -505,21 +655,21 @@ internal fun AttaPollComposerDialog(
                 Modifier.fillMaxWidth().padding(horizontal = 14.dp)
                     .heightIn(max = 640.dp)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(PollBlack)
-                    .border(1.dp, PollGold.copy(alpha = 0.7f), RoundedCornerShape(18.dp))
+                    .background(AttaSurface)
+                    .border(1.dp, AttaBlue.copy(alpha = 0.7f), RoundedCornerShape(18.dp))
                     .padding(16.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
                     if (initial == null) "إنشاء استطلاع رأي" else "تعديل استطلاع الرأي",
-                    color = PollGoldLight, fontSize = 19.sp, fontWeight = FontWeight.Bold
+                    color = AttaBlueDark, fontSize = 19.sp, fontWeight = FontWeight.Bold
                 )
                 OutlinedTextField(
                     value = question,
                     onValueChange = { question = it.take(280); failure = "" },
                     label = { Text("سؤال الاستطلاع") },
-                    placeholder = { Text("ما رأيك في…؟", color = PollMuted) },
+                    placeholder = { Text("ما رأيك في…؟", color = AttaMuted) },
                     modifier = Modifier.fillMaxWidth(),
                     colors = fieldColors,
                     shape = RoundedCornerShape(12.dp)
@@ -541,17 +691,17 @@ internal fun AttaPollComposerDialog(
                         )
                         if (options.size > 2) {
                             TextButton(onClick = { options.removeAt(index) }) {
-                                Text("حذف", color = PollError)
+                                Text("حذف", color = AttaError)
                             }
                         }
                     }
                 }
                 if (options.size < 4) {
                     TextButton(onClick = { options.add("") }) {
-                        Text("+ إضافة خيار", color = PollGoldLight, fontWeight = FontWeight.Bold)
+                        Text("+ إضافة خيار", color = AttaBlueDark, fontWeight = FontWeight.Bold)
                     }
                 }
-                Text("مدة الاستطلاع", color = PollGoldLight, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("مدة الاستطلاع", color = AttaBlueDark, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -562,15 +712,15 @@ internal fun AttaPollComposerDialog(
                             onClick = { durationHours = hours; failure = "" },
                             label = { Text(pollDurationLabel(hours), fontSize = 12.sp) },
                             colors = FilterChipDefaults.filterChipColors(
-                                containerColor = PollPanel,
-                                labelColor = PollMuted,
-                                selectedContainerColor = PollGold,
-                                selectedLabelColor = PollBlack
+                                containerColor = AttaPanel,
+                                labelColor = AttaMuted,
+                                selectedContainerColor = AttaBlue,
+                                selectedLabelColor = Color.White
                             )
                         )
                     }
                 }
-                if (failure.isNotEmpty()) Text(failure, color = PollError, fontSize = 13.sp)
+                if (failure.isNotEmpty()) Text(failure, color = AttaError, fontSize = 13.sp)
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -584,7 +734,7 @@ internal fun AttaPollComposerDialog(
                                 ?.let(onSave)
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = PollGold, contentColor = PollBlack
+                            containerColor = AttaBlue, contentColor = Color.White
                         ),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f).height(46.dp)
@@ -595,10 +745,404 @@ internal fun AttaPollComposerDialog(
                         )
                     }
                     TextButton(onClick = onDismiss) {
-                        Text("إلغاء", color = PollMuted)
+                        Text("إلغاء", color = AttaMuted)
                     }
                 }
                 Spacer(Modifier.width(1.dp))
+            }
+        }
+    }
+}
+
+
+// ---------------------------------------------------------------------------
+// واجهة تعديل/إخفاء المنشور والجدولة (أزرق/أبيض، RTL)
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun attaFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = AttaText,
+    unfocusedTextColor = AttaText,
+    focusedContainerColor = AttaPanel,
+    unfocusedContainerColor = AttaPanel,
+    cursorColor = AttaBlue,
+    focusedBorderColor = AttaBlue,
+    unfocusedBorderColor = AttaBorder,
+    focusedLabelColor = AttaBlueDark,
+    unfocusedLabelColor = AttaMuted
+)
+
+@Composable
+private fun AttaSmallBadge(text: String) {
+    Text(
+        text,
+        color = AttaBlueDark,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(AttaBlueSoft)
+            .border(0.7.dp, AttaBlue.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+            .padding(horizontal = 7.dp, vertical = 2.dp)
+    )
+}
+
+/** علامة «تم التعديل» على بطاقة المنشور المعدَّل. */
+@Composable
+internal fun AttaEditedBadge() = AttaSmallBadge("تم التعديل")
+
+/** علامة المنشور المخفي عني حيثما يظهر (محفوظات/استكشاف) مع إجراء الإظهار. */
+@Composable
+internal fun AttaHiddenBadge() = AttaSmallBadge("مخفي عنك")
+
+/** حوار تعديل نص منشوري؛ الحفظ عبر onSave ولا يُغلق إلا بعد نجاحه. */
+@Composable
+internal fun AttaEditPostDialog(
+    initialText: String,
+    hasOtherContent: Boolean,
+    onDismiss: () -> Unit,
+    onSave: suspend (String) -> Unit
+) {
+    var text by remember(initialText) { mutableStateOf(initialText) }
+    var saving by remember { mutableStateOf(false) }
+    var failure by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    Dialog(onDismissRequest = { if (!saving) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp)
+                    .heightIn(max = 640.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(AttaSurface)
+                    .border(1.dp, AttaBlue.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
+                    .padding(16.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("تعديل المنشور", color = AttaText, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it; failure = "" },
+                    label = { Text("نص المنشور") },
+                    placeholder = { Text("اكتب نص المنشور…", color = AttaMuted) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
+                    colors = attaFieldColors(),
+                    shape = RoundedCornerShape(12.dp),
+                    enabled = !saving
+                )
+                if (failure.isNotEmpty()) Text(failure, color = AttaError, fontSize = 13.sp)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(
+                        onClick = {
+                            val clean = text.trim()
+                            val error = editedPostError(clean, hasOtherContent)
+                            if (error != null) {
+                                failure = error
+                            } else if (!saving) {
+                                saving = true; failure = ""
+                                scope.launch {
+                                    try {
+                                        onSave(clean)
+                                        onDismiss()
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (error2: Exception) {
+                                        failure = arabicApiError(error2,
+                                            "تعذر حفظ تعديل المنشور؛ تحقق من الاتصال وحاول مجددًا.")
+                                    } finally {
+                                        saving = false
+                                    }
+                                }
+                            }
+                        },
+                        enabled = !saving,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AttaBlue, contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f).height(46.dp)
+                    ) {
+                        if (saving) {
+                            CircularProgressIndicator(
+                                color = Color.White, strokeWidth = 2.dp,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text("حفظ التعديل", fontWeight = FontWeight.Bold)
+                    }
+                    TextButton(onClick = onDismiss, enabled = !saving) {
+                        Text("إلغاء", color = AttaMuted)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** معاينة موعد الجدولة داخل المؤلّف مع تغييره أو إلغائه قبل النشر. */
+@Composable
+internal fun AttaSchedulePreview(
+    publishAtMillis: Long,
+    enabled: Boolean,
+    onChange: () -> Unit,
+    onClear: () -> Unit
+) {
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        Column(
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(AttaBlueSoft)
+                .border(1.dp, AttaBlue.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text("منشور مجدول", color = AttaBlueDark, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("سيُنشر: ${scheduleLabel(publishAtMillis)}",
+                color = AttaText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = onChange, enabled = enabled) {
+                    Text("تغيير الموعد", color = AttaBlueDark)
+                }
+                TextButton(onClick = onClear, enabled = enabled) {
+                    Text("إلغاء الجدولة", color = AttaError)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * منتقي جدولة Compose على خطوتين: تاريخ ثم وقت، بتوقيت الجهاز.
+ * لا يُقبل موعد ماضٍ أو أقرب من دقيقة، وتظهر رسالة عربية واضحة.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AttaSchedulePickerDialog(
+    initialPublishAtMillis: Long?,
+    onDismiss: () -> Unit,
+    onPick: (Long) -> Unit
+) {
+    val zone = remember { ZoneId.systemDefault() }
+    val initial = remember(initialPublishAtMillis) {
+        initialPublishAtMillis?.takeIf { it > System.currentTimeMillis() }
+            ?: (System.currentTimeMillis() + 60 * 60_000L)
+    }
+    var pickingTime by remember { mutableStateOf(false) }
+    var failure by remember { mutableStateOf("") }
+    val dateState = rememberDatePickerState(
+        initialSelectedDateMillis = scheduleDatePickerMillis(initial, zone)
+    )
+    val initialTime = remember(initial) { Instant.ofEpochMilli(initial).atZone(zone) }
+    val timeState = rememberTimePickerState(
+        initialHour = initialTime.hour,
+        initialMinute = initialTime.minute,
+        is24Hour = false
+    )
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        if (!pickingTime) {
+            DatePickerDialog(
+                onDismissRequest = onDismiss,
+                colors = DatePickerDefaults.colors(containerColor = AttaSurface),
+                confirmButton = {
+                    TextButton(onClick = {
+                        if (dateState.selectedDateMillis == null) {
+                            failure = "اختر تاريخ النشر أولًا."
+                        } else {
+                            failure = ""
+                            pickingTime = true
+                        }
+                    }) { Text("التالي: الوقت", color = AttaBlueDark, fontWeight = FontWeight.Bold) }
+                },
+                dismissButton = {
+                    TextButton(onClick = onDismiss) { Text("إلغاء", color = AttaMuted) }
+                }
+            ) {
+                Column {
+                    DatePicker(
+                        state = dateState,
+                        title = {
+                            Text("تاريخ نشر المنشور", color = AttaText,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp))
+                        },
+                        colors = DatePickerDefaults.colors(
+                            containerColor = AttaSurface,
+                            titleContentColor = AttaText,
+                            headlineContentColor = AttaText,
+                            selectedDayContainerColor = AttaBlue,
+                            selectedDayContentColor = Color.White,
+                            todayContentColor = AttaBlueDark,
+                            todayDateBorderColor = AttaBlue
+                        )
+                    )
+                    if (failure.isNotEmpty()) {
+                        Text(failure, color = AttaError, fontSize = 13.sp,
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+                    }
+                }
+            }
+        } else {
+            AlertDialog(
+                onDismissRequest = onDismiss,
+                containerColor = AttaSurface,
+                title = { Text("وقت نشر المنشور", color = AttaText, fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        TimePicker(
+                            state = timeState,
+                            colors = TimePickerDefaults.colors(
+                                clockDialColor = AttaPanel,
+                                selectorColor = AttaBlue,
+                                clockDialSelectedContentColor = Color.White,
+                                clockDialUnselectedContentColor = AttaText,
+                                periodSelectorSelectedContainerColor = AttaBlueSoft,
+                                periodSelectorSelectedContentColor = AttaBlueDark,
+                                timeSelectorSelectedContainerColor = AttaBlueSoft,
+                                timeSelectorSelectedContentColor = AttaBlueDark
+                            )
+                        )
+                        if (failure.isNotEmpty()) Text(failure, color = AttaError, fontSize = 13.sp)
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val dateMillis = dateState.selectedDateMillis
+                        if (dateMillis == null) {
+                            failure = "اختر تاريخ النشر أولًا."
+                            pickingTime = false
+                        } else {
+                            val publishAt = combineScheduleMillis(
+                                dateMillis, timeState.hour, timeState.minute, zone
+                            )
+                            val error = scheduleError(publishAt, System.currentTimeMillis())
+                            if (error != null) failure = error else onPick(publishAt)
+                        }
+                    }) { Text("جدولة النشر", color = AttaBlueDark, fontWeight = FontWeight.Bold) }
+                },
+                dismissButton = {
+                    Row {
+                        TextButton(onClick = { failure = ""; pickingTime = false }) {
+                            Text("رجوع للتاريخ", color = AttaMuted)
+                        }
+                        TextButton(onClick = onDismiss) { Text("إلغاء", color = AttaMuted) }
+                    }
+                }
+            )
+        }
+    }
+}
+
+/** قائمة منشوراتي المجدولة بمواعيدها وإلغاء أي منها قبل موعده. */
+@Composable
+internal fun AttaScheduledPostsDialog(
+    scheduled: List<ScheduledPostSummary>,
+    loading: Boolean,
+    failure: String,
+    onDismiss: () -> Unit,
+    onRefresh: () -> Unit,
+    onCancel: suspend (String) -> Unit
+) {
+    var cancellingId by remember { mutableStateOf("") }
+    var cancelFailure by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    Dialog(onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp)
+                    .heightIn(max = 640.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(AttaSurface)
+                    .border(1.dp, AttaBlue.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("منشوراتي المجدولة", color = AttaText, fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    TextButton(onClick = onRefresh, enabled = !loading) {
+                        Text("تحديث", color = AttaBlueDark)
+                    }
+                    TextButton(onClick = onDismiss) { Text("إغلاق", color = AttaMuted) }
+                }
+                if (loading) {
+                    Row(verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CircularProgressIndicator(color = AttaBlue, strokeWidth = 2.dp,
+                            modifier = Modifier.size(18.dp))
+                        Text("جارٍ تحميل المنشورات المجدولة…", color = AttaMuted, fontSize = 13.sp)
+                    }
+                }
+                if (failure.isNotEmpty()) Text(failure, color = AttaError, fontSize = 13.sp)
+                if (cancelFailure.isNotEmpty()) Text(cancelFailure, color = AttaError, fontSize = 13.sp)
+                if (!loading && scheduled.isEmpty() && failure.isEmpty()) {
+                    Text("لا توجد منشورات مجدولة حاليًا.", color = AttaMuted, fontSize = 14.sp)
+                }
+                LazyColumn(
+                    Modifier.fillMaxWidth().heightIn(max = 460.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(scheduled, key = { it.id }) { post ->
+                        Column(
+                            Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(AttaPanel)
+                                .border(0.7.dp, AttaBorder, RoundedCornerShape(14.dp))
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                post.text.ifBlank {
+                                    if (post.hasMediaOrPoll) "منشور بوسائط أو استطلاع" else "منشور مجدول"
+                                },
+                                color = AttaText, fontSize = 14.sp,
+                                maxLines = 3, overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                if (post.publishAtMillis > 0)
+                                    "سيُنشر: ${scheduleLabel(post.publishAtMillis)}"
+                                else "موعد النشر غير معروف",
+                                color = AttaBlueDark, fontSize = 12.sp, fontWeight = FontWeight.SemiBold
+                            )
+                            TextButton(
+                                onClick = {
+                                    if (cancellingId.isEmpty()) {
+                                        cancellingId = post.id; cancelFailure = ""
+                                        scope.launch {
+                                            try {
+                                                onCancel(post.id)
+                                            } catch (cancelled: CancellationException) {
+                                                throw cancelled
+                                            } catch (error: Exception) {
+                                                cancelFailure = arabicApiError(error,
+                                                    "تعذر إلغاء جدولة المنشور؛ تحقق من الاتصال وحاول مجددًا.")
+                                            } finally {
+                                                cancellingId = ""
+                                            }
+                                        }
+                                    }
+                                },
+                                enabled = cancellingId.isEmpty()
+                            ) {
+                                if (cancellingId == post.id) {
+                                    CircularProgressIndicator(color = AttaError, strokeWidth = 2.dp,
+                                        modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                }
+                                Text("إلغاء الجدولة", color = AttaError, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
             }
         }
     }

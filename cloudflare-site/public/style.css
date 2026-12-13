@@ -4661,3 +4661,37 @@ body.post-media-open{overflow:hidden!important}
 body #appView .fb-lite-post-menu-wrap .fb-lite-post-menu{background:#111113!important;border:1px solid rgba(212,175,55,.45)!important;color:#f4f4f4!important}
 body #appView .fb-lite-post-menu-wrap .fb-lite-post-menu button{color:#f4f4f4!important;background:none!important;width:100%;text-align:right}
 body #appView .fb-lite-post-menu-wrap .fb-lite-post-menu button:hover{color:#d4af37!important}
+
+/* حزمة المزايا الثانية: تعديل، إخفاء، تثبيت تعليق، جدولة — هوية زرقاء */
+.edited-badge{display:inline-block;padding:1px 8px;border:1px solid #1877F2;border-radius:999px;color:#1877F2;font-size:.8em;font-weight:700;vertical-align:middle}
+.comment-pinned-badge{border-color:#1877F2!important;color:#1877F2!important}
+.comment-pin-btn{margin-inline-start:10px}
+.edit-post-dialog-card{max-height:90vh;overflow-y:auto}
+.edit-post-text{resize:vertical;min-height:120px;line-height:1.7}
+.post-schedule-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0;padding:10px 12px;border:1px solid rgba(24,119,242,.45);border-radius:12px;background:rgba(24,119,242,.08)}
+.post-schedule-row label{font-weight:700;color:#1877F2}
+.post-schedule-row input[type="datetime-local"]{font:inherit;padding:8px 10px;border:1px solid rgba(24,119,242,.5);border-radius:8px;background:#fff;color:#050505;max-width:100%}
+.post-schedule-label{font-size:.9em;opacity:.85}
+.post-schedule-row button,.scheduled-post-row button{background:none;border:1px solid #1877F2;color:#1877F2;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit;font-weight:700}
+.post-schedule-row button:hover,.scheduled-post-row button:hover{background:rgba(24,119,242,.12)}
+#postScheduleBtn.active{color:#1877F2;font-weight:800}
+.scheduled-posts-box{margin:10px 0;padding:10px 12px;border:1px solid rgba(24,119,242,.45);border-radius:12px;background:rgba(24,119,242,.06)}
+.scheduled-posts-head{color:#1877F2;margin-bottom:8px}
+.scheduled-post-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid rgba(24,119,242,.25)}
+.scheduled-post-main{flex:1;min-width:0}
+.scheduled-post-main p{margin:0 0 2px;overflow-wrap:anywhere}
+.scheduled-post-main small{opacity:.8}
+@media (max-width:640px){
+  .post-schedule-row input[type="datetime-local"]{flex:1 1 100%}
+  .scheduled-post-row{flex-wrap:wrap}
+  .scheduled-post-main{flex:1 1 100%}
+}
+/* توحيد شارات واستطلاعات الحزمة الأولى على الهوية الزرقاء */
+.pinned-badge{border-color:#1877F2;color:#1877F2}
+.post-poll{border-color:rgba(24,119,242,.45)}
+.poll-option:hover:not(:disabled),.poll-option.mine{border-color:#1877F2}
+.poll-option-fill{background:rgba(24,119,242,.22)}
+.poll-option-count,.poll-preview-head{color:#1877F2}
+.poll-preview-head button{border-color:#1877F2;color:#1877F2}
+body #appView .fb-lite-post-menu-wrap .fb-lite-post-menu{border-color:rgba(24,119,242,.45)!important}
+body #appView .fb-lite-post-menu-wrap .fb-lite-post-menu button:hover{color:#1877F2!important}

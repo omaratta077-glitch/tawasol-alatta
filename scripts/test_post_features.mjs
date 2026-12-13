@@ -161,7 +161,7 @@ check('mutedByMe in public profile',(await get('/api/profile-public?token='+ta+'
 // إشعارات منشورات المكتوم تُتخطى، وغير المكتوم تصل
 const carolPost=(await post('/api/posts',{token:tc,text:'منشور كارول'})).data.post;
 const bobPost2=(await post('/api/posts',{token:tb,text:'منشور بوب آخر'})).data.post;
-for(let i=0;i<6;i++)await room.alarm();
+for(let i=0;i<30;i++)await room.alarm();
 const aliceNotes=await storage.get('notifications:alice')||[];
 check('No notification for muted author post',!aliceNotes.some(n=>n.postId===bobPost2.id));
 check('Notification for non-muted author post',aliceNotes.some(n=>n.postId===carolPost.id));
