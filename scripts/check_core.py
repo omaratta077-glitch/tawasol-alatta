@@ -162,7 +162,11 @@ check("Same call ID is never busy after answering",
       accept_fn.rfind('knownCalls.add(id)') < accept_fn.rfind('openCall(') and
       'if (activeCall?.callId == callId ||' in request_fn and
       request_fn.index('if (activeCall?.callId == callId ||') < request_fn.index('sendCallResponse(invite, "busy")') and
-      'onClick = { acceptIncomingInvite(invitation) }' in main and
+      # القبول من كارت المكالمة يمر أولًا بتحقق الخادم، ولا يفتح المكالمة
+      # إلا في فرع "verified" بنفس callId (invitation.copy يحفظه).
+      '"verified" -> if (incomingCall?.callId == invitation.callId)' in main and
+      main.index('"verified" -> if (incomingCall?.callId == invitation.callId)') <
+          main.index('acceptIncomingInvite(invitation.copy(') and
       'acceptIncomingInvite(session)' in main)
 check("Accepted FCM call is not re-notified and stale dialogs expire",
       '@Volatile var activeCallId = ""' in push_source and
