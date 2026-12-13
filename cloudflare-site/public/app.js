@@ -1033,7 +1033,7 @@ function renderProfile(){
   $("meDisplay").textContent=me.displayName||me.username;
   $("meUsername").textContent="@"+me.username;
   $("avatarImg").src=me.avatar||avatarFallback(me.displayName||me.username);
-  if($("headerAvatar"))$("headerAvatar").src="/atta-logo.svg";
+  if($("headerAvatar"))$("headerAvatar").src="/logo-premium.png";
   if($("headerProfileName"))$("headerProfileName").textContent="AL-ATTA";
   if($("headerProfileUsername"))$("headerProfileUsername").textContent="@"+me.username;
   if($("homeAvatar"))$("homeAvatar").src=me.avatar||avatarFallback(me.fullName||me.displayName||me.username);
@@ -2300,7 +2300,7 @@ function bindLogoutButton(id){
     e.preventDefault();
     e.stopPropagation();
 
-    if(await fbDialog({title:"تسجيل الخروج",message:"هل تريد تسجيل الخروج من تواصل العطا؟",confirmText:"تسجيل الخروج"})===null)return;
+    if(await fbDialog({title:"تسجيل الخروج",message:"هل تريد تسجيل الخروج من AL-ATTA؟",confirmText:"تسجيل الخروج"})===null)return;
     await logoutCurrentAccount();
   });
 }
@@ -2864,7 +2864,7 @@ document.addEventListener("click",async e=>{
     closeMenus();
     const url=postLink(shareBtn.dataset.externalSharePost);
     if(navigator.share){
-      try{await navigator.share({title:"تواصل العطا",text:"منشور على تواصل العطا",url});return;}
+      try{await navigator.share({title:"AL-ATTA",text:"منشور على AL-ATTA",url});return;}
       catch(err){if(err?.name==="AbortError")return;}
     }
     const ok=await copyTextToClipboard(url);
@@ -3592,7 +3592,7 @@ async function loadNotifications(){
     const list=d.notifications||[];
 
     $("notificationsList").innerHTML=list.length?list.map(n=>{
-      const sender=esc(n.fromName||n.from||"تواصل العطا");
+      const sender=esc(n.fromName||n.from||"AL-ATTA");
       const labels={
         like:`أعجب ${sender} بمنشورك`,
         reaction:`تفاعل ${sender} مع منشورك`,
@@ -3606,7 +3606,7 @@ async function loadNotifications(){
       const hint=n.postId?"اضغط لعرض المنشور":(n.type==="friend-request"?"اضغط لعرض طلبات الصداقة":(["friend-accepted","follow"].includes(n.type)?"اضغط لعرض الحساب":""));
       const typeIcons={like:"heart",reaction:"smile",follow:"user-plus","friend-request":"users","friend-accepted":"check",share:"share","new-post":"image"};
       return `<button type="button" class="notification-card smart-notification-card ${n.read?"read":"unread"}" data-notification-id="${esc(n.id||"")}" data-notification-post="${esc(n.postId||"")}" data-notification-type="${esc(n.type||"")}" data-notification-from="${esc(n.from||"")}">
-        <span class="notification-avatar-wrap"><img src="${safeMediaSrc(n.fromAvatar||n.avatar||avatarFallback(n.fromName||n.from||"تواصل العطا"))}" alt=""><span class="notification-type-badge">${uiIcon(typeIcons[n.type]||"message-circle")}</span></span>
+        <span class="notification-avatar-wrap"><img src="${safeMediaSrc(n.fromAvatar||n.avatar||avatarFallback(n.fromName||n.from||"AL-ATTA"))}" alt=""><span class="notification-type-badge">${uiIcon(typeIcons[n.type]||"message-circle")}</span></span>
         <span class="notification-copy">
           <span class="notification-main-text">${label}</span>
           ${hint?`<span class="notification-action-hint">${hint}</span>`:""}
@@ -3739,7 +3739,7 @@ async function uploadOwnProfileImage(kind,file){
       :{maxWidth:1400,maxHeight:700,maxChars:390000,quality:.82});
     if(isAvatar){
       $("profileAvatarLarge").src=data;
-      if($("headerAvatar"))$("headerAvatar").src="/atta-logo.svg";
+      if($("headerAvatar"))$("headerAvatar").src="/logo-premium.png";
       if($("homeAvatar"))$("homeAvatar").src=data;
       if($("menuAvatar"))$("menuAvatar").src=data;
     }else{
@@ -4360,7 +4360,7 @@ $("authBtn").onclick=async()=>{
     if(authMode==="login" && String(e.message||"").includes("EMAIL_NOT_REGISTERED") && body?.username?.includes("@")){
       $("authMsg").innerHTML="";
       const msg=document.createElement("p");
-      msg.textContent="هذا البريد غير مسجّل في تواصل العطا. هل تريد إنشاء حساب جديد؟";
+      msg.textContent="هذا البريد غير مسجّل في AL-ATTA. هل تريد إنشاء حساب جديد؟";
       const signup=document.createElement("button");
       signup.type="button";signup.className="atta-create-button";
       signup.textContent="إنشاء حساب بهذا البريد";
@@ -4743,7 +4743,7 @@ function requestGoogleProfile(submitProfile){
     overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");overlay.setAttribute("aria-label","إنشاء حساب باستخدام Google");
     overlay.style.cssText="position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,.85);display:grid;place-items:center;padding:12px;direction:rtl;overflow-y:auto";
     overlay.innerHTML=`<form style="width:min(100%,420px);min-width:0;max-height:calc(100dvh - 24px);overflow-y:auto;background:#ffffff;border:1px solid #E4E6EB;border-radius:22px;padding:24px;display:grid;gap:12px;box-shadow:0 12px 28px rgba(0,0,0,.2);color:#050505" autocomplete="on">
-      <h2 style="margin:0;color:#050505;font-size:21px">إنشاء حساب تواصل العطا</h2>
+      <h2 style="margin:0;color:#050505;font-size:21px">إنشاء حساب AL-ATTA</h2>
       <p style="margin:0;color:#65676B;font-size:13px">اختَر اسمك بنفسك. اسم المستخدم لا يظهر تحت اسمك في الملف الشخصي.</p>
       <input name="fullName" required minlength="2" maxlength="60" placeholder="اسمك الذي يظهر للآخرين" style="padding:13px;border-radius:11px;background:#F0F2F5;color:#050505;border:1px solid #E4E6EB">
       <input name="username" required minlength="3" maxlength="24" pattern="[a-zA-Z0-9_]{3,24}" placeholder="اسم مستخدم فريد (إنجليزي/أرقام)" style="padding:13px;border-radius:11px;background:#F0F2F5;color:#050505;border:1px solid #E4E6EB" autocapitalize="off">

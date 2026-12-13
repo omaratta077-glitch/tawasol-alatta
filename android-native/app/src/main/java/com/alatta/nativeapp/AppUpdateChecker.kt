@@ -160,7 +160,7 @@ private fun beginDownload(context: Context, update: AvailableAppUpdate): Long {
         ?: throw IllegalStateException("مساحة تنزيل التطبيق غير متاحة")
     if (destination.exists()) destination.delete()
     val request = DownloadManager.Request(Uri.parse(update.apkUrl))
-        .setTitle("تحديث تواصل العطا ${update.version}")
+        .setTitle("تحديث AL-ATTA ${update.version}")
         .setDescription("تنزيل نسخة APK الرسمية والموقعة")
         .setMimeType("application/vnd.android.package-archive")
         .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
@@ -208,7 +208,7 @@ internal fun AppUpdatePrompt(manualCheckRequest: Int = 0) {
                 context.startActivity(Intent(Intent.ACTION_VIEW,
                     Uri.parse("appmarket://details?id=" + context.packageName)).setPackage("com.huawei.appmarket"))
             } catch (_: android.content.ActivityNotFoundException) {
-                android.widget.Toast.makeText(context, "افتح Huawei AppGallery للتحقق من تحديث تواصل العطا", android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(context, "افتح Huawei AppGallery للتحقق من تحديث AL-ATTA", android.widget.Toast.LENGTH_LONG).show()
             }
         }
         return
@@ -283,7 +283,7 @@ internal fun AppUpdatePrompt(manualCheckRequest: Int = 0) {
                 color = UpdateCard, border = BorderStroke(1.dp, Color(0xFFCED0D4))
             ) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(AttaLocale.tr("فحص تحديث تواصل العطا"), color = UpdateBlueText,
+                    Text(AttaLocale.tr("فحص تحديث AL-ATTA"), color = UpdateBlueText,
                         fontWeight = FontWeight.Bold, fontSize = 19.sp)
                     Text(checkStatus, color = UpdateText, fontSize = 14.sp)
                     TextButton(onClick = { checkStatus = "" }) {
@@ -335,7 +335,7 @@ internal fun AppUpdatePrompt(manualCheckRequest: Int = 0) {
                         ) {
                             Image(
                                 painter = painterResource(R.drawable.logo_premium),
-                                contentDescription = "شعار تواصل العطا",
+                                contentDescription = "شعار AL-ATTA",
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .size(68.dp)
@@ -344,7 +344,7 @@ internal fun AppUpdatePrompt(manualCheckRequest: Int = 0) {
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "تحديث جديد لتواصل العطا",
+                                    text = "تحديث جديد لـAL-ATTA",
                                     color = UpdateText,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 20.sp,

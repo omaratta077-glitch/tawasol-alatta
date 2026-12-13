@@ -33,7 +33,7 @@
             </LinearLayout>
         </LinearLayout>
         <ImageView android:layout_width="22dp" android:layout_height="22dp"
-            android:src="@drawable/logo_premium" android:contentDescription="تواصل العطا"
+            android:src="@drawable/logo_premium" android:contentDescription="AL-ATTA"
             android:scaleType="fitCenter" />
     </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="52dp"

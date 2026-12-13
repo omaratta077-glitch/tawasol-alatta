@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <title>حساب Google — تواصل العطا</title>
+  <title>حساب Google — AL-ATTA</title>
   <style>
     :root{color-scheme:dark}*{box-sizing:border-box}
     body{background:#040506;color:#f7f8f9;font:16px/1.75 system-ui,Tahoma,Arial,sans-serif;min-height:100vh;margin:0;display:grid;place-items:center;padding:18px}
@@ -22,7 +22,7 @@
   <p class="sub" id="headline">سجّل دخولك من خلال حساب Google الموجود على موقع العطا.</p>
   <div id="googleButton" aria-label="تسجيل الدخول بجوجل"></div>
   <p role="status" aria-live="polite" id="status">جارٍ تجهيز تسجيل Google...</p>
-  <a class="return" id="goBack" href="#">الرجوع إلى تطبيق تواصل العطا</a>
+  <a class="return" id="goBack" href="#">الرجوع إلى تطبيق AL-ATTA</a>
   <p class="small">ستعود إلى التطبيق لإكمال العملية. لا نطلب كلمة مرور Google ولا نعرضها.</p>
 </main>
 <script>
@@ -38,7 +38,7 @@
    setStatus('رابط فتح Google غير صالح. ارجع للتطبيق وحاول مرة أخرى.',true);return;
  }
  document.querySelector('#headline').textContent=mode==='signup'?
-   'اختر حساب Google، ثم أكمل اسمك وعمرك داخل تطبيق العطا.':'اختر حساب Google المرتبط بحسابك في تواصل العطا.';
+   'اختر حساب Google، ثم أكمل اسمك وعمرك داخل تطبيق AL-ATTA.':'اختر حساب Google المرتبط بحسابك في AL-ATTA.';
  try{
    const config=await fetch('/api/google-config',{cache:'no-store'}).then(r=>r.json());
    if(!config.enabled||!config.clientId)throw new Error('Google غير مفعّل على الموقع الآن.');

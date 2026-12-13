@@ -1,15 +1,15 @@
 {
   "name": "AL-ATTA",
   "short_name": "AL-ATTA",
-  "description": "AL-ATTA Media: messages, friends, video and voice calls, Quran, Hadith and community.",
+  "description": "AL-ATTA: messages, friends, video and voice calls, Quran, Hadith and community.",
   "lang": "en",
   "dir": "ltr",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#ffffff",
-  "theme_color": "#ffffff",
+  "background_color": "#050709",
+  "theme_color": "#050709",
   "categories": [
     "social",
     "communication"

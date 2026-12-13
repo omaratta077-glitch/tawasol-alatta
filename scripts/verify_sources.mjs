@@ -72,7 +72,7 @@ assert.ok((native.match(/\.attaGoldShine\(enabled\)/g)||[]).length === 2 &&
 const hadithScreen=fs.readFileSync('android-native/app/src/main/java/com/alatta/nativeapp/HadithLibraryScreen.kt','utf8');
 const knowledge=fs.readFileSync('android-native/app/src/main/java/com/alatta/nativeapp/AlattaKnowledgeScreens.kt','utf8');
 assert.ok(hadithScreen.includes('onSharePost(sharedText)') &&
-    hadithScreen.includes('مشاركة كمنشور في تواصل العطا'),
+    hadithScreen.includes('مشاركة كمنشور في AL-ATTA'),
     'Each Hadith opens native post composer with the entire text and reference');
 assert.ok(knowledge.includes('onShareHadithPost') &&
     native.includes('composeHadithPost(draft, hadith)') &&

@@ -107,7 +107,7 @@ internal val CallRejectRed = Color(0xFFD32F2F)
                             color = CallCardGold, fontSize = 15.sp
                         )
                     }
-                    Text("تواصل العطا • AL-ATTA", color = Color(0xFF9AA3AF), fontSize = 12.sp)
+                    Text("AL-ATTA", color = Color(0xFF9AA3AF), fontSize = 12.sp)
                     Spacer(Modifier.height(6.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(

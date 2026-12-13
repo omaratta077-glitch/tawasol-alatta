@@ -418,7 +418,7 @@ private fun AttaRightAlignedComments(
 
 internal const val ATTA_API_BASE = "https://tawasol-alatta.omaratta077-4fd.workers.dev"
 private const val BASE = ATTA_API_BASE
-// ثيم فيسبوك الفاتح (أبيض/أزرق) مطابق لموقع تواصل العطا بعد إعادة التصميم.
+// ثيم فاتح مطابق لموقع AL-ATTA، والهوية الذهبية/السوداء في الشعار والأزرار الأساسية.
 // الأسماء القديمة باقية لتقليل حجم التغيير، لكن دلالاتها جديدة:
 // Gold = الأزرق الأساسي، Black = خلفية الصفحة الرمادية الفاتحة،
 // Panel = سطح البطاقات الأبيض، White = النص الأساسي الداكن (كان نصًا على داكن)،
@@ -2196,7 +2196,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
     }
     if (confirmExit) AlertDialog(
         onDismissRequest = { confirmExit = false },
-        title = { Text(AttaLocale.tr("إغلاق تواصل العطا؟")) },
+        title = { Text(AttaLocale.tr("إغلاق AL-ATTA؟")) },
         text = { Text(AttaLocale.tr("هل تريد الخروج من التطبيق؟")) },
         confirmButton = { TextButton(onClick = { confirmExit = false; (ctx as? ComponentActivity)?.finish() }) { Text(AttaLocale.tr("خروج")) } },
         dismissButton = { TextButton(onClick = { confirmExit = false }) { Text(AttaLocale.tr("إلغاء")) } }
@@ -2818,12 +2818,10 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                         verticalArrangement = Arrangement.spacedBy(13.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Image(painterResource(R.drawable.logo_premium), "شعار تواصل العطا",
+                        Image(painterResource(R.drawable.logo_premium), "شعار AL-ATTA",
                             Modifier.size(98.dp).clip(CircleShape).attaGoldShine())
-                        Text("تواصل العطا", color = GoldLight, fontSize = 24.sp,
-                            fontWeight = FontWeight.Bold)
-                        Text("AL-ATTA", color = Muted, fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold, letterSpacing = 4.sp)
+                        Text("AL-ATTA", color = GoldLight, fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                         AttaLanguageSwitcher()
                         Spacer(Modifier.height(8.dp))
                         if (authMode == "login") {
@@ -2847,7 +2845,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                 }
                             }
                             if (unregisteredEmailOffer.isNotBlank()) {
-                                Text(AttaLocale.tr("هذا البريد غير مسجّل في تواصل العطا. هل تريد إنشاء حساب جديد؟"),
+                                Text(AttaLocale.tr("هذا البريد غير مسجّل في AL-ATTA. هل تريد إنشاء حساب جديد؟"),
                                     color = GoldLight, fontSize = 13.sp)
                                 PremiumAuthGoldButton("إنشاء حساب بهذا البريد", !busy) {
                                     regEmail = unregisteredEmailOffer
@@ -3848,7 +3846,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                             item {
                                 CardBox {
                                     SectionTitle("القائمة")
-                                    Text(AttaLocale.tr("تواصل العطا"), color = Muted, fontSize = 12.sp)
+                                    Text(AttaLocale.tr("AL-ATTA"), color = Muted, fontSize = 12.sp)
                                 }
                             }
                             item {
@@ -4259,7 +4257,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                             SiteIcon("bell", size = 19.dp, tint = GoldLight)
                                         }
                                         Spacer(Modifier.width(10.dp))
-                                        Text(n.optString("fromName").ifBlank { n.optString("from") }.ifBlank { "تواصل العطا" },
+                                        Text(n.optString("fromName").ifBlank { n.optString("from") }.ifBlank { "AL-ATTA" },
                                             color = if (unread) GoldLight else White,
                                             fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.weight(1f), maxLines = 1)
@@ -4722,7 +4720,7 @@ private fun AdminOwnerHero(accountName: String, avatarUrl: String, username: Str
             Column(Modifier.weight(1f)) {
                 Text(AttaLocale.tr("لوحة القيادة"), color = GoldLight,
                     fontWeight = FontWeight.ExtraBold, fontSize = 23.sp)
-                Text(AttaLocale.tr("تواصل العطا • الإدارة الرئيسية"),
+                Text(AttaLocale.tr("AL-ATTA • الإدارة الرئيسية"),
                     color = Muted, fontSize = 12.sp)
             }
         }

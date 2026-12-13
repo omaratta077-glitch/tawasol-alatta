@@ -115,8 +115,8 @@ internal fun SiteIcon(
     Icon(painter = painterResource(resId), contentDescription = contentDescription, tint = tint, modifier = modifier.size(size))
 }
 
-// هيدر أبيض مثل موقع سطح المكتب: الشعار نفسه بجانب «تواصل العطا»
-// وAL-ATTA تحتها، وأزرار دائرية رمادية بنفس أيقونات الموقع وترتيبها:
+// هيدر أبيض مثل موقع سطح المكتب: الشعار الذهبي/الأسود نفسه بجانب AL-ATTA فقط،
+// وأزرار دائرية رمادية بنفس أيقونات الموقع وترتيبها:
 // إنشاء، بحث، رسائل، أصدقاء، إشعارات مع شارة غير المقروء.
 @Composable
 internal fun PremiumHeader(
@@ -136,20 +136,14 @@ internal fun PremiumHeader(
                 modifier = Modifier.clickable { onNavigate("الرئيسية") }
             ) {
                 Image(
-                    painterResource(R.drawable.logo_premium), "شعار تواصل العطا",
+                    painterResource(R.drawable.logo_premium), "شعار AL-ATTA",
                     Modifier.size(38.dp).clip(CircleShape), contentScale = ContentScale.Crop
                 )
-                Column {
-                    Text(
-                        "تواصل العطا", color = PremiumGoldLight, fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp, lineHeight = 19.sp, maxLines = 1, softWrap = false
-                    )
-                    Text(
-                        "AL-ATTA", color = PremiumMuted, fontWeight = FontWeight.SemiBold,
-                        fontSize = 9.sp, lineHeight = 11.sp, letterSpacing = 3.sp,
-                        maxLines = 1, softWrap = false
-                    )
-                }
+                Text(
+                    "AL-ATTA", color = PremiumGoldLight, fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp, lineHeight = 19.sp, letterSpacing = 1.sp,
+                    maxLines = 1, softWrap = false
+                )
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,

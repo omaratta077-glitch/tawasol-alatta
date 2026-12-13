@@ -545,7 +545,7 @@ private fun AzkarPrayerContent(modifier: Modifier, onSharePost: (String) -> Unit
             verticalAlignment = Alignment.CenterVertically) {
             if (page == "home") {
                 Image(painter = painterResource(id = R.drawable.logo_premium),
-                    contentDescription = "شعار تواصل العطا",
+                    contentDescription = "شعار AL-ATTA",
                     modifier = Modifier.size(46.dp).clip(CircleShape)
                         .border(1.dp, AzkarGold, CircleShape))
                 Spacer(Modifier.width(8.dp))
@@ -553,7 +553,7 @@ private fun AzkarPrayerContent(modifier: Modifier, onSharePost: (String) -> Unit
             } else if (group != null) {
                 // بجانب أيقونة التطبيق، يُكتب «الأذكار» فقط داخل الزخرفة في الأعلى.
                 Image(painter = painterResource(id = R.drawable.logo_premium),
-                    contentDescription = "شعار تواصل العطا",
+                    contentDescription = "شعار AL-ATTA",
                     modifier = Modifier.size(48.dp).clip(CircleShape)
                         .border(1.dp, AzkarGold, CircleShape))
                 Spacer(Modifier.width(7.dp))

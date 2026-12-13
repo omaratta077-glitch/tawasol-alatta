@@ -195,7 +195,7 @@ internal fun HadithLibraryScreen(query: String, modifier: Modifier = Modifier,
                             Text(sourceBook.edition, color = PremiumMuted, fontSize = 11.sp)
                             val sharedText = "${entry.body}\n\n${sourceBook.title} • الحديث ${entry.number}\n${sourceBook.edition}"
                             OutlinedButton(onClick = { onSharePost(sharedText) }, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).attaGoldShine(true), border = BorderStroke(1.dp, PremiumGold), colors = hadithOutlineColors, shape = RoundedCornerShape(12.dp)) {
-                                Text(AttaLocale.tr("مشاركة كمنشور في تواصل العطا"), color = PremiumGold, fontSize = 14.sp)
+                                Text(AttaLocale.tr("مشاركة كمنشور في AL-ATTA"), color = PremiumGold, fontSize = 14.sp)
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 TextButton(onClick = {

@@ -53,7 +53,7 @@ class ActiveCallService : Service() {
             val manager = getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(
                 NotificationChannel(CHANNEL, "مكالمة جارية", NotificationManager.IMPORTANCE_LOW)
-                    .apply { description = "مكالمة صوتية أو مرئية جارية في تواصل العطا" }
+                    .apply { description = "مكالمة صوتية أو مرئية جارية في AL-ATTA" }
             )
             val open = PendingIntent.getActivity(
                 this, 48190,

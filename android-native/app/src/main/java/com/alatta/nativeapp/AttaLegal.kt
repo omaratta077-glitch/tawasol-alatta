@@ -64,7 +64,7 @@ internal fun AttaPrivacyGate(content: @Composable ((() -> Unit), (() -> Unit)) -
             } else Column(Modifier.fillMaxSize().background(PremiumBackground).safeDrawingPadding()
                 .verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 AttaLanguageSwitcher()
-                Text(AttaLocale.tr("خصوصيتك في تواصل العطا"), color = PremiumGold, style = MaterialTheme.typography.headlineSmall)
+                Text(AttaLocale.tr("خصوصيتك في AL-ATTA"), color = PremiumGold, style = MaterialTheme.typography.headlineSmall)
                 Text(AttaLocale.tr("الفاتحة والصفحات المحفوظة متاحة بدون حساب أو اتصال. تُنزّل بقية صفحات المصحف عند فتحها، ويمكن تنزيل المصحف كاملًا من الفهرس. الخدمات الاجتماعية تحتاج بيانات الحساب والمنشورات والرسائل لتعمل، وتُحفظ لدى Cloudflare."), color = Color(0xFF050505))
                 Text(AttaLocale.tr("الكاميرا والميكروفون عند المكالمة فقط. تسجيل Google والإشعارات ويوتيوب خدمات اختيارية، وتُستخدم عند اختيار وظائفها. يمكنك إيقاف الإشعارات وسحب الموافقة من القائمة."), color = PremiumMuted)
                 LegalLinks { document = it }

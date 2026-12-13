@@ -155,7 +155,7 @@ internal object AttaPush {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
-        val channel = NotificationChannel(CHANNEL, "مكالمات تواصل العطا الواردة", NotificationManager.IMPORTANCE_HIGH).apply {
+        val channel = NotificationChannel(CHANNEL, "مكالمات AL-ATTA الواردة", NotificationManager.IMPORTANCE_HIGH).apply {
             description = "تنبيهات صوتية وفيديو عند وصول المكالمة"
             enableVibration(true)
             setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE), attrs)
@@ -164,7 +164,7 @@ internal object AttaPush {
         manager.createNotificationChannel(channel)
         // تتيح القنوات المخصصة للمستخدم اختيار نغمات منفصلة للرسائل والتنبيهات الاجتماعية.
         manager.createNotificationChannel(NotificationChannel(
-            CHAT_CHANNEL, "رسائل تواصل العطا", NotificationManager.IMPORTANCE_HIGH
+            CHAT_CHANNEL, "رسائل AL-ATTA", NotificationManager.IMPORTANCE_HIGH
         ).apply { description = "رسائل جديدة في المحادثات"; enableVibration(true) })
         manager.createNotificationChannel(NotificationChannel(
             SOCIAL_CHANNEL, "تفاعلات وطلبات الصداقة", NotificationManager.IMPORTANCE_DEFAULT
@@ -519,7 +519,7 @@ internal object AttaPush {
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
         createChannel(context)
         val title = when (type) {
-            "push-test" -> "اختبار إشعارات تواصل العطا"
+            "push-test" -> "اختبار إشعارات AL-ATTA"
             "chat" -> "رسالة جديدة"
             "new-post" -> "منشور جديد"
             "friend-request" -> "طلب صداقة جديد"
@@ -532,7 +532,7 @@ internal object AttaPush {
         }
         val message = if (type == "push-test") "وصل إشعار Firebase إلى جهازك بنجاح"
             else if (type == "new-post") "نشر $sender منشورًا جديدًا • AL-ATTA"
-            else if (sender.isNotBlank()) "من $sender على AL-ATTA" else "لديك إشعار جديد في تواصل العطا"
+            else if (sender.isNotBlank()) "من $sender على AL-ATTA" else "لديك إشعار جديد في AL-ATTA"
         val tab = if (type == "chat") "الرسائل" else if (type == "friend-request" ||
             type == "friend-accepted") "الأصدقاء" else "الإشعارات"
         val intent = Intent(context, MainActivity::class.java).apply {

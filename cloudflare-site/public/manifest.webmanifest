@@ -1,15 +1,15 @@
 {
-  "name": "تواصل العطا",
+  "name": "AL-ATTA",
   "short_name": "AL-ATTA",
-  "description": "تواصل العطا للرسائل والأصدقاء والمكالمات الصوتية والمرئية.",
+  "description": "AL-ATTA للرسائل والأصدقاء والمكالمات الصوتية والمرئية.",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#ffffff",
-  "theme_color": "#ffffff",
+  "background_color": "#050709",
+  "theme_color": "#050709",
   "categories": [
     "social",
     "communication"

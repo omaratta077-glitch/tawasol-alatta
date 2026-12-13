@@ -254,7 +254,7 @@ internal fun copyPostLink(context: Context, postId: String): Boolean {
     if (postId.isBlank()) return false
     return try {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("رابط منشور تواصل العطا", postShareUrl(postId)))
+        clipboard.setPrimaryClip(ClipData.newPlainText("رابط منشور AL-ATTA", postShareUrl(postId)))
         true
     } catch (_: Exception) {
         false
@@ -266,7 +266,7 @@ internal fun sharePostExternally(context: Context, postId: String): Boolean {
     return try {
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "منشور من تواصل العطا")
+            putExtra(Intent.EXTRA_SUBJECT, "منشور من AL-ATTA")
             putExtra(Intent.EXTRA_TEXT, postShareUrl(postId))
         }
         val chooser = Intent.createChooser(send, "مشاركة رابط المنشور")

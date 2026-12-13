@@ -77,7 +77,7 @@ internal fun AttaLanguageSwitcher(compact: Boolean = false) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val current = AttaLocale.language
     var expanded by remember { mutableStateOf(false) }
-    val accent = Color(0xFF1877F2)
+    val accent = Color(0xFF9A7114)
     Box(modifier = Modifier.padding(vertical = if (compact) 1.dp else 7.dp)) {
         OutlinedButton(
             onClick = { expanded = true },

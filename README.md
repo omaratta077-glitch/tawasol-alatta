@@ -1,11 +1,11 @@
-# تواصل العطا — الإصدار الحالي 1.0.299
+# AL-ATTA — الإصدار الحالي 1.0.300
 
 المشروع الكامل لتطبيق Android وموقعه وخادم Cloudflare: تواصل اجتماعي عربي
 (منشورات، أصدقاء، رسائل، مكالمات صوت وفيديو، قصص، إشعارات) مع قرآن كريم
 وأحاديث وأذكار ومواقيت صلاة ورياضة وبث قنوات ويوتيوب.
 
 - Android: `android-native/`، الحزمة `com.alatta.nativeapp`، الإصدار
-  `1.0.299` ورقم البناء `399`، Kotlin + Jetpack Compose أصلي بالكامل.
+  `1.0.300` ورقم البناء `400`، Kotlin + Jetpack Compose أصلي بالكامل.
   قناتا توزيع: `direct` (تحديث ذاتي من GitHub Releases) و`appgallery`
   (Huawei Push بدل FCM).
 - الموقع: `cloudflare-site/public/`، والخادم: `cloudflare-site/src/worker.js`

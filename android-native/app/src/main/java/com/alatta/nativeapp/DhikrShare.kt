@@ -8,7 +8,7 @@ internal fun formatDhikrShare(group: DhikrGroup, entry: Dhikr? = null): String =
 
 
 /**
- * ينشئ صورة ذكر سوداء وذهبية لرفعها داخل منشور تواصل العطا نفسه.
+ * ينشئ صورة ذكر سوداء وذهبية لرفعها داخل منشور AL-ATTA نفسه.
  * لا يفتح المشاركة الخارجية ولا يرسل المحتوى قبل موافقة المستخدم على النشر.
  */
 internal fun createDhikrGoldPostImage(context: android.content.Context, group: DhikrGroup, entry: Dhikr): android.net.Uri {
@@ -36,12 +36,12 @@ internal fun createDhikrGoldPostImage(context: android.content.Context, group: D
             .build() to paint
     }
 
-    val brand = layout("تواصل العطا  •  AL-ATTA", 40f, gold, true)
+    val brand = layout("AL-ATTA", 40f, gold, true)
     val title = layout(entry.title, 50f, gold, true)
     val verse = layout(entry.text, if (entry.text.length > 700) 42f else 57f, white)
     val repeat = layout("عدد التكرار: ${entry.target}", 36f, gold, true)
     val source = layout(entry.source, 31f, gold)
-    val footer = layout("من ${group.title}  •  تواصل العطا", 30f, gold)
+    val footer = layout("من ${group.title}  •  AL-ATTA", 30f, gold)
     val blocks = listOf(brand, title, verse, repeat, source, footer)
     val spaces = listOf(46f, 48f, 62f, 30f, 52f, 0f)
     val contentHeight = blocks.sumOf { it.first.height } + spaces.sum()

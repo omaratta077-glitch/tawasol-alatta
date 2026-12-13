@@ -19,10 +19,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// لوحة الموقع: أبيض/أزرق فيسبوك — لا ذهبي ولا أسود.
+// هوية AL-ATTA: ذهبي/أسود على أسطح فاتحة مثل الموقع.
 // ملحوظة: PremiumAuthTextField يُستخدم أيضًا في شاشات الإدارة، لذا الحقل
 // مصمم للأسطح الفاتحة (خلفية #F0F2F5 ونص #050505) ويناسبها جميعًا.
-private val AuthBlue = Color(0xFF1877F2) // الزر الأساسي والروابط والتركيز
+private val AuthGold = Color(0xFFE6B94E) // الزر الأساسي الذهبي
+private val AuthGoldDark = Color(0xFF9A7114) // الروابط والتركيز
 private val AuthBorder = Color(0xFFCED0D4)
 private val AuthPanel = Color(0xFFF0F2F5) // خلفية الحقول
 private val AuthText = Color(0xFF050505)
@@ -38,9 +39,9 @@ internal fun PremiumAuthTextField(value: String, onChange: (String) -> Unit, hin
         visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         singleLine = true, shape = RoundedCornerShape(14.dp),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = AuthBlue, unfocusedBorderColor = AuthBorder,
+            focusedBorderColor = AuthGoldDark, unfocusedBorderColor = AuthBorder,
             focusedContainerColor = AuthPanel, unfocusedContainerColor = AuthPanel,
-            cursorColor = AuthBlue, focusedTextColor = AuthText, unfocusedTextColor = AuthText
+            cursorColor = AuthGoldDark, focusedTextColor = AuthText, unfocusedTextColor = AuthText
         ),
         modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)
     )
@@ -51,7 +52,7 @@ internal fun PremiumAuthGoldButton(label: String, enabled: Boolean, onClick: () 
     Button(onClick = onClick, enabled = enabled,
         modifier = Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(18.dp)),
         shape = RoundedCornerShape(18.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = AuthBlue, contentColor = Color.White,
+        colors = ButtonDefaults.buttonColors(containerColor = AuthGold, contentColor = Color(0xFF171109),
             disabledContainerColor = AuthGreyButton, disabledContentColor = AuthMuted)
     ) { Text(AttaLocale.tr(label), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp) }
 }
