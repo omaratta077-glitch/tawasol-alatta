@@ -1099,7 +1099,14 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
     var featureMessage by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var draft by remember { mutableStateOf("") }
+    // مسودة نص المنشور محفوظة محليًا لكل مستخدم على حدة، وتُستعاد عند فتح التطبيق.
+    var draftOwner by remember { mutableStateOf(myUsername.trim().lowercase()) }
+    var draft by remember {
+        mutableStateOf(postDraftKey(myUsername)?.let { prefs.getString(it, "") } ?: "")
+    }
+    var pollDraft by remember { mutableStateOf<PollDraft?>(null) }
+    var showPollComposer by remember { mutableStateOf(false) }
+    var mutedUsers by remember { mutableStateOf<Set<String>>(emptySet()) }
     var pickedUri by remember { mutableStateOf<Uri?>(null) }
     var pickedMime by remember { mutableStateOf("") }
     var mushafPostDraft by remember { mutableStateOf<MushafPostDraft?>(null) }
@@ -1402,6 +1409,48 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
     }
     suspend fun get(path: String): JSONObject = withContext(Dispatchers.IO) { attaApi(path, authToken = token) }
     suspend fun post(path: String, data: JSONObject): JSONObject = withContext(Dispatchers.IO) { api(path, data.put("token", token)) }
+    // عند تبديل الحساب: احفظ مسودة صاحبها السابق واستعد مسودة المستخدم الحالي،
+    // حتى لا تتسرب مسودة مستخدم إلى حساب آخر على الجهاز نفسه.
+    LaunchedEffect(myUsername) {
+        val owner = myUsername.trim().lowercase()
+        if (owner.isNotBlank() && owner != draftOwner) {
+            if (draftOwner.isBlank() && draft.isNotBlank()) {
+                // كُتب النص قبل معرفة اسم المستخدم؛ انسبه للحساب الحالي بدل حذفه.
+                draftOwner = owner
+            } else {
+                postDraftKey(draftOwner)?.let { key ->
+                    if (draft.isBlank()) prefs.edit().remove(key).apply()
+                    else prefs.edit().putString(key, draft).apply()
+                }
+                draft = postDraftKey(owner)?.let { prefs.getString(it, "") } ?: ""
+                pollDraft = null
+                draftOwner = owner
+            }
+        }
+    }
+    // حفظ تلقائي مؤجل قليلًا لنص المنشور فقط؛ بلا وسائط وبلا توكن.
+    // لا تُمسح المسودة هنا إلا إذا فرّغها المستخدم بنفسه أو نجح النشر.
+    LaunchedEffect(draft, draftOwner) {
+        val key = postDraftKey(draftOwner) ?: return@LaunchedEffect
+        delay(400)
+        if (draft.isBlank()) prefs.edit().remove(key).apply()
+        else prefs.edit().putString(key, draft).apply()
+    }
+    // قائمة المكتومين لتسمية إجراء الكتم/إلغائه بدقة؛ الخادم القديم بلا الميزة
+    // لا يجب أن يكسر فتح التطبيق، فيبقى الإجراء متاحًا ويُظهر خطأ عربيًا عند الاستخدام.
+    LaunchedEffect(token, myUsername) {
+        if (token.isBlank()) {
+            mutedUsers = emptySet()
+        } else {
+            try {
+                mutedUsers = parseMutedUsers(get("/api/muted-users"))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // توافق رجعي مع خادم لم تُنشر فيه ميزة الكتم بعد.
+            }
+        }
+    }
     val callPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         val next = pendingPermissionCall
         pendingPermissionCall = null
@@ -3292,7 +3341,8 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                             trailingIcon = {
                                             Box(Modifier.padding(horizontal = 6.dp)) {
                                                 GoldPublishButton(!busy && (draft.isNotBlank() || pickedUri != null ||
-                                                    youtubePostDraftId.isNotBlank() || mushafPostDraft != null)) {
+                                                    youtubePostDraftId.isNotBlank() || mushafPostDraft != null ||
+                                                    pollDraft != null)) {
                                                 task {
                                                     var image = ""; var video = ""
                                                     var postText = draft
@@ -3324,9 +3374,22 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                                         }
                                                         postText += "\n\n"+mushafAttachmentLink(BASE,pdfPath,sharedMushaf.selection)
                                                     }
-                                                    post("/api/posts", JSONObject().put("text", postText).put("image", image).put("video", video))
+                                                    val attachedPoll = pollDraft
+                                                    if (attachedPoll != null) {
+                                                        val pollError = pollDraftError(attachedPoll.question,
+                                                            attachedPoll.options, attachedPoll.durationHours)
+                                                        require(pollError == null) { pollError ?: "بيانات الاستطلاع غير صحيحة." }
+                                                    }
+                                                    val postPayload = JSONObject().put("text", postText)
+                                                        .put("image", image).put("video", video)
+                                                    attachedPoll?.let { postPayload.put("poll", it.toJson()) }
+                                                    post("/api/posts", postPayload)
+                                                    // لا تُمسح المسودة والاستطلاع إلا بعد نجاح النشر فعليًا؛
+                                                    // عند أي خطأ يبقيان كما هما لإعادة المحاولة.
                                                     sharedMushaf?.discard(); mushafPostDraft = null
                                                     youtubePostDraftId = ""; youtubePostDraftTitle = ""; youtubePostDraftIsShort = false
+                                                    pollDraft = null
+                                                    postDraftKey(draftOwner)?.let { prefs.edit().remove(it).apply() }
                                                     draft = ""; pickedUri = null; load("الرئيسية")
                                                     homeScrollTarget = 1
                                                     homeFirstPostRequest++
@@ -3356,6 +3419,21 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                                 Text(AttaLocale.tr("إزالة المرفق"), color = Muted)
                                             }
                                         }
+                                        pollDraft?.let { attachedPoll ->
+                                            AttaPollDraftPreview(
+                                                draft = attachedPoll,
+                                                enabled = !busy,
+                                                onEdit = { showPollComposer = true },
+                                                onRemove = { pollDraft = null }
+                                            )
+                                        }
+                                        if (showPollComposer) {
+                                            AttaPollComposerDialog(
+                                                initial = pollDraft,
+                                                onDismiss = { showPollComposer = false },
+                                                onSave = { pollDraft = it; showPollComposer = false }
+                                            )
+                                        }
                                         Spacer(Modifier.height(8.dp))
                                         HorizontalDivider(color = Color(0xFFE4E6EB))
                                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -3363,7 +3441,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                             ComposerAction("image", "صورة", Color(0xFF45BD62)) { picker.launch("image/*") }
                                             ComposerAction("video", "فيديو", Color(0xFFF02849)) { picker.launch("video/*") }
                                             ComposerAction("chart", "استطلاع", Color(0xFFF7B928)) {
-                                                featureMessage = "إنشاء الاستطلاعات يحتاج دعمًا من واجهة السيرفر، ولم يتم تفعيله بعد."
+                                                if (!busy) showPollComposer = true
                                             }
                                             ComposerAction("smile", "مشاركة مشاعر", Color(0xFFF7B928)) {
                                                 featureMessage = "مشاركة المشاعر كمنشور خاص لم تُفعّل بعد."
@@ -3407,14 +3485,72 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                     val canModerate = adminRole == "super_admin"
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                         Avatar(author.optString("avatar"), author.name(), onClick = { openPublicProfile(p.optString("author")) })
-                                        Text(author.name().ifBlank { p.optString("author") }, color = GoldLight,
-                                            fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).clickable { openPublicProfile(p.optString("author")) })
+                                        Column(Modifier.weight(1f)) {
+                                            Text(author.name().ifBlank { p.optString("author") }, color = GoldLight,
+                                                fontWeight = FontWeight.Bold, modifier = Modifier.clickable { openPublicProfile(p.optString("author")) })
+                                            if (p.optBoolean("pinned")) AttaPinnedBadge()
+                                        }
                                         Box {
                                             IconButton(onClick = { postMenuExpanded = true }) {
                                                 Text("⋮", color = GoldLight, fontSize = 27.sp, fontWeight = FontWeight.Bold)
                                             }
                                             DropdownMenu(expanded = postMenuExpanded, onDismissRequest = { postMenuExpanded = false },
                                                 modifier = Modifier.background(Panel).border(1.dp, Border, RoundedCornerShape(10.dp))) {
+                                                if (postId.isNotBlank()) {
+                                                    DropdownMenuItem(text = { Text(AttaLocale.tr("نسخ رابط المنشور"), color = GoldLight) }, onClick = {
+                                                        postMenuExpanded = false
+                                                        featureMessage = if (copyPostLink(ctx, postId))
+                                                            "تم نسخ رابط المنشور" else "تعذر نسخ رابط المنشور"
+                                                    })
+                                                    DropdownMenuItem(text = { Text(AttaLocale.tr("مشاركة رابط المنشور خارجيًا"), color = GoldLight) }, onClick = {
+                                                        postMenuExpanded = false
+                                                        if (!sharePostExternally(ctx, postId))
+                                                            featureMessage = "تعذر فتح المشاركة الخارجية"
+                                                    })
+                                                }
+                                                if (isMyPost && postId.isNotBlank()) {
+                                                    val pinnedNow = p.optBoolean("pinned")
+                                                    DropdownMenuItem(text = {
+                                                        Text(AttaLocale.tr(if (pinnedNow) "إلغاء تثبيت المنشور" else "تثبيت المنشور"), color = GoldLight)
+                                                    }, onClick = {
+                                                        postMenuExpanded = false
+                                                        task {
+                                                            try {
+                                                                post("/api/post-pin", JSONObject()
+                                                                    .put("postId", postId).put("pinned", !pinnedNow))
+                                                            } catch (e: Exception) {
+                                                                throw IllegalStateException(arabicApiError(e,
+                                                                    "تعذر تغيير تثبيت المنشور؛ تحقق من الاتصال وحاول مجددًا."))
+                                                            }
+                                                            featureMessage = if (pinnedNow) "أُلغي تثبيت المنشور"
+                                                                else "تم تثبيت المنشور"
+                                                            load(tab)
+                                                        }
+                                                    })
+                                                }
+                                                if (!isMyPost && p.optString("author").isNotBlank()) {
+                                                    val authorName = p.optString("author")
+                                                    val mutedNow = authorName.lowercase() in mutedUsers
+                                                    DropdownMenuItem(text = {
+                                                        Text(AttaLocale.tr(if (mutedNow) "إلغاء كتم صاحب المنشور" else "كتم صاحب المنشور"), color = White)
+                                                    }, onClick = {
+                                                        postMenuExpanded = false
+                                                        task {
+                                                            try {
+                                                                post("/api/user-mute", JSONObject()
+                                                                    .put("username", authorName).put("muted", !mutedNow))
+                                                            } catch (e: Exception) {
+                                                                throw IllegalStateException(arabicApiError(e,
+                                                                    "تعذر تغيير كتم المستخدم؛ تحقق من الاتصال وحاول مجددًا."))
+                                                            }
+                                                            mutedUsers = if (mutedNow) mutedUsers - authorName.lowercase()
+                                                                else mutedUsers + authorName.lowercase()
+                                                            featureMessage = if (mutedNow) "أُلغي كتم صاحب المنشور"
+                                                                else "تم كتم صاحب المنشور ولن تظهر منشوراته في الموجز"
+                                                            if (!mutedNow) load(tab)
+                                                        }
+                                                    })
+                                                }
                                                 if (isMyPost) {
                                                     DropdownMenuItem(text = { Text(AttaLocale.tr("أرشفة المنشور"), color = GoldLight) }, onClick = {
                                                         postMenuExpanded = false
@@ -3448,7 +3584,17 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                         }
                                     }
                                     val visiblePostText = visibleYoutubePostText(visibleMushafPostText(p.optString("text"), BASE))
-                                    PostTextContent(visiblePostText, modifier = Modifier.padding(vertical = 10.dp))
+                                    if (visiblePostText.isNotBlank())
+                                        PostTextContent(visiblePostText, modifier = Modifier.padding(vertical = 10.dp))
+                                    AttaPollCard(
+                                        postId = postId,
+                                        poll = p.optJSONObject("poll"),
+                                        onVote = { optionId ->
+                                            post("/api/post-poll-vote", JSONObject()
+                                                .put("postId", postId).put("optionId", optionId))
+                                        },
+                                        modifier = Modifier.padding(vertical = 6.dp)
+                                    )
                                     MushafPostActions(p.optString("text")) { pages ->
                                         quranReadingRange = pages; quranPage = pages.first; navigate("القرآن")
                                     }
@@ -3512,7 +3658,18 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                     }
                                     p.optJSONObject("sharedPost")?.let { shared ->
                                         val visibleSharedText = visibleYoutubePostText(visibleMushafPostText(shared.optString("text"), BASE))
-                                        PostTextContent(visibleSharedText, color = GoldLight)
+                                        if (visibleSharedText.isNotBlank()) PostTextContent(visibleSharedText, color = GoldLight)
+                                        if (shared.optBoolean("pinned")) AttaPinnedBadge()
+                                        AttaPollCard(
+                                            postId = shared.optString("id"),
+                                            poll = shared.optJSONObject("poll"),
+                                            onVote = { optionId ->
+                                                post("/api/post-poll-vote", JSONObject()
+                                                    .put("postId", shared.optString("id"))
+                                                    .put("optionId", optionId))
+                                            },
+                                            modifier = Modifier.padding(vertical = 6.dp)
+                                        )
                                         MushafPostActions(shared.optString("text")) { pages ->
                                             quranReadingRange = pages; quranPage = pages.first; navigate("القرآن")
                                         }
@@ -4347,9 +4504,57 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                 else -> true
                             } }, key = { "own_" + it.optString("id", it.hashCode().toString()) }) { post ->
                                 CardBox {
-                                    Text(profile.name(), color = GoldLight, fontWeight = FontWeight.Bold)
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(profile.name(), color = GoldLight, fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.weight(1f))
+                                        if (post.optBoolean("pinned")) AttaPinnedBadge()
+                                    }
                                     val ownText = visibleYoutubePostText(visibleMushafPostText(post.optString("text"), BASE))
-                                    PostTextContent(ownText)
+                                    if (ownText.isNotBlank()) PostTextContent(ownText)
+                                    AttaPollCard(
+                                        postId = post.optString("id"),
+                                        poll = post.optJSONObject("poll"),
+                                        onVote = { optionId ->
+                                            post("/api/post-poll-vote", JSONObject()
+                                                .put("postId", post.optString("id"))
+                                                .put("optionId", optionId))
+                                        },
+                                        modifier = Modifier.padding(vertical = 6.dp)
+                                    )
+                                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        val ownPostId = post.optString("id")
+                                        val ownPinned = post.optBoolean("pinned")
+                                        TextButton(onClick = {
+                                            task {
+                                                try {
+                                                    post("/api/post-pin", JSONObject()
+                                                        .put("postId", ownPostId).put("pinned", !ownPinned))
+                                                } catch (e: Exception) {
+                                                    throw IllegalStateException(arabicApiError(e,
+                                                        "تعذر تغيير تثبيت المنشور؛ تحقق من الاتصال وحاول مجددًا."))
+                                                }
+                                                featureMessage = if (ownPinned) "أُلغي تثبيت المنشور"
+                                                    else "تم تثبيت المنشور"
+                                                load("الملف")
+                                            }
+                                        }, enabled = !busy && ownPostId.isNotBlank()) {
+                                            Text(if (ownPinned) "إلغاء التثبيت" else "تثبيت المنشور", color = GoldLight)
+                                        }
+                                        TextButton(onClick = {
+                                            featureMessage = if (copyPostLink(ctx, ownPostId))
+                                                "تم نسخ رابط المنشور" else "تعذر نسخ رابط المنشور"
+                                        }, enabled = ownPostId.isNotBlank()) {
+                                            Text("نسخ الرابط", color = GoldLight)
+                                        }
+                                        TextButton(onClick = {
+                                            if (!sharePostExternally(ctx, ownPostId))
+                                                featureMessage = "تعذر فتح المشاركة الخارجية"
+                                        }, enabled = ownPostId.isNotBlank()) {
+                                            Text("مشاركة خارجية", color = GoldLight)
+                                        }
+                                    }
                                     MushafPostActions(post.optString("text")) { pages ->
                                         quranReadingRange = pages; quranPage = pages.first; navigate("القرآن")
                                     }

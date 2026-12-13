@@ -1245,6 +1245,7 @@ export class SignalingRoom extends DurableObject {
     this.accountDeleteClosing=false;
     this.accountStatusBusy=new Set();
     this.watchRooms=new Map();this.watchMembers=new Map();this.watchRates=new Map();
+    this.pollVoteRates=new Map();
     this.watchLock=Promise.resolve();
   }
 
@@ -1287,6 +1288,8 @@ export class SignalingRoom extends DurableObject {
           const to=user.username;
           if(!to || to===post.author || user.banned || user.disabled || Number(user.createdAt||0)>post.createdAt ||
             !await this.canSeeContent(to,post.author))continue;
+          // الكتم يوقف إشعارات منشورات المكتوم، من دون حجب بروفايله الصريح.
+          if((await this.mutedUsers(to)).includes(post.author))continue;
           const id=`new-post:${post.id}:${to}`;
           const list=await this.ctx.storage.get(`notifications:${to}`)||[];
           if(list.some(n=>n.id===id))continue;
@@ -1337,9 +1340,60 @@ export class SignalingRoom extends DurableObject {
     return {durableObjectKeys:total,byCategory,media,keepAccount:this.ownerUsername(),keptAccounts:[this.ownerUsername()],deleteOwnerAccount:false};
   }
 
+  // تحقق صارم من مدخل الاستطلاع؛ يعيد {poll} للتخزين الداخلي أو {error}.
+  parsePollInput(raw){
+    if(!raw || typeof raw!=="object" || Array.isArray(raw))return {error:"بيانات الاستطلاع غير صحيحة"};
+    const question=typeof raw.question==="string"?raw.question.trim():"";
+    if(question.length<1 || question.length>280)return {error:"سؤال الاستطلاع يجب أن يكون بين 1 و280 حرفًا"};
+    if(!Array.isArray(raw.options) || raw.options.length<2 || raw.options.length>4)
+      return {error:"الاستطلاع يحتاج من خيارين إلى أربعة خيارات"};
+    const options=[];
+    for(const value of raw.options){
+      const text=typeof value==="string"?value.trim():"";
+      if(text.length<1 || text.length>80)return {error:"كل خيار في الاستطلاع يجب أن يكون بين 1 و80 حرفًا"};
+      if(options.some(o=>o.text===text))return {error:"خيارات الاستطلاع مكررة"};
+      options.push({id:String(options.length+1),text,votes:[]});
+    }
+    const durationHours=raw.durationHours===undefined?24:raw.durationHours;
+    if(!Number.isInteger(durationHours) || durationHours<1 || durationHours>168)
+      return {error:"مدة الاستطلاع يجب أن تكون عددًا صحيحًا من 1 إلى 168 ساعة"};
+    return {poll:{question,options,endsAt:Date.now()+durationHours*60*60*1000}};
+  }
+
+  // ملخص آمن للعرض: أعداد فقط، بلا أسماء مصوتين أبدًا.
+  pollSummary(post,viewer){
+    const poll=post?.poll;
+    if(!poll || typeof poll!=="object" || typeof poll.question!=="string" ||
+      !Array.isArray(poll.options) || poll.options.length<2 || poll.options.length>4)return null;
+    let totalVotes=0,myVote=null;
+    const options=poll.options.map((option,index)=>{
+      const votes=Array.isArray(option?.votes)?option.votes:[];
+      const id=String(option?.id||index+1);
+      totalVotes+=votes.length;
+      if(viewer && votes.includes(viewer))myVote=id;
+      return {id,text:String(option?.text||""),count:votes.length};
+    });
+    if(options.some(o=>!o.text))return null;
+    return {question:poll.question,endsAt:Number(poll.endsAt||0),totalVotes,myVote,options};
+  }
+
+  async mutedUsers(username){
+    const list=await this.ctx.storage.get(`muted:${username}`)||[];
+    return Array.isArray(list)?list.filter(name=>typeof name==="string"):[];
+  }
+
+  async clearPinnedIf(author,postId){
+    if(author && postId && await this.ctx.storage.get(`pinnedPost:${author}`)===postId)
+      await this.ctx.storage.delete(`pinnedPost:${author}`);
+  }
+
   async visiblePost(post,viewer,depth=0){
     if(!post || !await this.canSeeContent(viewer,post.author))return null;
     const out={...post,likes:[],comments:[],reactions:{}};
+    // الاستطلاع الداخلي يحمل أسماء المصوتين؛ لا يخرج إلا ملخصه الآمن.
+    const summary=this.pollSummary(post,viewer);
+    if(summary)out.poll=summary;else delete out.poll;
+    out.pinned=await this.ctx.storage.get(`pinnedPost:${post.author}`)===post.id;
     const identities=new Map(),commentPeople=new Map();
     const identity=async name=>{
       if(identities.has(name))return identities.get(name);
@@ -2988,7 +3042,7 @@ export class SignalingRoom extends DurableObject {
       await this.ctx.storage.put("postIds",ids.slice(-500));
       await this.enqueuePostNotifications(post);
 
-      return j({ok:true,user:await this.publicUser(u.username),postId:id,post});
+      return j({ok:true,user:await this.publicUser(u.username),postId:id,post:await this.visiblePost(post,u.username)});
     }
 
     if(url.pathname==="/api/profile" && request.method==="POST"){
@@ -3329,13 +3383,14 @@ export class SignalingRoom extends DurableObject {
 
       const q=String(url.searchParams.get("q")||"").trim().toLowerCase();
       const names=await this.ctx.storage.get("usernames")||[];
+      const muted=await this.mutedUsers(s.username);
       const users=[];
 
       for(const name of names){
         const u=await this.publicUser(name);
         if(!u || u.accountHidden && u.username!==s.username || await this.isBlockedBetween(s.username,u.username))continue;
         if(!q || u.username.includes(q) || String(u.fullName||u.displayName||"").toLowerCase().includes(q)){
-          users.push({...u,friendState:await this.friendState(s.username,u.username)});
+          users.push({...u,friendState:await this.friendState(s.username,u.username),mutedByMe:muted.includes(u.username)});
         }
       }
 
@@ -3365,7 +3420,14 @@ export class SignalingRoom extends DurableObject {
       const video=validMediaValue(String(body.video||""),1750000,"video");
       if(image===null || video===null)return j({ok:false,error:"ارفع الصورة أو الفيديو إلى R2 أولاً، ثم أرسل رابط /media/ الناتج"},413);
 
-      if(!text && !image && !video)return j({ok:false,error:"اكتب منشورًا أو أضف صورة أو فيديو"},400);
+      let poll=null;
+      if(body.poll!==undefined && body.poll!==null){
+        const parsed=this.parsePollInput(body.poll);
+        if(parsed.error)return j({ok:false,error:parsed.error},400);
+        poll=parsed.poll;
+      }
+
+      if(!text && !image && !video && !poll)return j({ok:false,error:"اكتب منشورًا أو أضف صورة أو فيديو أو استطلاعًا"},400);
 
       const id=crypto.randomUUID();
       const post={
@@ -3376,7 +3438,8 @@ export class SignalingRoom extends DurableObject {
         video,
         createdAt:Date.now(),
         likes:[],
-        comments:[]
+        comments:[],
+        ...(poll?{poll}:{})
       };
 
       await this.ctx.storage.put(`post:${id}`,post);
@@ -3386,7 +3449,7 @@ export class SignalingRoom extends DurableObject {
       await this.ctx.storage.put("postIds",ids.slice(-500));
       await this.enqueuePostNotifications(post);
 
-      return j({ok:true,post});
+      return j({ok:true,post:await this.visiblePost(post,s.username)});
     }
 
     // v1.0.33: تقتصر الأرشفة والاستعادة على صاحب المنشور الأصلي.
@@ -3399,6 +3462,7 @@ export class SignalingRoom extends DurableObject {
       if(post.author!==s.username)return j({ok:false,error:"لا يمكنك أرشفة منشور شخص آخر"},403);
       post.archived=body.archived===true;
       await this.ctx.storage.put(`post:${id}`,post);
+      if(post.archived)await this.clearPinnedIf(post.author,id);
       return j({ok:true,archived:post.archived});
     }
 
@@ -3426,9 +3490,71 @@ export class SignalingRoom extends DurableObject {
       const isAdmin=role==="super_admin";
       if(post.author!==s.username && !isAdmin)return j({ok:false,error:"غير مسموح لك بحذف هذا المنشور"},403);
       await this.ctx.storage.delete(`post:${id}`);
+      await this.clearPinnedIf(post.author,id);
       const ids=await this.ctx.storage.get("postIds")||[];
       await this.ctx.storage.put("postIds",ids.filter(x=>x!==id));
       return j({ok:true});
+    }
+
+    if(url.pathname==="/api/post-poll-vote" && request.method==="POST"){
+      const s=await this.session(String(body.token||""));
+      if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
+      const now=Date.now();
+      const recent=(this.pollVoteRates.get(s.username)||[]).filter(t=>now-t<60000);
+      if(recent.length>=30)return j({ok:false,error:"صوّتّ مرات كثيرة بسرعة. انتظر قليلًا ثم حاول مجددًا"},429);
+      recent.push(now);this.pollVoteRates.set(s.username,recent);
+      const post=await this.ctx.storage.get(`post:${String(body.postId||"")}`);
+      if(!post)return j({ok:false,error:"المنشور غير موجود"},404);
+      if(post.archived || !await this.canSeeContent(s.username,post.author))return j({ok:false,error:"المنشور غير متاح"},403);
+      if(!this.pollSummary(post,s.username))return j({ok:false,error:"هذا المنشور لا يحتوي على استطلاع"},400);
+      if(Number(post.poll.endsAt||0)<=now)return j({ok:false,error:"انتهى هذا الاستطلاع"},400);
+      const optionId=String(body.optionId||"");
+      const target=post.poll.options.find(o=>String(o.id)===optionId);
+      if(!target)return j({ok:false,error:"خيار الاستطلاع غير موجود"},400);
+      // تغيير الصوت مسموح: يُزال الصوت القديم من كل الخيارات أولًا.
+      for(const option of post.poll.options)
+        option.votes=(Array.isArray(option.votes)?option.votes:[]).filter(name=>name!==s.username);
+      target.votes.push(s.username);
+      await this.ctx.storage.put(`post:${post.id}`,post);
+      return j({ok:true,poll:this.pollSummary(post,s.username)});
+    }
+
+    if(url.pathname==="/api/post-pin" && request.method==="POST"){
+      const s=await this.session(String(body.token||""));
+      if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
+      if(typeof body.pinned!=="boolean")return j({ok:false,error:"حدد التثبيت أو إلغاءه"},400);
+      const id=String(body.postId||"");
+      const post=await this.ctx.storage.get(`post:${id}`);
+      if(!post)return j({ok:false,error:"المنشور غير موجود"},404);
+      if(post.author!==s.username)return j({ok:false,error:"لا يمكنك تثبيت منشور شخص آخر"},403);
+      if(post.archived)return j({ok:false,error:"لا يمكن تثبيت منشور مؤرشف"},400);
+      // منشور مثبت واحد لكل مؤلف؛ التثبيت الجديد يستبدل القديم.
+      if(body.pinned)await this.ctx.storage.put(`pinnedPost:${s.username}`,id);
+      else await this.clearPinnedIf(s.username,id);
+      return j({ok:true,postId:id,pinned:body.pinned});
+    }
+
+    if(url.pathname==="/api/user-mute" && request.method==="POST"){
+      const s=await this.session(String(body.token||""));
+      if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
+      if(typeof body.muted!=="boolean")return j({ok:false,error:"حدد الكتم أو إلغاءه"},400);
+      const target=String(body.username||"").trim().toLowerCase();
+      if(!target || target===s.username)return j({ok:false,error:"لا يمكنك كتم حسابك"},400);
+      if(!await this.user(target))return j({ok:false,error:"المستخدم غير موجود"},404);
+      const list=await this.mutedUsers(s.username);
+      let next;
+      if(body.muted){
+        if(!list.includes(target) && list.length>=500)return j({ok:false,error:"وصلت إلى حد الكتم الأقصى (500 حساب)"},400);
+        next=[...new Set([...list,target])];
+      }else next=list.filter(name=>name!==target);
+      await this.ctx.storage.put(`muted:${s.username}`,next);
+      return j({ok:true,username:target,muted:body.muted});
+    }
+
+    if(url.pathname==="/api/muted-users" && request.method==="GET"){
+      const s=await this.session(url.searchParams.get("token")||"");
+      if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
+      return j({ok:true,muted:await this.mutedUsers(s.username)});
     }
 
     if(url.pathname==="/api/posts" && request.method==="GET"){
@@ -3438,7 +3564,7 @@ export class SignalingRoom extends DurableObject {
       const ids=await this.ctx.storage.get("postIds")||[];
       const posts=[];
       const paged=url.searchParams.get("page")==="1";
-      const author=paged?String(url.searchParams.get("author")||"").trim().toLowerCase():"";
+      const author=String(url.searchParams.get("author")||"").trim().toLowerCase();
       if(author && !/^[a-z0-9_.-]{1,64}$/.test(author))return j({ok:false,error:"المستخدم غير صالح"},400);
       const requestedLimit=Number(url.searchParams.get("limit")||0);
       const limit=paged?Math.max(1,Math.min(20,Math.floor(requestedLimit)||10)):
@@ -3451,26 +3577,18 @@ export class SignalingRoom extends DurableObject {
       const offset=before?Number(marker?.[2]||0):0;
       const candidates=paged?ordered.slice(offset,offset+80):ordered.slice(0,limit);
       const saved=await this.ctx.storage.get(`saved:${s.username}`)||[];
-      let scanned=0,lastScanned="";
-      for(const id of candidates){
-        scanned++;lastScanned=id;
-        const raw=await this.ctx.storage.get(`post:${id}`);
-        if(!raw || raw.archived===true || (author && raw.author!==author))continue;
-        const p=await this.visiblePost(raw,s.username);if(!p)continue;
+      // الكتم يستبعد المكتومين من الموجز العام فقط؛ بروفايلهم الصريح (author=) يبقى متاحًا.
+      const muted=author?[]:await this.mutedUsers(s.username);
+      const formatPost=async raw=>{
+        const p=await this.visiblePost(raw,s.username);if(!p)return null;
         const reactionCounts={};
         const reactions=p.reactions||{};
         for(const key of ["like","love","haha","wow","sad","angry","dislike"]){
           reactionCounts[key]=Array.isArray(reactions[key])?reactions[key].length:0;
         }
-
-        const myReaction=postReactionMembers(p).get(s.username)||"";
-
-        const sharedPost=p.sharedPost||null;
-
         const person=await this.publicUser(p.author);
         const authorInfo=paged && person?{username:person.username,fullName:person.fullName,displayName:person.displayName,avatar:person.avatar}:person;
-
-        posts.push({
+        return {
           ...p,
           authorInfo,
           likeCount:(p.likes||[]).length,
@@ -3478,11 +3596,33 @@ export class SignalingRoom extends DurableObject {
           commentCount:(p.comments||[]).length,
           likedByMe:(p.likes||[]).includes(s.username),
           reactionCounts,
-          myReaction,
+          myReaction:postReactionMembers(p).get(s.username)||"",
           savedByMe:saved.includes(p.id),
-          sharedPost
-        });
-        if(paged && posts.length>=limit)break;
+          sharedPost:p.sharedPost||null
+        };
+      };
+      // المثبت يظهر أولًا في الصفحة الأولى من بروفايل صاحبه حتى لو كان أقدم من نافذة
+      // المرشحين، ويُضاف فوق حد الصفحة (limit+1 كحد أقصى) حتى لا ينكسر مؤشر التصفح
+      // ولا يُتخطى أي منشور. لا يتكرر إن ظهر أيضًا ضمن المرشحين.
+      let pinnedId="";
+      if(author){
+        pinnedId=await this.ctx.storage.get(`pinnedPost:${author}`)||"";
+        if(pinnedId && offset===0){
+          const raw=await this.ctx.storage.get(`post:${pinnedId}`);
+          const entry=raw && raw.author===author && raw.archived!==true?await formatPost(raw):null;
+          if(entry)posts.push(entry);else pinnedId="";
+        }
+      }
+      const pinnedCount=posts.length;
+      let scanned=0;
+      for(const id of candidates){
+        scanned++;
+        if(id===pinnedId)continue;
+        const raw=await this.ctx.storage.get(`post:${id}`);
+        if(!raw || raw.archived===true || (author && raw.author!==author) || muted.includes(raw.author))continue;
+        const entry=await formatPost(raw);if(!entry)continue;
+        posts.push(entry);
+        if(paged && posts.length-pinnedCount>=limit)break;
       }
 
       const nextCursor=paged && offset+scanned<ordered.length?`${stamp}.${offset+scanned}`:null;
@@ -3707,6 +3847,7 @@ export class SignalingRoom extends DurableObject {
           return count;
         })()),
         friendState:await this.friendState(s.username,username),
+        mutedByMe:(await this.mutedUsers(s.username)).includes(username),
         blockedByMe:(await this.blockedUsers(s.username)).includes(username),
         blockRestricted:await this.isBlockedBetween(s.username,username)
       });
@@ -4087,7 +4228,7 @@ export class SignalingRoom extends DurableObject {
           createdAt:list[list.length-1].createdAt});
       }
 
-      return j({ok:true,post});
+      return j({ok:true,post:await this.visiblePost(post,s.username)});
     }
 
     if(url.pathname==="/api/comment-reply" && request.method==="POST"){
@@ -5316,7 +5457,7 @@ export default {
       return Response.json({
         ok:true,
         app:"تواصل العطا",
-        version:"V13.91-Brand"
+        version:"V13.92-Features"
       });
     }
 

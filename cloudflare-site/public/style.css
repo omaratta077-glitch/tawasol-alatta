@@ -4634,3 +4634,30 @@ body.post-media-open{overflow:hidden!important}
 .atta-signup-legal a{color:#f6d776;text-decoration:underline;text-underline-offset:3px}
 .atta-signup-legal input{accent-color:#e6b94e;width:17px;height:17px}
 @media(prefers-reduced-motion:reduce){.atta-login-button,.atta-create-button,.premium-header button,.bottom-nav button{transition:none}}
+
+/* مزايا المنشورات: استطلاعات، تثبيت، كتم — أسود/ذهبي، هاتف وسطح مكتب */
+.post-poll{margin:10px 14px;padding:12px;border:1px solid rgba(212,175,55,.35);border-radius:14px;background:#0b0b0d;color:#f4f4f4}
+.poll-question{font-weight:700;line-height:1.6;margin-bottom:10px;overflow-wrap:anywhere}
+.poll-options{display:grid;gap:8px}
+.poll-option{position:relative;display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:10px 12px;border:1px solid #3a3a3a;border-radius:10px;background:#141416;color:#f4f4f4;cursor:pointer;overflow:hidden;text-align:right;font:inherit}
+.poll-option:hover:not(:disabled){border-color:#d4af37}
+.poll-option:disabled{cursor:default;opacity:.85}
+.poll-option-fill{position:absolute;inset-inline-start:0;top:0;bottom:0;background:rgba(212,175,55,.22);transition:width .3s ease}
+.poll-option-text,.poll-option-count{position:relative;z-index:1;overflow-wrap:anywhere}
+.poll-option-count{color:#d4af37;font-weight:700;white-space:nowrap}
+.poll-option.mine{border-color:#d4af37}
+.poll-meta{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;color:#b8b8b8;font-size:.85em}
+.poll-preview{margin:10px 0}
+.poll-preview-head{display:flex;align-items:center;gap:10px;margin-bottom:8px;color:#d4af37}
+.poll-preview-head button{margin-inline-start:auto;background:none;border:1px solid #d4af37;color:#d4af37;border-radius:8px;padding:4px 10px;cursor:pointer;font:inherit}
+.poll-preview-option{padding:8px 12px;border:1px solid #3a3a3a;border-radius:10px;margin-top:6px;overflow-wrap:anywhere}
+.poll-dialog-card{max-height:90vh;overflow-y:auto}
+.poll-dialog-error{color:#ff8a8a;min-height:1.2em;margin:8px 0 0}
+.pinned-badge{display:inline-block;padding:1px 8px;border:1px solid #d4af37;border-radius:999px;color:#d4af37;font-size:.8em;font-weight:700;vertical-align:middle}
+.profile-post-top,.saved-post-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.profile-post-top .profile-post-head{flex:1;min-width:0}
+.saved-post-top{padding:4px 2px}
+@media (max-width:640px){.post-poll{margin:8px 10px;padding:10px}.poll-option{padding:9px 10px}}
+body #appView .fb-lite-post-menu-wrap .fb-lite-post-menu{background:#111113!important;border:1px solid rgba(212,175,55,.45)!important;color:#f4f4f4!important}
+body #appView .fb-lite-post-menu-wrap .fb-lite-post-menu button{color:#f4f4f4!important;background:none!important;width:100%;text-align:right}
+body #appView .fb-lite-post-menu-wrap .fb-lite-post-menu button:hover{color:#d4af37!important}
