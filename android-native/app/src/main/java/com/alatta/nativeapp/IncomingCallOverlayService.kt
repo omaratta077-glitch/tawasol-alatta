@@ -62,7 +62,7 @@ internal fun callWindowCard(context: Context, call: PushCall, answer: () -> Unit
                 }, FrameLayout.LayoutParams(-1, -1))
             } else {
                 addView(ImageView(context).apply {
-                    setImageResource(R.drawable.logo_premium); contentDescription = "AL-ATTA MEDIA"
+                    setImageBitmap(attaBlueLogoBitmap()); contentDescription = "AL-ATTA"
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     val pad = dp(14); setPadding(pad, pad, pad, pad)
                 }, FrameLayout.LayoutParams(-1, -1))

@@ -19,11 +19,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// هوية AL-ATTA: ذهبي/أسود على أسطح فاتحة مثل الموقع.
+// هوية AL-ATTA: أزرق/أبيض مثل الموقع.
 // ملحوظة: PremiumAuthTextField يُستخدم أيضًا في شاشات الإدارة، لذا الحقل
 // مصمم للأسطح الفاتحة (خلفية #F0F2F5 ونص #050505) ويناسبها جميعًا.
-private val AuthGold = Color(0xFFE6B94E) // الزر الأساسي الذهبي
-private val AuthGoldDark = Color(0xFF9A7114) // الروابط والتركيز
+private val AuthBlue = Color(0xFF1877F2) // الزر الأساسي الأزرق
+private val AuthBlueDark = Color(0xFF166FE5) // الروابط والتركيز
 private val AuthBorder = Color(0xFFCED0D4)
 private val AuthPanel = Color(0xFFF0F2F5) // خلفية الحقول
 private val AuthText = Color(0xFF050505)
@@ -39,20 +39,20 @@ internal fun PremiumAuthTextField(value: String, onChange: (String) -> Unit, hin
         visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         singleLine = true, shape = RoundedCornerShape(14.dp),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = AuthGoldDark, unfocusedBorderColor = AuthBorder,
+            focusedBorderColor = AuthBlueDark, unfocusedBorderColor = AuthBorder,
             focusedContainerColor = AuthPanel, unfocusedContainerColor = AuthPanel,
-            cursorColor = AuthGoldDark, focusedTextColor = AuthText, unfocusedTextColor = AuthText
+            cursorColor = AuthBlueDark, focusedTextColor = AuthText, unfocusedTextColor = AuthText
         ),
         modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)
     )
 }
 
 @Composable
-internal fun PremiumAuthGoldButton(label: String, enabled: Boolean, onClick: () -> Unit) {
+internal fun PremiumAuthPrimaryButton(label: String, enabled: Boolean, onClick: () -> Unit) {
     Button(onClick = onClick, enabled = enabled,
         modifier = Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(18.dp)),
         shape = RoundedCornerShape(18.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = AuthGold, contentColor = Color(0xFF171109),
+        colors = ButtonDefaults.buttonColors(containerColor = AuthBlue, contentColor = Color.White,
             disabledContainerColor = AuthGreyButton, disabledContentColor = AuthMuted)
     ) { Text(AttaLocale.tr(label), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp) }
 }

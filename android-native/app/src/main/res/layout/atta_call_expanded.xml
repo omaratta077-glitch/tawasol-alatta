@@ -11,8 +11,8 @@
                 android:gravity="center" android:textSize="22sp" android:textStyle="bold"
                 android:textColor="#E6B94E" android:includeFontPadding="false" />
             <ImageView android:id="@+id/call_logo" android:layout_width="match_parent" android:layout_height="match_parent"
-                android:padding="9dp" android:src="@drawable/logo_premium" android:visibility="gone"
-                android:contentDescription="شعار العطا" android:scaleType="fitCenter" />
+                android:padding="9dp" android:visibility="gone"
+                android:contentDescription="شعار AL-ATTA" android:scaleType="fitCenter" />
         </FrameLayout>
         <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
             android:orientation="vertical" android:gravity="center_vertical">
@@ -32,8 +32,8 @@
                     android:maxLines="1" android:ellipsize="end" />
             </LinearLayout>
         </LinearLayout>
-        <ImageView android:layout_width="22dp" android:layout_height="22dp"
-            android:src="@drawable/logo_premium" android:contentDescription="AL-ATTA"
+        <ImageView android:id="@+id/call_brand_logo" android:layout_width="22dp" android:layout_height="22dp"
+            android:contentDescription="AL-ATTA"
             android:scaleType="fitCenter" />
     </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="52dp"

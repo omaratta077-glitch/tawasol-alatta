@@ -1,7 +1,6 @@
 package com.alatta.nativeapp
 
 import android.Manifest
-import android.graphics.BitmapFactory
 import android.app.Application
 import android.app.Activity
 import android.os.Bundle
@@ -547,7 +546,7 @@ internal object AttaPush {
         val notice = NotificationCompat.Builder(context,
                 if (type == "chat") CHAT_CHANNEL else SOCIAL_CHANNEL)
             .setSmallIcon(R.drawable.atta_notification_icon)
-            .setLargeIcon(BitmapFactory.decodeResource(context.resources, R.drawable.logo_premium))
+            .setLargeIcon(attaBlueLogoBitmap())
             .setOnlyAlertOnce(true)
             .setContentTitle(title).setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))

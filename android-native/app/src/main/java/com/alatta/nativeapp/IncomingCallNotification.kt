@@ -27,6 +27,8 @@ internal fun incomingCallNotification(context: Context, call: PushCall, view: Pe
             if (call.displayName.isNotBlank()) View.VISIBLE else View.GONE)
         setViewVisibility(R.id.call_logo,
             if (call.displayName.isNotBlank()) View.GONE else View.VISIBLE)
+        setImageViewBitmap(R.id.call_logo, attaBlueLogoBitmap())
+        setImageViewBitmap(R.id.call_brand_logo, attaBlueLogoBitmap())
         setOnClickPendingIntent(R.id.call_avatar, view)
         setOnClickPendingIntent(R.id.call_name, view)
         if (resource == R.layout.atta_call_expanded) {
@@ -37,7 +39,7 @@ internal fun incomingCallNotification(context: Context, call: PushCall, view: Pe
     return NotificationCompat.Builder(context, AttaPush.CHANNEL)
         .setSmallIcon(R.drawable.atta_notification_icon)
         // تتضمن التخطيطات المخصصة حرف المتصل/الشعار بالفعل؛ لذا ستكرر الأيقونة الكبيرة الشعار.
-        .setColor(0xFFE6B94E.toInt())
+        .setColor(0xFF1877F2.toInt())
         .setContentTitle(name)
         .setContentText(kind)
         .setCustomContentView(layout(R.layout.atta_call_compact))

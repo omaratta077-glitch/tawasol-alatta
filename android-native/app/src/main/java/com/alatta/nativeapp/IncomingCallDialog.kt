@@ -81,10 +81,7 @@ internal val CallRejectRed = Color(0xFFD32F2F)
                                 callerName.trim().take(1),
                                 color = CallCardGold, fontSize = 38.sp, fontWeight = FontWeight.Bold
                             )
-                            else -> Image(
-                                painterResource(R.drawable.logo_premium), "AL-ATTA MEDIA",
-                                Modifier.size(56.dp)
-                            )
+                            else -> AttaBlueLogo(Modifier.size(56.dp))
                         }
                     }
                     Text(

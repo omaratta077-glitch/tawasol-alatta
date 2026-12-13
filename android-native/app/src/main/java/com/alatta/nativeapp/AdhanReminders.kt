@@ -1,6 +1,5 @@
 package com.alatta.nativeapp
 
-import android.graphics.BitmapFactory
 
 import android.Manifest
 import android.app.AlarmManager
@@ -268,7 +267,7 @@ internal fun adhanNotification(context: Context, settings: PrayerSettings, praye
         val title = if (preview) "تجربة صوت الأذان" else "حان وقت صلاة ${prayerNames[prayer].orEmpty()}"
         val notificationBuilder = NotificationCompat.Builder(context, AdhanScheduler.CHANNEL)
             .setSmallIcon(R.drawable.atta_notification_icon)
-            .setLargeIcon(BitmapFactory.decodeResource(context.resources, R.drawable.logo_premium)).setContentTitle(title)
+            .setLargeIcon(attaBlueLogoBitmap()).setContentTitle(title)
             .setContentText("${settings.place.name} • اضغط إيقاف لإيقاف الصوت")
             .setContentIntent(open).setDeleteIntent(stop).setOngoing(true).setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_ALARM).setPriority(NotificationCompat.PRIORITY_HIGH)

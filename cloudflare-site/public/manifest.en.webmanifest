@@ -8,8 +8,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#050709",
-  "theme_color": "#050709",
+  "background_color": "#FFFFFF",
+  "theme_color": "#1877F2",
   "categories": [
     "social",
     "communication"

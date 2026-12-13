@@ -544,18 +544,16 @@ private fun AzkarPrayerContent(modifier: Modifier, onSharePost: (String) -> Unit
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically) {
             if (page == "home") {
-                Image(painter = painterResource(id = R.drawable.logo_premium),
-                    contentDescription = "شعار AL-ATTA",
-                    modifier = Modifier.size(46.dp).clip(CircleShape)
-                        .border(1.dp, AzkarGold, CircleShape))
+                AttaBlueLogo(
+                    modifier = Modifier.size(46.dp).clip(RoundedCornerShape(12.dp))
+                        .border(1.dp, Color(0xFF1877F2), RoundedCornerShape(12.dp)))
                 Spacer(Modifier.width(8.dp))
                 AzkarHeaderPlaque(Modifier.weight(1f), label = "الأذكار والعبادات")
             } else if (group != null) {
                 // بجانب أيقونة التطبيق، يُكتب «الأذكار» فقط داخل الزخرفة في الأعلى.
-                Image(painter = painterResource(id = R.drawable.logo_premium),
-                    contentDescription = "شعار AL-ATTA",
-                    modifier = Modifier.size(48.dp).clip(CircleShape)
-                        .border(1.dp, AzkarGold, CircleShape))
+                AttaBlueLogo(
+                    modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp))
+                        .border(1.dp, Color(0xFF1877F2), RoundedCornerShape(12.dp)))
                 Spacer(Modifier.width(7.dp))
                 AzkarHeaderPlaque(Modifier.weight(1f))
                 IconButton(onClick = { page = "home" }) {

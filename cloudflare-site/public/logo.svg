@@ -1,7 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="AL-ATTA">
-  <rect width="512" height="512" rx="112" fill="#050709"/>
-  <rect x="18" y="18" width="476" height="476" rx="96" fill="none" stroke="#E6B94E" stroke-width="18"/>
-  <path d="M138 392 L256 104 L374 392" fill="none" stroke="#E6B94E" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M178 306 L334 306" fill="none" stroke="#E6B94E" stroke-width="46" stroke-linecap="round"/>
-  <text x="256" y="452" text-anchor="middle" font-family="Arial,sans-serif" font-size="44" font-weight="700" letter-spacing="3" fill="#E6B94E">AL-ATTA</text>
+  <rect width="512" height="512" rx="112" fill="#1877F2"/>
+  <path d="M138 408 L256 118 L374 408" fill="none" stroke="#FFFFFF" stroke-width="66" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M176 322 L336 322" fill="none" stroke="#FFFFFF" stroke-width="54" stroke-linecap="round"/>
 </svg>

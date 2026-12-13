@@ -931,38 +931,38 @@ body #appView .atta-yt-card iframe{width:100%!important;aspect-ratio:16/9!import
   body #appView .social-main{margin:0 24px 0 304px!important}
 }
 
-/* AL-ATTA brand correction: same gold/black circular logo and English-only
-   brand as Android, on login, mobile header and desktop rail. */
+/* AL-ATTA brand: blue/white square logo and English-only brand, unified
+   across website and Android, on login, mobile header and desktop rail. */
 html body #authView .atta-login-logo{
-  width:98px!important;height:98px!important;border-radius:50%!important;
-  object-fit:cover!important;background:#050709!important;border:0!important;box-shadow:none!important;
+  width:98px!important;height:98px!important;border-radius:24px!important;
+  object-fit:contain!important;background:#FFFFFF!important;border:0!important;box-shadow:none!important;
 }
 html body #authView .atta-login-brand-name{
-  color:#050505!important;font-size:24px!important;font-weight:800!important;
+  color:#1877F2!important;font-size:24px!important;font-weight:800!important;
   letter-spacing:2px!important;line-height:1.2!important;
 }
 html body #authView .atta-login-button{
-  background:#E6B94E!important;background-image:none!important;color:#171109!important;
+  background:#1877F2!important;background-image:none!important;color:#FFFFFF!important;
 }
-html body #authView .atta-login-button:hover{background:#D9A93B!important}
+html body #authView .atta-login-button:hover{background:#166FE5!important}
 html body #authView .atta-forgot-button,
 html body #authView .atta-link-button,
-html body #authView a{color:#9A7114!important}
+html body #authView a{color:#1877F2!important}
 html body #authView .atta-login-card input:focus,
 html body #authView .atta-login-card select:focus{
-  border-color:#9A7114!important;box-shadow:0 0 0 2px rgba(230,185,78,.28)!important;
+  border-color:#1877F2!important;box-shadow:0 0 0 2px rgba(24,119,242,.25)!important;
 }
-html body #authView .atta-language-selector select{color:#9A7114!important}
+html body #authView .atta-language-selector select{color:#1877F2!important}
 html body #authView .atta-login-card .atta-official-apk-download{
-  background:#E6B94E!important;background-image:none!important;color:#171109!important;
+  background:#1877F2!important;background-image:none!important;color:#FFFFFF!important;
 }
-html body #authView .atta-login-card .atta-official-apk-download:hover{background:#D9A93B!important}
-body #appView .fb-lite-wordmark{color:#050505!important;letter-spacing:1px!important}
+html body #authView .atta-login-card .atta-official-apk-download:hover{background:#166FE5!important}
+body #appView .fb-lite-wordmark{color:#1877F2!important;letter-spacing:1px!important}
 body #appView #brandProfileBtn .header-profile-avatar,
 body #appView .reference-left-brand img{
-  border-radius:50%!important;object-fit:cover!important;background:#050709!important;
+  border-radius:22%!important;object-fit:contain!important;background:#FFFFFF!important;
 }
-body #appView .reference-left-brand strong{color:#050505!important;letter-spacing:1px!important}
+body #appView .reference-left-brand strong{color:#1877F2!important;letter-spacing:1px!important}
 @media(max-width:600px){
   html body #authView .atta-login-logo{width:98px!important;height:98px!important}
 }

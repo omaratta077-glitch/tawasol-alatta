@@ -403,7 +403,7 @@ function notify(title,body,target=null){
   const toast=showInAppToast(title,body);
   if(target && toast){toast.style.cursor="pointer";toast.onclick=()=>openNotificationTarget(target);}
   if("Notification" in window && Notification.permission==="granted"){
-    try{const notice=new Notification(title,{body,icon:"/logo-premium.png"});if(target)notice.onclick=()=>{window.focus();openNotificationTarget(target);notice.close();};}catch{}
+    try{const notice=new Notification(title,{body,icon:"/atta-logo.svg"});if(target)notice.onclick=()=>{window.focus();openNotificationTarget(target);notice.close();};}catch{}
   }
 }
 
@@ -1033,7 +1033,7 @@ function renderProfile(){
   $("meDisplay").textContent=me.displayName||me.username;
   $("meUsername").textContent="@"+me.username;
   $("avatarImg").src=me.avatar||avatarFallback(me.displayName||me.username);
-  if($("headerAvatar"))$("headerAvatar").src="/logo-premium.png";
+  if($("headerAvatar"))$("headerAvatar").src="/atta-logo.svg";
   if($("headerProfileName"))$("headerProfileName").textContent="AL-ATTA";
   if($("headerProfileUsername"))$("headerProfileUsername").textContent="@"+me.username;
   if($("homeAvatar"))$("homeAvatar").src=me.avatar||avatarFallback(me.fullName||me.displayName||me.username);
@@ -3739,7 +3739,7 @@ async function uploadOwnProfileImage(kind,file){
       :{maxWidth:1400,maxHeight:700,maxChars:390000,quality:.82});
     if(isAvatar){
       $("profileAvatarLarge").src=data;
-      if($("headerAvatar"))$("headerAvatar").src="/logo-premium.png";
+      if($("headerAvatar"))$("headerAvatar").src="/atta-logo.svg";
       if($("homeAvatar"))$("homeAvatar").src=data;
       if($("menuAvatar"))$("menuAvatar").src=data;
     }else{

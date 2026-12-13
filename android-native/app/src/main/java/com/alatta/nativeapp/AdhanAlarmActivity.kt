@@ -14,8 +14,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -37,7 +37,7 @@ class AdhanAlarmActivity : ComponentActivity() {
             MaterialTheme(colorScheme = lightColorScheme(primary = PremiumGold, onPrimary = Color.White, background = PremiumBackground, onBackground = Color(0xFF050505), surface = Color.White, onSurface = Color(0xFF050505))) {
                 Column(Modifier.fillMaxSize().background(PremiumBackground).safeDrawingPadding().padding(28.dp),
                     verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Image(painterResource(R.drawable.logo_premium), "AL-ATTA MEDIA", Modifier.size(130.dp))
+                    AttaBlueLogo(Modifier.size(130.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(30.dp)))
                     Spacer(Modifier.height(28.dp))
                     Text(AttaLocale.tr("حان وقت صلاة ${prayerNames[prayer].orEmpty()}"), color = PremiumGold,
                         fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)

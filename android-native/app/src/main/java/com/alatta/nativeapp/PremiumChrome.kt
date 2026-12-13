@@ -135,12 +135,11 @@ internal fun PremiumHeader(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.clickable { onNavigate("الرئيسية") }
             ) {
-                Image(
-                    painterResource(R.drawable.logo_premium), "شعار AL-ATTA",
-                    Modifier.size(38.dp).clip(CircleShape), contentScale = ContentScale.Crop
+                AttaBlueLogo(
+                    Modifier.size(38.dp).clip(RoundedCornerShape(9.dp))
                 )
                 Text(
-                    "AL-ATTA", color = PremiumGoldLight, fontWeight = FontWeight.Bold,
+                    "AL-ATTA", color = PremiumGold, fontWeight = FontWeight.Bold,
                     fontSize = 17.sp, lineHeight = 19.sp, letterSpacing = 1.sp,
                     maxLines = 1, softWrap = false
                 )
@@ -456,7 +455,7 @@ internal fun StoryRing(label: String, url: String, isAdd: Boolean, diameter: Int
             if (isAdd) SiteIcon("plus", size = 28.dp)
             else if (url.endsWith(".mp4", ignoreCase = true)) SiteIcon("video", size = 26.dp)
             else if (url.isNotBlank()) ProfileMediaImage(url, label, Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop, profile = true)
-            else Image(painterResource(R.drawable.logo_premium), label, Modifier.fillMaxSize().clip(CircleShape))
+            else AttaBlueLogo(Modifier.fillMaxSize().clip(CircleShape), contentDescription = label, contentScale = ContentScale.Crop)
         }
         Spacer(Modifier.height(5.dp))
         Text(label, color = PremiumGoldLight, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

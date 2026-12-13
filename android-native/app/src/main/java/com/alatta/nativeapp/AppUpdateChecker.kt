@@ -24,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
@@ -333,14 +332,11 @@ internal fun AppUpdatePrompt(manualCheckRequest: Int = 0) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Image(
-                                painter = painterResource(R.drawable.logo_premium),
-                                contentDescription = "شعار AL-ATTA",
-                                contentScale = ContentScale.Crop,
+                            AttaBlueLogo(
                                 modifier = Modifier
                                     .size(68.dp)
-                                    .clip(CircleShape)
-                                    .border(1.dp, UpdateBlue, CircleShape)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .border(1.dp, UpdateBlue, RoundedCornerShape(16.dp))
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(

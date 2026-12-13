@@ -87,7 +87,6 @@ import androidx.compose.animation.core.*
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
@@ -2818,16 +2817,15 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                         verticalArrangement = Arrangement.spacedBy(13.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Image(painterResource(R.drawable.logo_premium), "شعار AL-ATTA",
-                            Modifier.size(98.dp).clip(CircleShape).attaGoldShine())
-                        Text("AL-ATTA", color = GoldLight, fontSize = 24.sp,
+                        AttaBlueLogo(Modifier.size(98.dp).clip(RoundedCornerShape(24.dp)))
+                        Text("AL-ATTA", color = Gold, fontSize = 24.sp,
                             fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                         AttaLanguageSwitcher()
                         Spacer(Modifier.height(8.dp))
                         if (authMode == "login") {
                             PremiumAuthTextField(username, { username = it }, "الهاتف أو البريد أو اسم المستخدم")
                             PremiumAuthTextField(password, { password = it }, "كلمة السر", password = true)
-                            PremiumAuthGoldButton("تسجيل الدخول", !busy && username.isNotBlank() && password.isNotBlank()) {
+                            PremiumAuthPrimaryButton("تسجيل الدخول", !busy && username.isNotBlank() && password.isNotBlank()) {
                                 task {
                                     try {
                                         val result = withContext(Dispatchers.IO) {
@@ -2847,7 +2845,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                             if (unregisteredEmailOffer.isNotBlank()) {
                                 Text(AttaLocale.tr("هذا البريد غير مسجّل في AL-ATTA. هل تريد إنشاء حساب جديد؟"),
                                     color = GoldLight, fontSize = 13.sp)
-                                PremiumAuthGoldButton("إنشاء حساب بهذا البريد", !busy) {
+                                PremiumAuthPrimaryButton("إنشاء حساب بهذا البريد", !busy) {
                                     regEmail = unregisteredEmailOffer
                                     unregisteredEmailOffer = ""
                                     error = ""
@@ -2888,7 +2886,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                             SignupLegalConsent(regPoliciesAccepted, { regPoliciesAccepted = it },
                                 regTermsAccepted, { regTermsAccepted = it }, { legalDocument = it })
                             if (!birthDateSignup) Text(AttaLocale.tr("إنشاء حساب بتاريخ الميلاد يحتاج نشر تحديث Cloudflare v1.0.14 أولًا."), color = Color(0xFFB26A00), fontSize = 12.sp)
-                            PremiumAuthGoldButton("إرسال كود التأكيد", !busy && regPoliciesAccepted && regTermsAccepted && birthDateSignup && regName.trim().length >= 3 && regUsername.matches(Regex("[a-z0-9_]{3,24}")) && attaAgeFromBirthDate(regBirthDate) != null && regEmail.isNotBlank() && regGender in listOf("male", "female") && (regGender != "female" || regHideChoice != null) && regPass.length >= 6 && regPass == regConfirm) {
+                            PremiumAuthPrimaryButton("إرسال كود التأكيد", !busy && regPoliciesAccepted && regTermsAccepted && birthDateSignup && regName.trim().length >= 3 && regUsername.matches(Regex("[a-z0-9_]{3,24}")) && attaAgeFromBirthDate(regBirthDate) != null && regEmail.isNotBlank() && regGender in listOf("male", "female") && (regGender != "female" || regHideChoice != null) && regPass.length >= 6 && regPass == regConfirm) {
                                 task {
                                     val body = JSONObject()
                                         .put("fullName", regName.trim()).put("username", regUsername.trim())
@@ -2910,7 +2908,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                             Text(AttaLocale.tr("أرسلنا كودًا من 6 أرقام إلى $verificationDelivery"), color = Muted,
                                 fontSize = 13.sp, textAlign = TextAlign.Center)
                             PremiumAuthTextField(verificationCode, { verificationCode = it.filter(Char::isDigit).take(6) }, "كود التأكيد")
-                            PremiumAuthGoldButton("تأكيد وإنشاء الحساب", !busy && verificationCode.length == 6) {
+                            PremiumAuthPrimaryButton("تأكيد وإنشاء الحساب", !busy && verificationCode.length == 6) {
                                 task {
                                     val result = withContext(Dispatchers.IO) {
                                         api("/api/register-verify", JSONObject().put("verificationId", verificationId).put("code", verificationCode))
@@ -2947,7 +2945,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                             if (!nativeUsernameSignup || !birthDateSignup) Text(
                                 AttaLocale.tr("خادم Cloudflare الحالي لا يعلن دعمه لإكمال تسجيل Google. يجب نشر تحديث الخادم أولًا؛ لن نُنشئ اسم مستخدم تلقائيًا."),
                                 color = Color(0xFFB26A00), fontSize = 12.sp)
-                            PremiumAuthGoldButton("تأكيد إنشاء الحساب", !busy && googleIdToken.isNotBlank() &&
+                            PremiumAuthPrimaryButton("تأكيد إنشاء الحساب", !busy && googleIdToken.isNotBlank() &&
                                 googlePoliciesAccepted && googleTermsAccepted) {
                                 when {
                                     !nativeUsernameSignup || !birthDateSignup ->
@@ -2988,7 +2986,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                             Text(AttaLocale.tr("استعادة كلمة السر"), color = GoldLight, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                             Text(AttaLocale.tr("أدخل البريد المرتبط بحسابك. سنرسل كودًا صالحًا لمدة 10 دقائق."), color = Muted, fontSize = 13.sp)
                             PremiumAuthTextField(resetEmail, { resetEmail = it }, "البريد الإلكتروني")
-                            PremiumAuthGoldButton("إرسال كود استعادة كلمة السر", !busy && resetEmail.contains("@")) {
+                            PremiumAuthPrimaryButton("إرسال كود استعادة كلمة السر", !busy && resetEmail.contains("@")) {
                                 task {
                                     val result = withContext(Dispatchers.IO) {
                                         api("/api/password-reset-request", JSONObject().put("email", resetEmail.trim()))
@@ -3006,7 +3004,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                             PremiumAuthTextField(resetCode, { resetCode = it.filter(Char::isDigit).take(6) }, "كود التأكيد من 6 أرقام")
                             PremiumAuthTextField(resetPassword, { resetPassword = it }, "كلمة المرور الجديدة (8 أحرف على الأقل)", password = true)
                             PremiumAuthTextField(resetConfirm, { resetConfirm = it }, "تأكيد كلمة المرور الجديدة", password = true)
-                            PremiumAuthGoldButton("تغيير كلمة السر", !busy && resetCode.length == 6 &&
+                            PremiumAuthPrimaryButton("تغيير كلمة السر", !busy && resetCode.length == 6 &&
                                 resetPassword.length >= 8 && resetPassword == resetConfirm) {
                                 task {
                                     val payload = JSONObject().put("requestId", resetRequestId)
