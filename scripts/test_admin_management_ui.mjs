@@ -27,6 +27,6 @@ assert.ok(!home.includes('id="storiesStrip"')&&!html.includes('storiesStripSide'
 const messages=html.slice(html.indexOf('<section id="messagesPage"'),html.indexOf('<section id="adminPage"'));
 assert.ok(messages.includes('id="storiesStrip"')&&messages.includes('id="addStoryBtn"'));
 const main=read('android-native/app/src/main/java/com/alatta/nativeapp/MainActivity.kt'),inbox=read('android-native/app/src/main/java/com/alatta/nativeapp/MessengerChat.kt');
-assert.ok(main.includes('stories = stories,')&&inbox.includes('StoryRing("إضافة قصة"')&&!inbox.includes('contacts.take(16).forEach'));
+assert.ok(main.includes('stories = stories,')&&inbox.includes('label = if (myAvatar.isNotBlank()) "أنت" else "أضف حالة"')&&!inbox.includes('contacts.take(16).forEach'));
 assert.equal(main.includes('Text("القصص"'),false,'no second story surface in the home activity');
 console.log('PASS admin stats/actions DOM harness: confirmation, all delete batches, suspension, escaped names; stories appear only in message inbox (web/native source)');
