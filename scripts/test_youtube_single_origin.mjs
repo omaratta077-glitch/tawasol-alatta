@@ -40,5 +40,7 @@ assert.ok(reels.includes('PostInteractionsSheet('),'comments/reactions stay in-a
 
 assert.ok(site.includes('window.AttaYouTubeEmbed.create'),'website player remains intact');
 assert.ok(shared.includes('global.AttaYouTubeEmbed=Object.freeze({create})'));
-assert.ok(main.includes('modifier = modifier.height(39.dp)'),'39dp search preserved');
+const chrome=fs.readFileSync('android-native/app/src/main/java/com/alatta/nativeapp/PremiumChrome.kt','utf8');
+const sizes=fs.readFileSync('android-native/app/src/main/java/com/alatta/nativeapp/AttaSizes.kt','utf8');
+assert.ok(chrome.includes('.height(AttaSizes.searchHeight)') && sizes.includes('val searchHeight = 44.dp'),'Facebook-size 44dp search preserved');
 console.log('PASS: freshly rebuilt native YouTube IFrame player and Reels viewer; website unaffected');
