@@ -15,7 +15,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -42,7 +49,18 @@ import java.util.Locale
 
 // واجهة ماسنجر بيضاء/زرقاء مثل موقع تواصل العطا (Facebook-style).
 // تظل محادثات Cloudflare الحالية مصدر الحقيقة؛ بلا بيانات وهمية.
-internal data class ChatPreview(val user: JSONObject, val lastMessage: JSONObject?) {
+// مسار جلب محادثة. markRead=1 فقط عند فتح المحادثة وعرضها فعليًا
+// (فتح/تحديث الخيط الظاهر) حتى تتصفر شارة غير المقروء؛ الجلب الخلفي
+// وقائمة الرسائل بلا تعليم حتى لا تُقرأ رسائل لم يرها المستخدم.
+internal fun conversationPath(encodedPeer: String, markRead: Boolean): String =
+    "/api/conversation?with=$encodedPeer" + if (markRead) "&markRead=1" else ""
+
+internal data class ChatPreview(
+    val user: JSONObject,
+    val lastMessage: JSONObject?,
+    // عدد الرسائل غير المقروءة من ملخص الخادم؛ صفر حتى يرسله الخادم.
+    val unreadCount: Int = 0
+) {
     val username: String get() = user.optString("username")
     val timestamp: Long get() = lastMessage?.optLong("ts", 0L) ?: 0L
 }
@@ -69,12 +87,6 @@ private fun prettyTime(ms: Long): String {
     if (ms <= 0) return ""
     return SimpleDateFormat("h:mm a", Locale("ar")).format(Date(ms))
 }
-private fun shortTime(ms: Long): String {
-    if (ms <= 0) return ""
-    val elapsed = System.currentTimeMillis() - ms
-    return if (elapsed in 0 until 86_400_000L) prettyTime(ms)
-    else SimpleDateFormat("d MMM", Locale("ar")).format(Date(ms))
-}
 // يأتي سجل المكالمات من المحادثة الخاصة الحالية، لا من بيانات SDP/ICE الخام.
 private fun callSummary(message: JSONObject, outgoing: Boolean): String {
     val video = message.optString("callType") == "video"
@@ -92,18 +104,62 @@ private fun callSummary(message: JSONObject, outgoing: Boolean): String {
     return "$base • $status"
 }
 
-private fun chatLastText(message: JSONObject?, myUsername: String): String {
+// وقت مختصر على طريقة ماسنجر: الآن، ٥د، ٣س، ٢ يوم، ثم التاريخ.
+private fun messengerRelativeTime(ms: Long): String {
+    if (ms <= 0) return ""
+    val elapsed = System.currentTimeMillis() - ms
+    return when {
+        elapsed < 60_000L -> "الآن"
+        elapsed < 3_600_000L -> "${elapsed / 60_000L}د"
+        elapsed < 86_400_000L -> "${elapsed / 3_600_000L}س"
+        elapsed < 7 * 86_400_000L -> {
+            val days = elapsed / 86_400_000L
+            if (days == 1L) "أمس" else "$days أيام"
+        }
+        else -> SimpleDateFormat("d MMM", Locale("ar")).format(Date(ms))
+    }
+}
+
+// سطر آخر رسالة في قائمة الرسائل بصياغة ماسنجر: «أنت: ...» لرسائلي،
+// وحالات مكالمة واضحة بحسب الاتجاه (من اتصل ومن لم يرد).
+private fun chatLastText(message: JSONObject?, myUsername: String, peerName: String): String {
     if (message == null) return "اضغط لبدء المحادثة"
-    if (message.optString("mediaType") == "call-event")
-        return "📞 " + callSummary(message, message.optString("from").equals(myUsername, ignoreCase = true))
+    val mine = message.optString("from").equals(myUsername, ignoreCase = true)
+    if (message.optString("mediaType") == "call-event") {
+        val video = message.optString("callType") == "video"
+        val kind = if (video) "مكالمة الفيديو" else "المكالمة الصوتية"
+        val missed = if (mine) "لم يرد $peerName على $kind"
+            else "فاتتك ${if (video) "مكالمة فيديو" else "مكالمة صوتية"} من $peerName"
+        return when (message.optString("callStatus")) {
+            "answered", "completed" -> "انتهت $kind"
+            "missed" -> missed
+            "rejected" -> if (mine) "رفض $peerName $kind" else "رفضت $kind"
+            "busy" -> if (mine) "$peerName مشغول الآن" else "كنت مشغولًا عن $kind"
+            "cancelled" -> if (mine) "ألغيت $kind" else missed
+            else -> if (System.currentTimeMillis() - message.optLong("ts") > 55_000L) missed
+                else if (mine) "اتصلت بـ$peerName" else "${if (video) "مكالمة فيديو" else "مكالمة صوتية"} واردة"
+        }
+    }
     val text = message.optString("text").trim()
-    if (text.isNotBlank()) return text
-    return when (message.optString("mediaType")) {
-        "image" -> "📷 صورة"
-        "audio" -> "🎙️ رسالة صوتية"
-        "file" -> "📎 ملف PDF"
-        "video" -> "🎬 فيديو"
+    val body = if (text.isNotBlank()) text else when (message.optString("mediaType")) {
+        "image" -> "صورة"
+        "audio" -> "رسالة صوتية"
+        "file" -> "ملف PDF"
+        "video" -> "فيديو"
         else -> if (message.optString("media").isNotBlank()) "مرفق" else "ابدأ المحادثة"
+    }
+    return if (mine) "أنت: $body" else body
+}
+
+// علامة وصول/قراءة آخر رسالة مني: ✓✓ زرقاء عند القراءة، ✓ عند التسليم.
+private fun chatReadMark(message: JSONObject?, myUsername: String): Pair<String, Boolean>? {
+    if (message == null) return null
+    if (!message.optString("from").equals(myUsername, ignoreCase = true)) return null
+    if (message.optString("mediaType") == "call-event") return null
+    return when {
+        message.optLong("readAt") > 0L || message.optBoolean("read") -> "✓✓" to true
+        message.optLong("deliveredAt") > 0L -> "✓" to false
+        else -> null
     }
 }
 
@@ -127,7 +183,79 @@ private fun ChatAvatar(person: JSONObject, size: Int = 55, showRing: Boolean = f
 private fun ChatCircleAction(icon: String, description: String, onClick: () -> Unit) {
     Box(Modifier.size(40.dp).clip(CircleShape).background(ChatPanel).clickable(onClick = onClick),
         contentAlignment = Alignment.Center) {
-        SiteIcon(icon, size = 23.dp, tint = ChatBlue)
+        SiteIcon(icon, size = 23.dp, tint = ChatBlue, contentDescription = description)
+    }
+}
+
+private val ChatOnlineGreen = Color(0xFF31A24C)
+
+// نقطة خضراء للمتصل الآن، بإطار بلون الخلفية مثل ماسنجر.
+@Composable
+private fun ChatOnlineDot(modifier: Modifier = Modifier) {
+    Box(modifier.size(15.dp).clip(CircleShape).background(ChatBackground)
+        .padding(2.5.dp).clip(CircleShape).background(ChatOnlineGreen))
+}
+
+// ترس إعدادات مرسوم (لا توجد أيقونة ترس في موارد التطبيق).
+@Composable
+private fun ChatGearIcon(color: Color, size: Int = 23) {
+    Canvas(Modifier.size(size.dp)) {
+        val center = Offset(this.size.width / 2f, this.size.height / 2f)
+        val ringRadius = this.size.minDimension * 0.21f
+        val toothInner = this.size.minDimension * 0.33f
+        val toothOuter = this.size.minDimension * 0.47f
+        val stroke = this.size.minDimension * 0.13f
+        repeat(8) { index ->
+            rotate(degrees = index * 45f, pivot = center) {
+                drawLine(color, Offset(center.x, center.y - toothInner),
+                    Offset(center.x, center.y - toothOuter),
+                    strokeWidth = stroke, cap = StrokeCap.Round)
+            }
+        }
+        drawCircle(color, radius = ringRadius, center = center, style = Stroke(width = stroke))
+    }
+}
+
+// عنصر قصة في صف الرسائل: دائرة ~62dp واسم تحتها ونقطة حضور عند الاتصال.
+// «أنت» أولًا بصورة المستخدم وشارة +، أو أيقونة إضافة و«أضف حالة» بلا صورة.
+@Composable
+private fun MessengerStoryItem(
+    label: String,
+    avatar: String,
+    isYou: Boolean = false,
+    online: Boolean = false,
+    onClick: () -> Unit
+) {
+    Column(Modifier.width(74.dp).clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(62.dp)) {
+            Box(Modifier.fillMaxSize()
+                .then(if (isYou) Modifier else Modifier.border(2.5.dp, ChatBlue, CircleShape).padding(3.dp))
+                .clip(CircleShape).background(ChatPanel),
+                contentAlignment = Alignment.Center) {
+                when {
+                    avatar.isNotBlank() -> ProfileMediaImage(avatar, label,
+                        Modifier.fillMaxSize(), contentScale = ContentScale.Crop, profile = true)
+                    isYou -> SiteIcon("plus", size = 28.dp, tint = ChatBlue,
+                        contentDescription = "أضف حالة")
+                    else -> Text(label.take(1).uppercase(), color = ChatBlue,
+                        fontWeight = FontWeight.Bold, fontSize = 24.sp)
+                }
+            }
+            if (isYou && avatar.isNotBlank()) {
+                Box(Modifier.align(Alignment.BottomEnd).size(21.dp).clip(CircleShape)
+                    .background(ChatBackground).padding(2.dp).clip(CircleShape)
+                    .background(ChatBlue), contentAlignment = Alignment.Center) {
+                    SiteIcon("plus", size = 13.dp, tint = Color.White,
+                        contentDescription = "أضف حالة")
+                }
+            } else if (online) {
+                ChatOnlineDot(Modifier.align(Alignment.BottomEnd))
+            }
+        }
+        Spacer(Modifier.height(5.dp))
+        Text(label, color = ChatText, fontSize = 12.sp, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }
 }
 
@@ -156,7 +284,9 @@ internal fun MessengerInbox(
     loading: Boolean,
     onOpen: (String) -> Unit,
     onProfile: (String) -> Unit,
-    onRefresh: () -> Unit
+    onRefresh: () -> Unit,
+    myAvatar: String = "",
+    onOpenSettings: () -> Unit = {}
 ) {
     var deletePeer by remember { mutableStateOf<ChatPreview?>(null) }
     deletePeer?.let { peer ->
@@ -169,6 +299,7 @@ internal fun MessengerInbox(
     var query by remember { mutableStateOf("") }
     var segment by remember { mutableStateOf("الكل") }
     var showNewChat by remember { mutableStateOf(false) }
+    val searchFocus = remember { FocusRequester() }
     if (showNewChat) {
         AlertDialog(
             onDismissRequest = { showNewChat = false },
@@ -210,93 +341,203 @@ internal fun MessengerInbox(
         (query.isBlank() || contactName(item.user).contains(query.trim(), ignoreCase = true) ||
             item.username.contains(query.trim(), ignoreCase = true))
     }
+    // حضور مؤلفي القصص من جهات الاتصال إن لم يأتِ مع القصة نفسها.
+    val contactsByUsername = remember(contacts) {
+        contacts.associateBy { it.optString("username").lowercase() }
+    }
 
-    Column(Modifier.fillMaxSize().background(ChatBackground)) {
-        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(AttaLocale.tr("الدردشات"), fontWeight = FontWeight.ExtraBold, color = ChatText, fontSize = 23.sp)
-            }
-            ChatCircleAction("plus", "بدء دردشة") { showNewChat = true }
-            Spacer(Modifier.width(5.dp))
-            ChatCircleAction("repeat", "تحديث") { onRefresh() }
-        }
-        // صف واحد مدمج ومتجاوب: الكل + المحادثات + البحث، باتجاه RTL.
-        Row(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            ChatSegment("الكل", segment == "الكل") { segment = "الكل" }
-            ChatSegment("محادثات", segment == "محادثات") { segment = "محادثات" }
-            Row(Modifier.weight(1f).height(37.dp)
-                .border(1.dp, ChatDivider, RoundedCornerShape(19.dp))
-                .background(ChatPanel, RoundedCornerShape(19.dp))
-                .padding(horizontal = 10.dp),
+    Box(Modifier.fillMaxSize().background(ChatBackground)) {
+        Column(Modifier.fillMaxSize()) {
+            // ترويسة ماسنجر: «الرسائل» كبيرة، وبحث وإعدادات (ترس) في الطرف الآخر.
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                SiteIcon("search", tint = ChatSecondary, size = 16.dp)
-                Spacer(Modifier.width(5.dp))
+                Text(AttaLocale.tr("الرسائل"), fontWeight = FontWeight.ExtraBold,
+                    color = ChatText, fontSize = 28.sp, modifier = Modifier.weight(1f))
+                ChatCircleAction("search", "بحث في الرسائل") {
+                    runCatching { searchFocus.requestFocus() }
+                }
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.size(40.dp).clip(CircleShape).background(ChatPanel)
+                    .clickable(onClick = onOpenSettings),
+                    contentAlignment = Alignment.Center) {
+                    ChatGearIcon(ChatBlue)
+                }
+            }
+            // كبسولة بحث بعرض الشاشة مثل ماسنجر.
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+                .height(42.dp)
+                .background(ChatPanel, RoundedCornerShape(21.dp))
+                .padding(horizontal = 13.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                SiteIcon("search", tint = ChatSecondary, size = 18.dp)
+                Spacer(Modifier.width(8.dp))
                 BasicTextField(
                     value = query, onValueChange = { query = it },
-                    modifier = Modifier.weight(1f), singleLine = true,
+                    modifier = Modifier.weight(1f).focusRequester(searchFocus),
+                    singleLine = true,
                     cursorBrush = SolidColor(ChatBlue),
-                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.sp, color = ChatText),
+                    textStyle = TextStyle(fontSize = 15.sp, color = ChatText),
                     decorationBox = { innerField ->
                         Box(contentAlignment = Alignment.CenterStart) {
-                            if (query.isBlank()) Text(AttaLocale.tr("بحث..."), fontSize = 12.sp, color = ChatSecondary)
+                            if (query.isBlank()) Text(AttaLocale.tr("ابحث في الرسائل"),
+                                fontSize = 15.sp, color = ChatSecondary)
                             innerField()
                         }
                     }
                 )
-            }
-        }
-        // للمحتوى القصصي موضع واحد: صندوق الرسائل بدل شريط الأصدقاء القديم.
-        if (query.isBlank()) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                .padding(horizontal = 14.dp, vertical = 3.dp),
-                horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                StoryRing("إضافة قصة", "", true, diameter = 49, onClick = onAddStory)
-                stories.forEach { story ->
-                    val author = story.optJSONObject("authorInfo") ?: JSONObject().put("username", story.optString("author"))
-                    StoryRing(contactName(author), author.optString("avatar"), false, diameter = 49) { onStory(story) }
+                if (query.isNotBlank()) {
+                    Box(Modifier.size(26.dp).clip(CircleShape).clickable { query = "" },
+                        contentAlignment = Alignment.Center) {
+                        SiteIcon("x", tint = ChatSecondary, size = 16.dp,
+                            contentDescription = "مسح البحث")
+                    }
                 }
             }
-        }
-        HorizontalDivider(color = ChatDivider, modifier = Modifier.padding(top = 3.dp))
-        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = ChatBlue)
-        if (visible.isEmpty()) {
-            Column(Modifier.fillMaxWidth().weight(1f).padding(22.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center) {
-                SiteIcon("message-circle", size = 48.dp, tint = ChatBlue)
-                Spacer(Modifier.height(15.dp))
-                Text(if (query.isNotBlank()) "لا توجد نتائج" else if (segment == "محادثات") "لا توجد محادثات بعد" else "أضف أصدقاء لبدء الدردشة",
-                    color = ChatText, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                Text(AttaLocale.tr("افتح اسم الصديق لبدء محادثة خاصة"), color = ChatSecondary,
-                    fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp), textAlign = TextAlign.Center)
+            // صف قصص أفقي: «أنت» أولًا ثم قصص الأصدقاء.
+            if (query.isBlank()) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    MessengerStoryItem(
+                        label = if (myAvatar.isNotBlank()) "أنت" else "أضف حالة",
+                        avatar = myAvatar, isYou = true, onClick = onAddStory
+                    )
+                    stories.forEach { story ->
+                        val author = story.optJSONObject("authorInfo")
+                            ?: JSONObject().put("username", story.optString("author"))
+                        val authorUsername = author.optString("username")
+                            .ifBlank { story.optString("author") }
+                        val online = author.optBoolean("isOnline") ||
+                            contactsByUsername[authorUsername.lowercase()]
+                                ?.optBoolean("isOnline") == true
+                        MessengerStoryItem(
+                            label = contactName(author),
+                            avatar = author.optString("avatar"),
+                            online = online
+                        ) { onStory(story) }
+                    }
+                }
             }
-        } else {
-            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 7.dp)) {
-                items(visible, key = { it.username }) { preview ->
-                    Row(Modifier.fillMaxWidth().combinedClickable(onClick = { onOpen(preview.username) }, onLongClick = { deletePeer = preview })
-                        .padding(horizontal = 17.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        ChatAvatar(preview.user, onClick = { onProfile(preview.username) })
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(contactName(preview.user), color = ChatText,
-                                fontWeight = FontWeight.Bold, fontSize = 15.sp,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Spacer(Modifier.height(5.dp))
-                            Text(chatLastText(preview.lastMessage, myUsername), color = ChatSecondary,
-                                fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(shortTime(preview.timestamp), color = ChatSecondary, fontSize = 10.sp)
-                            Spacer(Modifier.height(7.dp))
-                            SiteIcon("chevron-left", tint = ChatBlue, size = 16.dp)
+            // شرائح الكل/محادثات، وتحديث صغير في الطرف الآخر.
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                ChatSegment("الكل", segment == "الكل") { segment = "الكل" }
+                ChatSegment("محادثات", segment == "محادثات") { segment = "محادثات" }
+                Spacer(Modifier.weight(1f))
+                Box(Modifier.size(34.dp).clip(CircleShape).background(ChatPanel)
+                    .clickable(onClick = onRefresh),
+                    contentAlignment = Alignment.Center) {
+                    SiteIcon("repeat", size = 18.dp, tint = ChatBlue,
+                        contentDescription = "تحديث الرسائل")
+                }
+            }
+            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = ChatBlue)
+            if (visible.isEmpty()) {
+                Column(Modifier.fillMaxWidth().weight(1f).padding(22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center) {
+                    SiteIcon("message-circle", size = 48.dp, tint = ChatBlue)
+                    Spacer(Modifier.height(15.dp))
+                    Text(if (query.isNotBlank()) "لا توجد نتائج" else if (segment == "محادثات") "لا توجد محادثات بعد" else "أضف أصدقاء لبدء الدردشة",
+                        color = ChatText, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text(AttaLocale.tr("افتح اسم الصديق لبدء محادثة خاصة"), color = ChatSecondary,
+                        fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp), textAlign = TextAlign.Center)
+                }
+            } else {
+                LazyColumn(Modifier.weight(1f),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 92.dp)) {
+                    items(visible, key = { it.username }) { preview ->
+                        val peerName = contactName(preview.user)
+                        val unread = preview.unreadCount > 0
+                        val readMark = chatReadMark(preview.lastMessage, myUsername)
+                        val isCall = preview.lastMessage?.optString("mediaType") == "call-event"
+                        val lastCallStatus = preview.lastMessage?.optString("callStatus").orEmpty()
+                        val missedCall = isCall &&
+                            (lastCallStatus == "missed" || lastCallStatus == "cancelled") &&
+                            !preview.lastMessage?.optString("from").orEmpty()
+                                .equals(myUsername, ignoreCase = true)
+                        Row(Modifier.fillMaxWidth()
+                            .combinedClickable(onClick = { onOpen(preview.username) },
+                                onLongClick = { deletePeer = preview })
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Box {
+                                ChatAvatar(preview.user, size = 56,
+                                    onClick = { onProfile(preview.username) })
+                                if (preview.user.optBoolean("isOnline"))
+                                    ChatOnlineDot(Modifier.align(Alignment.BottomEnd))
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(peerName, color = ChatText,
+                                    fontWeight = if (unread) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                    fontSize = 16.sp, maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis)
+                                Spacer(Modifier.height(3.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (isCall) {
+                                        SiteIcon(
+                                            if (preview.lastMessage?.optString("callType") == "video")
+                                                "video" else "phone",
+                                            size = 15.dp,
+                                            tint = if (missedCall) ChatDanger else ChatSecondary,
+                                            contentDescription = "مكالمة"
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                    }
+                                    Text(chatLastText(preview.lastMessage, myUsername, peerName),
+                                        color = when {
+                                            missedCall -> ChatDanger
+                                            unread -> ChatText
+                                            else -> ChatSecondary
+                                        },
+                                        fontWeight = if (unread) FontWeight.Bold else FontWeight.Normal,
+                                        fontSize = 14.sp, maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false))
+                                    val whenText = messengerRelativeTime(preview.timestamp)
+                                    if (whenText.isNotBlank()) {
+                                        Text(" · $whenText",
+                                            color = if (unread) ChatText else ChatSecondary,
+                                            fontWeight = if (unread) FontWeight.Bold else FontWeight.Normal,
+                                            fontSize = 13.sp, maxLines = 1)
+                                    }
+                                }
+                            }
+                            if (unread) {
+                                Spacer(Modifier.width(8.dp))
+                                Box(Modifier.heightIn(min = 21.dp).widthIn(min = 21.dp)
+                                    .clip(CircleShape).background(ChatBlue)
+                                    .padding(horizontal = 6.dp),
+                                    contentAlignment = Alignment.Center) {
+                                    Text(if (preview.unreadCount > 99) "99+"
+                                        else preview.unreadCount.toString(),
+                                        color = Color.White, fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold)
+                                }
+                            } else if (readMark != null) {
+                                Spacer(Modifier.width(8.dp))
+                                Text(readMark.first,
+                                    color = if (readMark.second) ChatBlue else ChatSecondary,
+                                    fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
             }
+        }
+        // زر + أزرق عائم أسفل يسار الشاشة (الطرف الأخير في RTL) لبدء محادثة.
+        Box(Modifier.align(Alignment.BottomEnd)
+            .padding(end = 18.dp, bottom = 18.dp)
+            .size(56.dp)
+            .shadow(8.dp, CircleShape)
+            .clip(CircleShape)
+            .background(ChatBlue)
+            .clickable { showNewChat = true },
+            contentAlignment = Alignment.Center) {
+            SiteIcon("plus", size = 30.dp, tint = Color.White,
+                contentDescription = "بدء محادثة جديدة")
         }
     }
 }

@@ -46,6 +46,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -499,6 +500,9 @@ private fun JSONObject.arr(name: String): List<JSONObject> {
     return (0 until a.length()).mapNotNull { a.optJSONObject(it) }
 }
 private fun JSONObject.name(): String = optString("fullName").ifBlank { optString("displayName").ifBlank { "مستخدم" } }
+private fun JSONObject.authorInfoOrSelf(): JSONObject =
+    optJSONObject("authorInfo") ?: JSONObject().put("username", optString("author"))
+        .put("displayName", optString("author"))
 internal class AttaApiException(val statusCode: Int, message: String) : IllegalStateException(message)
 
 internal fun attaApi(path: String, payload: JSONObject? = null, authToken: String? = null): JSONObject {
@@ -838,15 +842,114 @@ private fun SignupLegalConsent(
     }
 }
 
+/** تطبيع بحث القائمة المحلي: تجاهل التشكيل واختلافات الهمزة والتاء المربوطة. */
+internal fun attaNormalizeMenuSearch(value: String): String = value.lowercase()
+    .replace(Regex("[\\u0610-\\u061A\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]"), "")
+    .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
+    .replace('ى', 'ي').replace('ة', 'ه').replace("ـ", "")
+    .trim()
+
+internal fun attaMenuMatches(query: String, label: String, keywords: String = ""): Boolean {
+    val normalizedQuery = attaNormalizeMenuSearch(query)
+    return normalizedQuery.isEmpty() ||
+        attaNormalizeMenuSearch("$label $keywords").contains(normalizedQuery)
+}
+
+private data class AttaMenuCardSpec(
+    val icon: String, val label: String, val color: Color, val keywords: String = ""
+)
+
+/** بطاقة قائمة بيضاء بأسلوب فيسبوك: أيقونة ملونة أعلى البطاقة وعنوان أسفلها. */
+@Composable private fun AttaFbMenuCard(
+    spec: AttaMenuCardSpec, modifier: Modifier = Modifier,
+    danger: Boolean = false, onClick: () -> Unit
+) {
+    Column(
+        modifier.height(88.dp)
+            .shadow(1.dp, RoundedCornerShape(8.dp))
+            .background(Panel, RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        SiteIcon(spec.icon, size = 29.dp, tint = spec.color)
+        Text(
+            AttaLocale.tr(spec.label),
+            color = if (danger) Color(0xFFE41E3F) else White,
+            fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+            maxLines = 2, overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/** بطاقة بروفايل القائمة: صورة المستخدم واسمه و«عرض ملفك الشخصي». */
+@Composable private fun AttaFbMenuProfileCard(name: String, avatar: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .shadow(1.dp, RoundedCornerShape(8.dp))
+            .background(Panel, RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        if (profileMedia(avatar).isNotBlank()) {
+            ProfileMediaImage(
+                value = avatar, description = name, profile = true,
+                modifier = Modifier.size(56.dp).clip(CircleShape),
+                contentScale = ContentScale.Crop
+            )
+        } else {
+            Box(
+                Modifier.size(56.dp).background(Gold, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(name.take(1), color = Color.White, fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold)
+            }
+        }
+        Column(Modifier.weight(1f)) {
+            Text(name, color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(AttaLocale.tr("عرض ملفك الشخصي"), color = Muted, fontSize = 13.sp)
+        }
+        SiteIcon("chevron-left", size = 22.dp, tint = Muted)
+    }
+}
+
+/** بطاقة دعوة الأصدقاء أعلى شبكة القائمة. */
+@Composable private fun AttaFbMenuInviteCard(onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .shadow(1.dp, RoundedCornerShape(8.dp))
+            .background(Panel, RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            Modifier.size(48.dp).background(attaBlueSoftColor, CircleShape),
+            contentAlignment = Alignment.Center
+        ) { SiteIcon("user-plus", size = 27.dp, tint = attaBlue) }
+        Column(Modifier.weight(1f)) {
+            Text(AttaLocale.tr("دعوة الأصدقاء"), color = White, fontSize = 16.sp,
+                fontWeight = FontWeight.Bold)
+            Text(AttaLocale.tr("ابحث عن أشخاص قد تعرفهم وأضفهم"),
+                color = Muted, fontSize = 13.sp)
+        }
+        SiteIcon("chevron-left", size = 22.dp, tint = Muted)
+    }
+}
+
 @Composable private fun SectionTitle(text: String) {
     Text(AttaLocale.tr(text), color = GoldLight, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 7.dp))
 }
 @Composable private fun CardBox(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxWidth().padding(vertical = 5.dp)
-            .shadow(2.dp, RoundedCornerShape(12.dp))
-            .border(1.dp, Border, RoundedCornerShape(12.dp))
-            .background(Panel, RoundedCornerShape(12.dp))
+        Modifier.fillMaxWidth().padding(vertical = 4.dp)
+            .shadow(1.dp, RoundedCornerShape(8.dp))
+            .background(Panel, RoundedCornerShape(8.dp))
             .padding(12.dp), content = content
     )
 }
@@ -1724,7 +1827,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                     .put("text", "").put("media", url).put("mediaType", requiredType))
                 rememberChatPeer(receiver)
                 if (chatWith == receiver && tab == "الرسائل")
-                    messages = get("/api/conversation?with=${enc(receiver)}").arr("messages")
+                    messages = get(conversationPath(enc(receiver), markRead = true)).arr("messages")
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (e: Exception) { error = e.message ?: "فشل إرسال المرفق" }
             finally { busy = false }
@@ -1836,6 +1939,13 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                     catch (cancelled: CancellationException) { throw cancelled }
                     catch (_: Exception) { }
                 }
+                // قصص الرئيسية بشكل فيسبوك: تُجلب دون حجب الموجز،
+                // وفشلها لا يكسر المنشورات.
+                scope.launch {
+                    try { val latest = get("/api/stories").arr("stories"); if (token == accountToken) stories = latest }
+                    catch (cancelled: CancellationException) { throw cancelled }
+                    catch (_: Exception) { }
+                }
             }
             "استكشاف" -> if (search.isNotBlank()) loadAdvancedSearch()
                 else posts = get("/api/explore").arr("posts")
@@ -1847,7 +1957,8 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
             "الأصدقاء" -> { users = get("/api/users?q=${enc(search)}").arr("users"); friends = get("/api/friends").arr("friends"); requests = get("/api/friend-requests").arr("requests") }
             "الرسائل" -> {
                 if (chatWith.isNotBlank()) {
-                    messages = get("/api/conversation?with=${enc(chatWith)}").arr("messages")
+                    // تحديث الخيط المفتوح: علّم القراءة فقط والتطبيق في المقدمة.
+                    messages = get(conversationPath(enc(chatWith), markRead = (ctx as? ComponentActivity)?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) == true)).arr("messages")
                 } else {
                     stories = get("/api/stories").arr("stories")
                     inboxLoading = true
@@ -1864,7 +1975,10 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                             hiddenChatPeers = (0 until (hidden?.length() ?: 0)).map { hidden!!.optString(it) }.toSet()
                             val summaries = response.arr("summaries")
                             summaries.mapNotNull { summary ->
-                                summary.optJSONObject("user")?.let { ChatPreview(it, summary.optJSONObject("lastMessage")) }
+                                summary.optJSONObject("user")?.let {
+                                    ChatPreview(it, summary.optJSONObject("lastMessage"),
+                                        summary.optInt("unreadCount", 0).coerceAtLeast(0))
+                                }
                             }
                         } catch (failure: AttaApiException) {
                             if (failure.statusCode != 404) throw failure
@@ -1874,7 +1988,9 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                             peerIds.mapNotNull { id ->
                                 val person = byId[id] ?: return@mapNotNull null
                                 val last = try {
-                                    get("/api/conversation?with=${enc(id)}").arr("messages")
+                                    // قائمة الرسائل فقط: بلا markRead حتى لا تُعلَّم
+                                    // رسائل لم يفتحها المستخدم كمقروءة.
+                                    get(conversationPath(enc(id), markRead = false)).arr("messages")
                                         .lastOrNull { it.optString("mediaType") != "call-signal" }
                                 } catch (cancelled: CancellationException) { throw cancelled }
                                 catch (_: Exception) { null }
@@ -2182,7 +2298,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                     if (peer.isNotBlank()) rememberChatPeer(peer)
                                     val opened = chatWith.lowercase()
                                     if (tab == "الرسائل" && opened.isNotBlank() && peer == opened) {
-                                        try { messages = get("/api/conversation?with=${enc(opened)}").arr("messages") }
+                                        try { messages = get(conversationPath(enc(opened), markRead = (ctx as? ComponentActivity)?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) == true)).arr("messages") }
                                         catch (_: Exception) { }
                                     } else if (tab == "الرسائل" && chatWith.isBlank()) {
                                         try { load("الرسائل") } catch (_: Exception) { }
@@ -2309,6 +2425,12 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
         if (id.isBlank() || id == myUsername.lowercase()) return
         rememberChatPeer(id)
         chatWith = id
+        // صفّر شارة غير المقروء محليًا فور الفتح؛ الجلب التالي بـmarkRead=1
+        // يصفّرها على الخادم فتعود القائمة نظيفة عند الرجوع.
+        inboxPreviews = inboxPreviews.map {
+            if (it.username.equals(id, ignoreCase = true) && it.unreadCount > 0)
+                it.copy(unreadCount = 0) else it
+        }
         chatText = ""
         messages = emptyList()
         activeChatPerson = friends.firstOrNull { it.optString("username").equals(id, true) }
@@ -2316,7 +2438,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
         navigate("الرسائل")
         scope.launch {
             try {
-                val response = get("/api/conversation?with=${enc(id)}").arr("messages")
+                val response = get(conversationPath(enc(id), markRead = true)).arr("messages")
                 if (chatWith == id) messages = response
                 if (activeChatPerson == null || activeChatPerson?.optString("fullName").isNullOrBlank()) {
                     val person = get("/api/profile-public?username=${enc(id)}").optJSONObject("user")
@@ -2925,13 +3047,13 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
             catch (_: Exception) { /* UI can still use the account initial. */ }
         } else { myAvatar = ""; adminRole = "" }
     }
-    // مرر القائمة الرئيسية المركبة فقط. مربع الكتابة هو الصف 0 وأول
-    // منشور فعلي هو الصف 1. تجنب تعطل animateScroll القديم بسبب قائمة منفصلة.
+    // مرر القائمة الرئيسية المركبة فقط. مربع الكتابة هو الصف 0 وبطاقات
+    // القصص الصف 1 وأول منشور فعلي هو الصف 2.
     LaunchedEffect(token, tab, homeFirstPostRequest) {
         if (token.isNotBlank() && tab == "الرئيسية") {
             withFrameNanos { }
             homeFeedListState.scrollToItem(
-                if (homeScrollTarget == 0 || posts.isEmpty()) 0 else 1
+                if (homeScrollTarget == 0 || posts.isEmpty()) 0 else 2
             )
         }
     }
@@ -3021,7 +3143,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                 while (isActive) {
                     delay(6000)
                     try {
-                        val latest = get("/api/conversation?with=${enc(other)}").arr("messages")
+                        val latest = get(conversationPath(enc(other), markRead = true)).arr("messages")
                         if (chatWith == other && tab == "الرسائل") messages = latest
                     } catch (cancelled: CancellationException) { throw cancelled }
                     catch (_: Exception) { /* Manual refresh remains available. */ }
@@ -3349,7 +3471,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                             (tab != "الرسائل" || chatWith.isBlank()),
                         enter = expandVertically() + fadeIn(),
                         exit = shrinkVertically() + fadeOut()
-                    ) { PremiumBottomNav(tab, ::navigate, unreadNotifications = notifications.count { !it.optBoolean("read", false) }, friendRequests = requests.size) }
+                    ) { PremiumBottomNav(tab, ::navigate, unreadNotifications = notifications.count { !it.optBoolean("read", false) }, friendRequests = requests.size, unreadMessages = inboxPreviews.sumOf { it.unreadCount }) }
                     if (tab == "الرئيسية" || tab == "استكشاف") {
                         if (tab == "استكشاف") {
                             OutlinedTextField(
@@ -3599,7 +3721,14 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                             homeScrollTarget = 1
                                             homeFirstPostRequest++
                                         },
-                                        onOpenProfile = { username -> openPublicProfile(username) }
+                                        onOpenProfile = { username -> openPublicProfile(username) },
+                                        // رأس فيسبوك: بحث/كاميرا-إنشاء/بروفايلي
+                                        // مربوطة بوظائف حقيقية موجودة.
+                                        onSearch = { navigate("استكشاف") },
+                                        onCreate = { openHomeComposer() },
+                                        onMyProfile = { navigate("الملف") },
+                                        myAvatar = myAvatar,
+                                        myName = displayName.ifBlank { myUsername }
                                     )
                                 }
                             }
@@ -3746,6 +3875,12 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                             }
                                         }
                                         })
+                                            // زر صورة أخضر في طرف كبسولة «بم تفكر؟» مثل فيسبوك؛
+                                            // يفتح منتقي الصور نفسه المستخدم في شريط الأدوات.
+                                            IconButton(onClick = { picker.launch("image/*") }) {
+                                                SiteIcon("image", size = 26.dp, tint = Color(0xFF45BD62),
+                                                    contentDescription = "إضافة صورة")
+                                            }
                                         }
                                         pickedUri?.let { Text("مرفق: ${it.lastPathSegment ?: "ملف"}", color = GoldLight, fontSize = 11.sp) }
                                         youtubePostDraftId.takeIf { it.isNotBlank() }?.let { videoId ->
@@ -3799,8 +3934,26 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                             ComposerAction("chart", "استطلاع", Color(0xFFF7B928)) {
                                                 if (!busy) showPollComposer = true
                                             }
-                                            ComposerAction("smile", "مشاركة مشاعر", Color(0xFFF7B928)) {
-                                                featureMessage = "مشاركة المشاعر كمنشور خاص لم تُفعّل بعد."
+                                            Box {
+                                                var showFeelings by remember { mutableStateOf(false) }
+                                                ComposerAction("smile", "مشاركة مشاعر", Color(0xFFF7B928)) {
+                                                    showFeelings = true
+                                                }
+                                                DropdownMenu(expanded = showFeelings,
+                                                    onDismissRequest = { showFeelings = false },
+                                                    modifier = Modifier.background(Panel)
+                                                        .border(1.dp, Border, RoundedCornerShape(10.dp))) {
+                                                    listOf("سعيد", "متحمس", "ممتن", "فخور", "هادئ").forEach { feeling ->
+                                                        DropdownMenuItem(
+                                                            text = { Text(AttaLocale.tr("أشعر أنني $feeling"), color = GoldLight) },
+                                                            onClick = {
+                                                                showFeelings = false
+                                                                val current = draft.trim()
+                                                                draft = (if (current.isBlank()) "" else "$current ") +
+                                                                    "— أشعر أنني $feeling"
+                                                            })
+                                                    }
+                                                }
                                             }
                                             ComposerAction("clock", "جدولة", Color(0xFF1877F2)) {
                                                 if (!busy) showSchedulePicker = true
@@ -3813,6 +3966,39 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                     }
                                 }
 
+                            }
+                            if (tab == "الرئيسية") {
+                                // بطاقات قصص كبيرة أفقية مثل فيسبوك: إنشاء قصة
+                                // بصورة المستخدم و+ أولًا، ثم قصص الأصدقاء
+                                // الحقيقية (حالة نصية عند غياب الوسائط).
+                                item {
+                                    LazyRow(
+                                        Modifier.fillMaxWidth()
+                                            .background(Panel, RoundedCornerShape(8.dp))
+                                            .padding(10.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        item {
+                                            PremiumStoryCard(
+                                                label = displayName.ifBlank { myUsername },
+                                                coverUrl = myAvatar,
+                                                avatarUrl = myAvatar,
+                                                isCreate = true,
+                                                onClick = { showStoryComposer = true }
+                                            )
+                                        }
+                                        items(stories, key = { it.optString("id", it.hashCode().toString()) }) { story ->
+                                            val author = story.authorInfoOrSelf()
+                                            PremiumStoryCard(
+                                                label = author.name(),
+                                                coverUrl = media(story.optString("media")),
+                                                avatarUrl = author.optString("avatar"),
+                                                statusText = story.optString("text"),
+                                                onClick = { selectedStory = story }
+                                            )
+                                        }
+                                    }
+                                }
                             }
                             val visibleFeedPosts = visiblePostsForTab(
                                 posts, locallyHiddenPostIds, tab == "الرئيسية")
@@ -3857,6 +4043,16 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                         Column(Modifier.weight(1f)) {
                                             Text(author.name().ifBlank { p.optString("author") }, color = GoldLight,
                                                 fontWeight = FontWeight.Bold, modifier = Modifier.clickable { openPublicProfile(p.optString("author")) })
+                                            Row(verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                val postTime = attaPostTimeAr(p.optLong("createdAt"))
+                                                if (postTime.isNotBlank())
+                                                    Text(postTime, color = Muted, fontSize = 12.sp, maxLines = 1)
+                                                Text("•", color = Muted, fontSize = 12.sp)
+                                                SiteIcon("globe", size = 13.dp, tint = Muted,
+                                                    contentDescription = "منشور عام")
+                                                Text(AttaLocale.tr("عام"), color = Muted, fontSize = 12.sp, maxLines = 1)
+                                            }
                                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                                 if (p.optBoolean("pinned")) AttaPinnedBadge()
                                                 if (postWasEdited(p)) AttaEditedBadge()
@@ -3875,7 +4071,8 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                         }
                                         Box {
                                             IconButton(onClick = { postMenuExpanded = true }) {
-                                                Text("⋮", color = GoldLight, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                                                SiteIcon("ellipsis", size = 24.dp, tint = Muted,
+                                                    contentDescription = "خيارات المنشور")
                                             }
                                             DropdownMenu(expanded = postMenuExpanded, onDismissRequest = { postMenuExpanded = false },
                                                 modifier = Modifier.background(Panel).border(1.dp, Border, RoundedCornerShape(10.dp))) {
@@ -4011,6 +4208,30 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                                 }
                                             }
                                         }
+                                        if (!isMyPost && postId.isNotBlank() &&
+                                            !postHiddenByMe(p) && postId !in locallyHiddenPostIds) {
+                                            // إغلاق/إخفاء مباشر مثل فيسبوك، بنفس منطق قائمة ... .
+                                            IconButton(onClick = {
+                                                task {
+                                                    try {
+                                                        post("/api/post-hide", JSONObject()
+                                                            .put("postId", postId).put("hidden", true))
+                                                    } catch (e: Exception) {
+                                                        throw IllegalStateException(arabicApiError(e,
+                                                            "تعذر إخفاء المنشور؛ تحقق من الاتصال وحاول مجددًا."))
+                                                    }
+                                                    locallyHiddenPostIds = locallyHiddenPostIds + postId
+                                                    posts = posts.map {
+                                                        if (it.optString("id") == postId)
+                                                            postWithHiddenFlag(it, true) else it
+                                                    }
+                                                    featureMessage = "أُخفي المنشور ولن يظهر في الرئيسية"
+                                                }
+                                            }) {
+                                                SiteIcon("x", size = 22.dp, tint = Muted,
+                                                    contentDescription = "إخفاء المنشور")
+                                            }
+                                        }
                                     }
                                     val visiblePostText = visibleYoutubePostText(visibleMushafPostText(p.optString("text"), BASE))
                                     if (visiblePostText.isNotBlank())
@@ -4048,8 +4269,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                     if (mushafPages != null) MushafPostGallery(mushafPages, image.takeIf { it.isNotBlank() })
                                     if (image.isNotBlank() && mushafPages == null && video.isBlank()) ExpandableProfileMedia(image, "صورة المنشور",
                                         Modifier.fillMaxWidth().padding(vertical = 6.dp)
-                                            .aspectRatio(1.15f).clip(RoundedCornerShape(11.dp))
-                                            .border(.6.dp, Border.copy(alpha = .75f), RoundedCornerShape(11.dp)),
+                                            .aspectRatio(1.15f),
                                         contentScale = ContentScale.Crop)
                                     if (video.isNotBlank()) {
                                         AttaExpandableVideo(video, image.takeIf { it.isNotBlank() },
@@ -4083,7 +4303,12 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                                 onOpenProfile = { user ->
                                                     showFullscreenVideo = false
                                                     openPublicProfile(user)
-                                                }
+                                                },
+                                                onSearch = { navigate("استكشاف") },
+                                                onCreate = { openHomeComposer() },
+                                                onMyProfile = { navigate("الملف") },
+                                                myAvatar = myAvatar,
+                                                myName = displayName.ifBlank { myUsername }
                                             )
                                     }
                                     p.optJSONObject("sharedPost")?.let { shared ->
@@ -4301,66 +4526,65 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                 } }
                                 clearLocalSession(); onPrivacyRevoked()
                             }, modifier = Modifier.weight(1f))
-                        "القائمة" -> LazyColumn(
-                            Modifier.weight(1f).padding(horizontal = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            item {
-                                CardBox {
-                                    SectionTitle("القائمة")
-                                    Text(AttaLocale.tr("AL-ATTA"), color = Muted, fontSize = 12.sp)
-                                }
+                        "القائمة" -> {
+                            // قائمة بأسلوب فيسبوك: بحث محلي يفلتر البطاقات،
+                            // بروفايل، دعوة أصدقاء، ثم شبكة بطاقات بعمودين.
+                            var menuSearch by remember { mutableStateOf("") }
+                            var menuSearchOpen by remember { mutableStateOf(false) }
+                            fun matches(label: String, keywords: String = "") =
+                                attaMenuMatches(menuSearch, label, keywords)
+                            val menuCards = listOf<Pair<AttaMenuCardSpec, () -> Unit>>(
+                                AttaMenuCardSpec("message-circle", "الرسائل", Color(0xFF1877F2), "محادثات messages") to { navigate("الرسائل") },
+                                AttaMenuCardSpec("users", "الأصدقاء", Color(0xFF0E9F6E), "طلبات الصداقة friends") to { navigate("الأصدقاء") },
+                                AttaMenuCardSpec("video", "ريلز", Color(0xFFE41E3F), "فيديو reels") to { navigate("ريلز") },
+                                AttaMenuCardSpec("bookmark", "العناصر المحفوظة", Color(0xFF7C3AED), "المحفوظات مجموعات المحفوظات saved collections") to { navigate("المحفوظات") },
+                                // القصص تعيش أعلى صندوق الرسائل في التطبيق.
+                                AttaMenuCardSpec("image", "القصص", Color(0xFFF02849), "قصة stories") to { navigate("الرسائل") },
+                                AttaMenuCardSpec("book-open", "القرآن", Color(0xFF0F766E), "المصحف quran") to { navigate("القرآن") },
+                                AttaMenuCardSpec("hand-heart", "الأذكار", Color(0xFFD97706), "ذكر adhkar") to { navigate("الأذكار") },
+                                AttaMenuCardSpec("book-text", "الأحاديث", Color(0xFF92400E), "حديث hadith") to { navigate("الأحاديث") },
+                                AttaMenuCardSpec("trophy", "الرياضة", Color(0xFF16A34A), "مباريات كرة القدم sports") to { navigate("الرياضة") },
+                                // القنوات تبويب داخل شاشة الرياضة نفسها.
+                                AttaMenuCardSpec("monitor", "القنوات", Color(0xFFDC2626), "قناة بث مباشر channels") to { navigate("الرياضة") },
+                                AttaMenuCardSpec("users", "المجموعات", Color(0xFF2563EB), "مجموعة groups") to { navigate("المجموعات") },
+                                AttaMenuCardSpec("bell", "الإشعارات", Color(0xFFF59E0B), "تنبيهات notifications") to { navigate("الإشعارات") },
+                                AttaMenuCardSpec("youtube", "يوتيوب", Color(0xFFFF0000), "فيديو youtube") to { navigate("يوتيوب") },
+                                AttaMenuCardSpec("search", "الاستكشاف", Color(0xFF0891B2), "بحث explore") to { navigate("استكشاف") },
+                                AttaMenuCardSpec("lock", "الإعدادات", Color(0xFF65676B), "كلمة السر الحساب settings") to { navigate("الإعدادات") },
+                                AttaMenuCardSpec("globe", "الوضع الليلي", Color(0xFF7C3AED), "الوضع النهاري المظهر dark light") to {
+                                    val enabled = !darkTheme
+                                    darkTheme = enabled
+                                    AttaThemeState.dark = enabled
+                                    attaSaveDarkTheme(ctx, enabled)
+                                },
+                                AttaMenuCardSpec("bell", "التنبيهات المخصصة", Color(0xFF9333EA), "تخصيص التنبيهات") to { showNotificationPrefs = true },
+                                AttaMenuCardSpec("log-out", "تسجيل الخروج", Color(0xFFE41E3F), "خروج logout") to { confirmLogout = true }
+                            )
+                            val visibleMenuCards = menuCards.filter {
+                                matches(it.first.label, it.first.keywords)
                             }
-                            item {
-                                CardBox {
-                                    PremiumMenuEntry("settings", "الإعدادات") { navigate("الإعدادات") }
-                                    HorizontalDivider(color = Border.copy(alpha = .5f))
-                                    AttaThemeToggleRow(darkTheme) { enabled ->
-                                        darkTheme = enabled
-                                        AttaThemeState.dark = enabled
-                                        attaSaveDarkTheme(ctx, enabled)
-                                    }
-                                    HorizontalDivider(color = Border.copy(alpha = .5f))
-                                    PremiumMenuEntry("bell", "تخصيص التنبيهات") {
-                                        showNotificationPrefs = true
-                                    }
-                                }
-                            }
-                            item {
-                                // أقسام خرجت من التبويبات وتبقى قابلة للوصول من القائمة.
-                                CardBox {
-                                    PremiumMenuEntry("video", "ريلز") { navigate("ريلز") }
-                                    HorizontalDivider(color = Border.copy(alpha = .5f))
-                                    PremiumMenuEntry("book-text", "الأحاديث") { navigate("الأحاديث") }
-                                    HorizontalDivider(color = Border.copy(alpha = .5f))
-                                    PremiumMenuEntry("hand-heart", "الأذكار") { navigate("الأذكار") }
-                                    HorizontalDivider(color = Border.copy(alpha = .5f))
-                                    PremiumMenuEntry("trophy", "الرياضة") { navigate("الرياضة") }
-                                }
-                            }
-                            item {
-                                CardBox {
-                                    if (adminRole == "super_admin" || adminRole == "moderator") {
-                                        // يعيّن المالك حسابات المشرفين كلًّا على حدة من جهة الخادم.
+                            val inviteVisible = matches("دعوة الأصدقاء", "إضافة صديق invite friends")
+                            // بقية التنقّل الحالي كما هو، في قائمة أسفل الشبكة.
+                            val secondaryMenu = buildList<Triple<String, String, @Composable () -> Unit>> {
+                                if (adminRole == "super_admin" || adminRole == "moderator") {
+                                    // يعيّن المالك حسابات المشرفين كلًّا على حدة من جهة الخادم.
+                                    add(Triple("لوحة الإدارة", "إدارة admin") {
                                         PremiumMenuEntry("shield", "لوحة الإدارة") { navigate("الإدارة") }
-                                        HorizontalDivider(color = Border.copy(alpha = .5f))
-                                    }
+                                    })
+                                }
+                                add(Triple("أرشيف منشوراتي", "أرشيف archive") {
                                     PremiumMenuEntry("bookmark", "أرشيف منشوراتي") { navigate("أرشيفي") }
-                                    HorizontalDivider(color = Border.copy(alpha = .5f))
+                                })
+                                add(Triple("الملف الشخصي", "حسابي profile") {
                                     PremiumMenuEntry("user", "الملف الشخصي") { navigate("الملف") }
-                                    HorizontalDivider(color = Border.copy(alpha = .5f))
-                                    PremiumMenuEntry("bookmark", "المنشورات المحفوظة") { navigate("المحفوظات") }
-                                    HorizontalDivider(color = Border.copy(alpha = .5f))
-                                    PremiumMenuEntry("users", "الأصدقاء") { navigate("الأصدقاء") }
-                                    HorizontalDivider(color = Border.copy(alpha = .5f))
-                                    PremiumMenuEntry("users", "المجموعات") { navigate("المجموعات") }
-                                    HorizontalDivider(color = Border.copy(alpha = .5f))
-                                    PremiumMenuEntry("bell", "الإشعارات") { navigate("الإشعارات") }
-                                    HorizontalDivider(color = Border.copy(alpha = .5f))
+                                })
+                                add(Triple("ظهور المكالمة فوق التطبيقات", "مكالمة call overlay") {
                                     PremiumMenuEntry("phone", "ظهور المكالمة فوق التطبيقات") {
                                         runCatching { ctx.startActivity(CallWindow.settings(ctx)) }
                                             .onFailure { featureMessage = "افتح إعدادات الهاتف ثم اسمح للعطا بالظهور فوق التطبيقات" }
                                     }
+                                })
+                                add(Triple("إظهار المكالمات والأذان على شاشة القفل", "شاشة القفل أذان lock screen") {
                                     PremiumMenuEntry("bell", "إظهار المكالمات والأذان على شاشة القفل") {
                                         val action = if (android.os.Build.VERSION.SDK_INT >= 34)
                                             "android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT" else android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS
@@ -4370,6 +4594,8 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                             ctx.startActivity(settings)
                                         }.onFailure { featureMessage = "افتح إعدادات إشعارات العطا واسمح بالظهور على شاشة القفل" }
                                     }
+                                })
+                                add(Triple("فحص إشعارات الخلفية", "إشعارات push") {
                                     PremiumMenuEntry("check", "فحص إشعارات الخلفية") { task {
                                         AttaPush.register(ctx.applicationContext, token, myUsername)
                                         val provider = AttaPush.provider(ctx)
@@ -4396,26 +4622,130 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                             "$callResult\n" +
                                             "قبول مزود الإشعارات لا يعني ضمان العرض على شاشة القفل."
                                     } }
-                                    HorizontalDivider(color = Border.copy(alpha = .5f))
+                                })
+                                add(Triple("إرسال إشعار تجريبي لجهازي", "إشعار تجريبي test") {
                                     PremiumMenuEntry("bell", "إرسال إشعار تجريبي لجهازي") { task {
                                         val result = post("/api/push/test", JSONObject().put("provider", AttaPush.provider(ctx)))
                                         featureMessage = "قبل مزود الإشعارات إرسال ${result.optInt("acceptedByProvider", result.optInt("acceptedByFirebase", 0))} إشعار إلى الجهاز. راقب شريط الإشعارات؛ قد يقيّد الهاتف العمل في الخلفية."
                                     } }
-                                    HorizontalDivider(color = Border.copy(alpha = .5f))
+                                })
+                                add(Triple("فحص تحديث التطبيق", "تحديث update") {
                                     PremiumMenuEntry("check", "فحص تحديث التطبيق") { updateCheckRequest++ }
-                                    HorizontalDivider(color = Border.copy(alpha = .5f))
+                                })
+                                add(Triple("تغيير كلمة السر", "كلمة المرور password") {
                                     PremiumMenuEntry("lock", "تغيير كلمة السر") { changePasswordDialog = true }
-                                    HorizontalDivider(color = Border.copy(alpha = .5f))
+                                })
+                                add(Triple("الخصوصية وطلب حذف الحساب", "خصوصية حذف privacy") {
                                     PremiumMenuEntry("shield", "الخصوصية وطلب حذف الحساب") { navigate("الخصوصية") }
+                                })
+                                add(Triple("سياسة الخصوصية وشروط الاستخدام", "شروط حقوق البيانات terms privacy") {
                                     LegalLinks { legalDocument = it }
-                                }
+                                })
                             }
-                            item {
-                                CardBox {
-                                    PremiumMenuEntry("log-out", "تسجيل الخروج", danger = true) {
-                                        confirmLogout = true
+                            val visibleSecondary = secondaryMenu.filter { matches(it.first, it.second) }
+                            LazyColumn(
+                                Modifier.weight(1f).padding(horizontal = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                item {
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(top = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            AttaLocale.tr("القائمة"), color = White,
+                                            fontSize = 25.sp, fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Box(
+                                            Modifier.size(40.dp).clip(CircleShape)
+                                                .background(attaCircleColor)
+                                                .clickable {
+                                                    menuSearchOpen = !menuSearchOpen
+                                                    if (!menuSearchOpen) menuSearch = ""
+                                                }
+                                                .semantics {
+                                                    contentDescription = AttaLocale.tr("بحث في القائمة")
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) { SiteIcon("search", size = 22.dp, tint = White) }
                                     }
                                 }
+                                if (menuSearchOpen) item {
+                                    OutlinedTextField(
+                                        value = menuSearch,
+                                        onValueChange = { menuSearch = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(999.dp),
+                                        placeholder = {
+                                            Text(AttaLocale.tr("ابحث في القائمة"), color = Muted)
+                                        },
+                                        leadingIcon = { SiteIcon("search", size = 20.dp, tint = Muted) },
+                                        trailingIcon = if (menuSearch.isNotEmpty()) {
+                                            {
+                                                Box(
+                                                    Modifier.size(32.dp).clip(CircleShape)
+                                                        .background(attaCircleColor)
+                                                        .clickable { menuSearch = "" },
+                                                    contentAlignment = Alignment.Center
+                                                ) { SiteIcon("x", size = 16.dp, tint = White) }
+                                            }
+                                        } else null,
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedContainerColor = Panel,
+                                            unfocusedContainerColor = Panel,
+                                            focusedBorderColor = Color.Transparent,
+                                            unfocusedBorderColor = Color.Transparent,
+                                            focusedTextColor = White,
+                                            unfocusedTextColor = White,
+                                            cursorColor = Gold
+                                        )
+                                    )
+                                }
+                                item {
+                                    AttaFbMenuProfileCard(
+                                        name = displayName.ifBlank { myUsername },
+                                        avatar = myAvatar
+                                    ) { navigate("الملف") }
+                                }
+                                if (inviteVisible) item {
+                                    AttaFbMenuInviteCard { navigate("الأصدقاء") }
+                                }
+                                items(visibleMenuCards.chunked(2)) { row ->
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        row.forEach { (spec, action) ->
+                                            AttaFbMenuCard(
+                                                spec, Modifier.weight(1f),
+                                                danger = spec.label == "تسجيل الخروج",
+                                                onClick = action
+                                            )
+                                        }
+                                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                                if (visibleMenuCards.isEmpty() && !inviteVisible &&
+                                    visibleSecondary.isEmpty()) item {
+                                    CardBox {
+                                        Text(
+                                            AttaLocale.tr("لا توجد بطاقات مطابقة لبحثك"),
+                                            color = Muted, fontSize = 15.sp,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
+                                if (visibleSecondary.isNotEmpty()) item {
+                                    CardBox {
+                                        visibleSecondary.forEachIndexed { index, entry ->
+                                            if (index > 0) HorizontalDivider(
+                                                color = Border.copy(alpha = .5f)
+                                            )
+                                            entry.third()
+                                        }
+                                    }
+                                }
+                                item { Spacer(Modifier.height(8.dp)) }
                             }
                         }
                         "أرشيفي" -> LazyColumn(Modifier.weight(1f).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -4643,7 +4973,9 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                     loading = inboxLoading,
                                     onOpen = { username -> openChat(username) },
                                     onProfile = { username -> openPublicProfile(username) },
-                                    onRefresh = { refresh() }
+                                    onRefresh = { refresh() },
+                                    myAvatar = myAvatar,
+                                    onOpenSettings = { navigate("الإعدادات") }
                                 )
                             } else {
                                 val target = activeChatPerson?.takeIf { it.optString("username") == chatWith }
@@ -4665,7 +4997,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                                 rememberChatPeer(receiver)
                                                 chatText = ""
                                                 if (chatWith == receiver)
-                                                    messages = get("/api/conversation?with=${enc(receiver)}").arr("messages")
+                                                    messages = get(conversationPath(enc(receiver), markRead = true)).arr("messages")
                                             }
                                         }
                                     },
@@ -4679,13 +5011,13 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                         task {
                                             post("/api/message-delete", JSONObject().put("with", peer).put("messageId", id).put("scope", deleteScope))
                                             AttaPush.cancelMessage(ctx, id)
-                                            if (chatWith == peer) messages = get("/api/conversation?with=${enc(peer)}").arr("messages")
+                                            if (chatWith == peer) messages = get(conversationPath(enc(peer), markRead = true)).arr("messages")
                                         }
                                     },
                                     onVoiceCall = { openCall(chatWith, "audio") },
                                     onVideoCall = { openCall(chatWith, "video") },
                                     onBack = { chatWith = ""; activeChatPerson = null; messages = emptyList(); refresh() },
-                                    onRefresh = { task { messages = get("/api/conversation?with=${enc(chatWith)}").arr("messages") } }
+                                    onRefresh = { task { messages = get(conversationPath(enc(chatWith), markRead = true)).arr("messages") } }
                                 )
                             }
                         }

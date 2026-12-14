@@ -39,7 +39,7 @@
 <link rel="apple-touch-icon" href="/brand/icon-192.png">
 <link rel="icon" href="/brand/icon-192.png" type="image/png">
 <script>try{if(localStorage.getItem("atta_theme")==="dark")document.documentElement.classList.add("atta-dark")}catch(e){}</script>
-<link rel="stylesheet" href="style.css?v=14.65">
+<link rel="stylesheet" href="style.css?v=14.66">
 
 
 <style id="atta-apk-download-button">
@@ -112,7 +112,7 @@
 <!-- تتبع واجهة الموقع PremiumChrome؛ لم يتغير مصدر Android. -->
 
 <link rel="stylesheet" href="native-parity.css?v=14.17">
-<link rel="stylesheet" href="facebook-theme.css?v=14.64">
+<link rel="stylesheet" href="facebook-theme.css?v=14.66">
 <style id="atta-friends-explore-mobile-fit">
 /* تصحيح مدمج للهواتف في الموقع فقط لقسمَي الأصدقاء والاستكشاف.
    يتجاوز أحجام الخط القديمة على الهاتف، 22-34px، من دون المساس بـAPK أو بقية الصفحات. */
@@ -320,7 +320,93 @@ html[lang="en"] #authView .atta-login-card select{text-align:left!important}
 html[lang="ar"] body,html[lang="ar"] #appView,html[lang="ar"] .atta-login-card{direction:rtl}
 .post-text,.reference-post-text,.chat-message-text,.comment-body,.hadith-text,.quran-content,.adhkar-text{unicode-bidi:plaintext}
 </style>
-<link rel="stylesheet" href="fb-lite.css?v=14.64">
+<link rel="stylesheet" href="fb-lite.css?v=14.66">
+<style id="atta-messenger-inbox">
+/* شاشة الرسائل بأسلوب ماسنجر: عمود القائمة فقط، هوية AL-ATTA الزرقاء، RTL. */
+body #appView #messagesPage .messages-layout{background:#fff!important}
+body #appView #messagesPage .chat-sidebar{background:#fff!important;background-image:none!important;color:#050505!important;padding:0!important;box-sizing:border-box}
+body #appView #messagesPage .inbox-head{display:flex;align-items:center;gap:12px;padding:14px 16px 4px}
+body #appView #messagesPage .inbox-head h2{flex:1;min-width:0;margin:0;font-size:28px!important;line-height:1.3;font-weight:800;color:#050505!important}
+body #appView #messagesPage .inbox-profile{position:relative;flex:0 0 auto;display:block!important;padding:0!important;border:0!important;background:transparent!important}
+body #appView #messagesPage .inbox-profile .avatar{width:42px!important;height:42px!important;border-radius:50%!important;object-fit:cover;display:block}
+body #appView #messagesPage .inbox-profile .photo-btn{position:absolute;bottom:-3px;inset-inline-end:-3px;width:19px;height:19px;display:grid;place-items:center;border-radius:50%;background:#E4E6EB!important;color:#050505!important;border:2px solid #fff!important;cursor:pointer;padding:0!important}
+body #appView #messagesPage .inbox-profile .photo-btn .atta-icon{width:11px;height:11px}
+body #appView #messagesPage .inbox-me-meta{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+body #appView #messagesPage .inbox-gear{flex:0 0 auto;width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:50%;background:#F0F2F5;color:#050505;cursor:pointer;padding:0}
+body #appView #messagesPage .inbox-gear:hover{background:#E4E6EB}
+body #appView #messagesPage .inbox-gear svg{width:22px;height:22px}
+body #appView #messagesPage .inbox-search{display:flex;align-items:center;gap:8px;margin:10px 16px 2px;padding:0 14px;min-height:42px;border-radius:999px;background:#F0F2F5;color:#65676B;box-sizing:border-box}
+body #appView #messagesPage .inbox-search .atta-icon{width:18px;height:18px;flex:0 0 auto}
+body #appView #messagesPage .inbox-search input{flex:1;min-width:0;border:0!important;outline:0;background:transparent!important;color:#050505;font:inherit;font-size:15px;padding:9px 0!important}
+body #appView #messagesPage .inbox-search input::placeholder{color:#65676B}
+body #appView #messagesPage .message-stories{padding:8px 0 2px!important;border-bottom:0!important;background:transparent!important}
+body #appView #messagesPage .inbox-stories-row{display:flex;gap:14px;overflow-x:auto;padding:8px 16px 6px;max-width:100%;overscroll-behavior-x:contain;scrollbar-width:none}
+body #appView #messagesPage .inbox-stories-row::-webkit-scrollbar{display:none}
+body #appView #messagesPage .msgr-story{flex:0 0 68px;width:68px;display:flex;flex-direction:column;align-items:center;gap:5px;border:0;background:transparent;color:#050505;padding:0;cursor:pointer;font:inherit}
+body #appView #messagesPage .msgr-story-ring{position:relative;width:62px;height:62px;border-radius:50%;padding:3px;box-sizing:border-box;background:linear-gradient(45deg,#1877F2,#42B7FF)}
+body #appView #messagesPage .msgr-story-ring img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;border:2px solid #fff;box-sizing:border-box;background:#E7F3FF}
+body #appView #messagesPage .msgr-story-add .msgr-story-ring{background:transparent;padding:0}
+body #appView #messagesPage .msgr-story-add .msgr-story-ring img{border:0}
+body #appView #messagesPage .msgr-story-plus{position:absolute;bottom:0;inset-inline-end:0;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:#1877F2;color:#fff;border:2.5px solid #fff;font-size:16px;font-weight:700;line-height:1;box-sizing:border-box}
+body #appView #messagesPage .msgr-story-presence{position:absolute;bottom:2px;inset-inline-end:2px;width:15px;height:15px;border-radius:50%;background:#31A24C;border:2.5px solid #fff;box-sizing:border-box}
+body #appView #messagesPage .msgr-story small{font-size:12px!important;line-height:1.4;max-width:68px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#050505!important}
+body #appView #messagesPage .side-tabs{display:flex;margin:4px 8px 0;border-bottom:1px solid #E4E6EB;background:transparent!important}
+body #appView #messagesPage .side-tab{flex:1;background:transparent!important;border:0;padding:11px 6px;font:inherit;font-size:15px;font-weight:600;color:#65676B!important;cursor:pointer}
+body #appView #messagesPage .side-tab.active{color:#1877F2!important;box-shadow:inset 0 -3px 0 #1877F2}
+body #appView #messagesPage #usersList{padding:6px 8px 96px}
+body #appView #messagesPage .msgr-row{display:flex!important;align-items:center;gap:12px;width:100%;box-sizing:border-box;border:0;background:transparent!important;color:#050505!important;border-radius:12px!important;padding:8px!important;margin:0;text-align:start;cursor:pointer;font:inherit}
+body #appView #messagesPage .msgr-row:hover{background:#F2F2F2!important}
+body #appView #messagesPage .msgr-row.selected{background:#E7F3FF!important}
+body #appView #messagesPage .msgr-avatar-wrap{position:relative;flex:0 0 56px;width:56px;height:56px}
+body #appView #messagesPage .msgr-avatar{width:56px!important;height:56px!important;flex:0 0 56px!important;border-radius:50%;object-fit:cover;display:block;background:#E7F3FF}
+body #appView #messagesPage .msgr-presence{position:absolute;bottom:1px;inset-inline-end:1px;width:15px;height:15px;border-radius:50%;background:#31A24C;border:2.5px solid #fff;box-sizing:border-box}
+body #appView #messagesPage .msgr-copy{flex:1;min-width:0;display:grid;gap:2px}
+body #appView #messagesPage .msgr-name-row{display:flex;align-items:baseline;gap:8px;min-width:0}
+body #appView #messagesPage .msgr-name{flex:1;min-width:0;font-size:16px!important;font-weight:600;color:#050505!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body #appView #messagesPage .msgr-time{flex:0 0 auto;font-size:12px;color:#65676B!important}
+body #appView #messagesPage .msgr-preview-row{display:flex;align-items:center;gap:7px;min-width:0}
+body #appView #messagesPage .msgr-preview{flex:1;min-width:0;font-size:14px!important;color:#65676B!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body #appView #messagesPage .msgr-row.unread .msgr-name,body #appView #messagesPage .msgr-row.unread .msgr-preview{color:#050505!important;font-weight:800}
+body #appView #messagesPage .msgr-row.unread .msgr-time{color:#1877F2!important;font-weight:700}
+body #appView #messagesPage .msgr-badge{flex:0 0 auto;min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;display:grid;place-items:center;border-radius:999px;background:#1877F2;color:#fff;font-size:12px;font-weight:700;line-height:1}
+body #appView #messagesPage .msgr-read{flex:0 0 auto;font-size:11px;letter-spacing:-3px;color:#BCC0C4}
+body #appView #messagesPage .msgr-read.seen{color:#1877F2}
+body #appView #messagesPage .premium-empty-inbox{color:#65676B!important;min-height:220px}
+body #appView #messagesPage .premium-empty-inbox>.atta-icon{color:#1877F2}
+body #appView #messagesPage .premium-empty-inbox strong{color:#050505!important}
+body #appView #messagesPage #groupsPanel,body #appView #messagesPage #callsPanel{padding:10px 8px 96px}
+body #appView #messagesPage .group-item,body #appView #messagesPage .call-item{display:block;width:100%;box-sizing:border-box;border:0;background:transparent!important;color:#050505!important;border-radius:12px!important;padding:12px 10px!important;margin:0 0 2px;text-align:start;cursor:pointer;font:inherit;font-size:15px}
+body #appView #messagesPage .group-item:hover,body #appView #messagesPage .call-item:hover{background:#F2F2F2!important}
+body #appView #messagesPage .call-item small{color:#65676B}
+body #appView #messagesPage #newGroupBtn{margin:2px 8px 10px;border:0;border-radius:999px;background:#E7F3FF!important;color:#1877F2!important;font:inherit;font-size:14px;font-weight:700;padding:9px 16px;cursor:pointer}
+body #appView #messagesPage .inbox-fab{display:none!important;position:fixed;bottom:calc(104px + env(safe-area-inset-bottom));inset-inline-end:18px;z-index:1100;width:56px;height:56px;border:0;border-radius:50%;background:#1877F2;color:#fff;place-items:center;cursor:pointer;padding:0;box-shadow:0 6px 18px rgba(24,119,242,.42)}
+body #appView #messagesPage.active-page .messages-layout:not(.has-chat) .inbox-fab{display:grid!important}
+body #appView #messagesPage .inbox-fab:hover{background:#166FE5}
+body #appView #messagesPage .inbox-fab .atta-icon{width:28px;height:28px}
+body #appView #messagesPage .inbox-gear:focus-visible,body #appView #messagesPage .inbox-fab:focus-visible,body #appView #messagesPage .msgr-row:focus-visible,body #appView #messagesPage .msgr-story:focus-visible{outline:3px solid rgba(24,119,242,.45);outline-offset:2px}
+@media(min-width:851px){body #appView #messagesPage .inbox-fab{bottom:28px}}
+html.atta-dark body #appView #messagesPage .messages-layout,html.atta-dark body #appView #messagesPage .chat-sidebar{background:#242526!important;color:#E4E6EB!important}
+html.atta-dark body #appView #messagesPage .inbox-head h2,html.atta-dark body #appView #messagesPage .msgr-story,html.atta-dark body #appView #messagesPage .msgr-story small,html.atta-dark body #appView #messagesPage .msgr-row,html.atta-dark body #appView #messagesPage .msgr-name,html.atta-dark body #appView #messagesPage .group-item,html.atta-dark body #appView #messagesPage .call-item{color:#E4E6EB!important}
+html.atta-dark body #appView #messagesPage .inbox-gear{background:#3A3B3C;color:#E4E6EB}
+html.atta-dark body #appView #messagesPage .inbox-gear:hover{background:#4E4F50}
+html.atta-dark body #appView #messagesPage .inbox-profile .photo-btn{background:#3A3B3C;color:#E4E6EB;border-color:#242526}
+html.atta-dark body #appView #messagesPage .inbox-search{background:#3A3B3C;color:#B0B3B8}
+html.atta-dark body #appView #messagesPage .inbox-search input{color:#E4E6EB}
+html.atta-dark body #appView #messagesPage .inbox-search input::placeholder{color:#B0B3B8}
+html.atta-dark body #appView #messagesPage .msgr-story-ring img{border-color:#242526;background:#3A3B3C}
+html.atta-dark body #appView #messagesPage .msgr-story-plus,html.atta-dark body #appView #messagesPage .msgr-story-presence,html.atta-dark body #appView #messagesPage .msgr-presence{border-color:#242526}
+html.atta-dark body #appView #messagesPage .side-tabs{border-bottom-color:#3E4042}
+html.atta-dark body #appView #messagesPage .side-tab{color:#B0B3B8!important}
+html.atta-dark body #appView #messagesPage .side-tab.active{color:#2D88FF!important;box-shadow:inset 0 -3px 0 #2D88FF}
+html.atta-dark body #appView #messagesPage .msgr-row:hover,html.atta-dark body #appView #messagesPage .group-item:hover,html.atta-dark body #appView #messagesPage .call-item:hover{background:#3A3B3C!important}
+html.atta-dark body #appView #messagesPage .msgr-row.selected{background:rgba(45,136,255,.22)!important}
+html.atta-dark body #appView #messagesPage .msgr-time,html.atta-dark body #appView #messagesPage .msgr-preview,html.atta-dark body #appView #messagesPage .call-item small{color:#B0B3B8!important}
+html.atta-dark body #appView #messagesPage .msgr-row.unread .msgr-name,html.atta-dark body #appView #messagesPage .msgr-row.unread .msgr-preview{color:#E4E6EB!important}
+html.atta-dark body #appView #messagesPage .msgr-row.unread .msgr-time{color:#2D88FF!important}
+html.atta-dark body #appView #messagesPage .premium-empty-inbox{color:#B0B3B8!important}
+html.atta-dark body #appView #messagesPage .premium-empty-inbox strong{color:#E4E6EB!important}
+html.atta-dark body #appView #messagesPage #newGroupBtn{background:rgba(45,136,255,.22)!important;color:#2D88FF!important}
+</style>
 </head>
 <body>
 
@@ -449,8 +535,7 @@ html[lang="ar"] body,html[lang="ar"] #appView,html[lang="ar"] .atta-login-card{d
       <div class="reference-header-actions">
         <button class="header-icon-btn" id="headerCreateBtn" type="button" aria-label="إنشاء منشور"><span data-atta-icon="plus"></span></button>
         <button class="header-icon-btn mobile-header-search-btn" id="mobileHeaderSearchBtn" aria-label="البحث"><span data-atta-icon="search"></span></button>
-        <button class="header-icon-btn" data-top-page="messagesPage" aria-label="الرسائل"><span data-atta-icon="message-circle"></span></button>
-        <button class="header-icon-btn atta-theme-toggle" id="themeToggleBtn" type="button" aria-label="تبديل الوضع الليلي والنهاري" aria-pressed="false" title="الوضع الليلي / النهاري"><span class="atta-theme-glyph" aria-hidden="true">☾</span></button>
+        <button class="header-icon-btn" data-top-page="morePage" aria-label="القائمة"><span data-atta-icon="menu"></span></button>
       </div>
 
       <button id="headerSearchBtn" class="reference-search" type="button">
@@ -461,8 +546,8 @@ html[lang="ar"] body,html[lang="ar"] #appView,html[lang="ar"] .atta-login-card{d
     <nav class="fb-lite-tabs" aria-label="أقسام AL-ATTA">
       <button class="fb-lite-tab active" type="button" data-page="homePage" aria-label="الرئيسية" aria-current="page"><span data-atta-icon="home"></span></button>
       <button class="fb-lite-tab" type="button" data-page="friendsPage" aria-label="الأصدقاء"><span data-atta-icon="users"></span><span id="fbLiteFriendBadge" class="fb-lite-tab-badge hidden">0</span></button>
+      <button class="fb-lite-tab" type="button" data-page="messagesPage" aria-label="الرسائل"><span data-atta-icon="message-circle"></span><span id="fbLiteMessageBadge" class="fb-lite-tab-badge hidden">0</span></button>
       <button class="fb-lite-tab" type="button" data-page="youtubePage" aria-label="فيديو"><span data-atta-icon="play-circle"></span></button>
-      <button class="fb-lite-tab" type="button" data-page="quranPage" aria-label="القرآن"><span data-atta-icon="book-open"></span></button>
       <button class="fb-lite-tab" type="button" data-page="notificationsPage" aria-label="الإشعارات"><span data-atta-icon="bell"></span><span id="fbLiteNotifyBadge" class="fb-lite-tab-badge hidden">0</span></button>
       <button class="fb-lite-tab" type="button" data-page="morePage" aria-label="القائمة"><span data-atta-icon="menu"></span></button>
     </nav>
@@ -556,6 +641,10 @@ html[lang="ar"] body,html[lang="ar"] #appView,html[lang="ar"] .atta-login-card{d
             <div class="reference-composer-name" id="composerUserName">حسابي</div>
             <textarea id="postText" placeholder="بم تفكر؟"></textarea>
           </div>
+          <label class="composer-photo-btn" aria-label="إضافة صورة" title="إضافة صورة">
+            <span data-atta-icon="image"></span>
+            <input id="postImageInput" type="file" accept="image/*" hidden>
+          </label>
         </div>
 
         <div id="postImagePreviewWrap" class="hidden preview-wrap">
@@ -576,12 +665,6 @@ html[lang="ar"] body,html[lang="ar"] #appView,html[lang="ar"] .atta-login-card{d
 
         <div class="reference-composer-bottom">
           <div class="reference-composer-tools">
-            <label class="reference-tool-btn">
-              <span data-atta-icon="image"></span>
-              <span>صورة</span>
-              <input id="postImageInput" type="file" accept="image/*" hidden>
-            </label>
-
             <button id="postVideoBtn" class="reference-tool-btn" type="button">
               <span data-atta-icon="video"></span>
               <span>فيديو</span>
@@ -663,25 +746,38 @@ html[lang="ar"] body,html[lang="ar"] #appView,html[lang="ar"] .atta-login-card{d
     <section id="messagesPage" class="page">
       <div id="messagesLayout" class="messages-layout">
         <aside class="chat-sidebar">
-          <div class="profile">
-            <img id="avatarImg" class="avatar" alt="">
-            <div><strong id="meDisplay"></strong><small id="meUsername"></small></div>
-            <label class="photo-btn" aria-label="تغيير الصورة"><span data-atta-icon="camera"></span><input id="avatarInput" type="file" accept="image/*" hidden></label>
+          <div class="inbox-head">
+            <div class="profile inbox-profile">
+              <img id="avatarImg" class="avatar" alt="">
+              <span class="inbox-me-meta"><strong id="meDisplay"></strong><small id="meUsername"></small></span>
+              <label class="photo-btn" aria-label="تغيير الصورة" title="تغيير الصورة"><span data-atta-icon="camera"></span><input id="avatarInput" type="file" accept="image/*" hidden></label>
+            </div>
+            <h2>الرسائل</h2>
+            <button id="inboxSettingsBtn" class="inbox-gear" type="button" aria-label="إعدادات التنبيهات" title="إعدادات التنبيهات">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </button>
           </div>
 
+          <label class="inbox-search">
+            <span data-atta-icon="search"></span>
+            <input id="inboxSearchInput" type="search" autocomplete="off" placeholder="ابحث في الرسائل" aria-label="ابحث في الرسائل">
+          </label>
+
           <section class="message-stories" aria-label="قصص الأصدقاء">
-            <div class="stories-head"><strong>القصص</strong><button id="addStoryBtn" type="button">إضافة قصة</button></div>
+            <button id="addStoryBtn" type="button" class="hidden" tabindex="-1" aria-hidden="true">إضافة قصة</button>
             <div id="storiesStrip" class="inbox-stories-row"></div>
           </section>
           <div class="side-tabs">
-            <button class="side-tab active" data-tab="users">المستخدمون</button>
+            <button class="side-tab active" data-tab="users">المحادثات</button>
             <button class="side-tab" data-tab="groups">المجموعات</button>
             <button class="side-tab" data-tab="calls">المكالمات</button>
           </div>
 
-          <section id="usersPanel"><h4>المتصلون الآن</h4><div id="usersList"></div></section>
+          <section id="usersPanel"><div id="usersList"></div></section>
           <section id="groupsPanel" class="hidden"><button id="newGroupBtn" class="small-btn">+ مجموعة جديدة</button><div id="groupsList"></div></section>
           <section id="callsPanel" class="hidden"><div id="callsList"></div></section>
+
+          <button id="inboxNewChatBtn" class="inbox-fab" type="button" aria-label="بدء محادثة جديدة" title="بدء محادثة جديدة"><span data-atta-icon="plus"></span></button>
         </aside>
 
         <section class="chat-main">
@@ -1003,38 +1099,54 @@ html[lang="ar"] body,html[lang="ar"] #appView,html[lang="ar"] .atta-login-card{d
 <section id="morePage" class="page fb-lite-menu-page" aria-label="القائمة">
   <div class="fb-lite-menu-head">
     <h2>القائمة</h2>
-    <button class="fb-lite-menu-search" type="button" data-web-go="searchPage" aria-label="البحث"><span data-atta-icon="search"></span></button>
+    <button class="fb-lite-menu-search" id="menuSearchToggleBtn" type="button" aria-label="بحث في القائمة" aria-expanded="false" aria-controls="menuSearchRow"><span data-atta-icon="search"></span></button>
+  </div>
+  <div class="fb-menu-search-row hidden" id="menuSearchRow">
+    <span data-atta-icon="search"></span>
+    <input id="menuSearchInput" type="search" autocomplete="off" placeholder="ابحث في القائمة" aria-label="ابحث في القائمة">
+    <button id="menuSearchClearBtn" type="button" aria-label="مسح بحث القائمة" hidden><span data-atta-icon="x"></span></button>
   </div>
   <button class="fb-lite-menu-profile" type="button" data-web-go="profilePage">
     <img id="menuAvatar" alt="">
     <span><strong id="menuProfileName">حسابي</strong><small id="menuProfileUsername">عرض ملفك الشخصي</small></span>
     <span data-atta-icon="chevron-left"></span>
   </button>
+  <button class="fb-menu-invite" type="button" data-menu-item data-menu-search="دعوة الأصدقاء إضافة صديق invite friends" data-web-go="friendsPage">
+    <span class="fb-menu-invite-icon"><span data-atta-icon="user-plus"></span></span>
+    <span><strong>دعوة الأصدقاء</strong><small>ابحث عن أشخاص قد تعرفهم وأضفهم</small></span>
+    <span data-atta-icon="chevron-left"></span>
+  </button>
   <div class="fb-lite-shortcuts" aria-label="اختصارات AL-ATTA">
-    <button type="button" data-web-go="hadithPage"><span data-atta-icon="book-text"></span><strong>الأحاديث</strong></button>
-    <button type="button" data-web-go="azkarPage"><span data-atta-icon="hand-heart"></span><strong>الأذكار</strong></button>
-    <button type="button" data-web-go="sportsPage"><span data-atta-icon="trophy"></span><strong>الرياضة</strong></button>
-    <button type="button" data-web-go="savedPage"><span data-atta-icon="bookmark"></span><strong>المحفوظات</strong></button>
-    <button type="button" data-web-go="searchPage"><span data-atta-icon="search"></span><strong>الاستكشاف</strong></button>
-    <button type="button" data-web-go="youtubePage"><span data-atta-icon="play-circle"></span><strong>يوتيوب</strong></button>
-    <button type="button" data-web-go="quranPage"><span data-atta-icon="book-open"></span><strong>القرآن</strong></button>
-    <button type="button" data-web-go="friendsPage"><span data-atta-icon="users"></span><strong>الأصدقاء</strong></button>
-    <button type="button" data-web-go="messagesPage"><span data-atta-icon="message-circle"></span><strong>الرسائل</strong></button>
-    <button type="button" data-web-go="notificationsPage"><span data-atta-icon="bell"></span><strong>الإشعارات</strong></button>
+    <button class="fb-menu-card" type="button" data-menu-item data-menu-search="الرسائل محادثات messages chat" data-web-go="messagesPage" style="--menu-icon:#1877F2"><span data-atta-icon="message-circle"></span><strong>الرسائل</strong></button>
+    <button class="fb-menu-card" type="button" data-menu-item data-menu-search="الأصدقاء طلبات الصداقة friends" data-web-go="friendsPage" style="--menu-icon:#0E9F6E"><span data-atta-icon="users"></span><strong>الأصدقاء</strong></button>
+    <button class="fb-menu-card" type="button" data-menu-item data-menu-search="ريلز فيديو reels video" data-menu-action="reels" style="--menu-icon:#E41E3F"><span data-atta-icon="video"></span><strong>ريلز</strong></button>
+    <button class="fb-menu-card" type="button" data-menu-item data-menu-search="العناصر المحفوظة المحفوظات مجموعات المحفوظات saved collections" data-web-go="savedPage" style="--menu-icon:#7C3AED"><span data-atta-icon="bookmark"></span><strong>العناصر المحفوظة</strong></button>
+    <button class="fb-menu-card" type="button" data-menu-item data-menu-search="القصص قصة stories" data-web-go="homePage" style="--menu-icon:#F02849"><span data-atta-icon="image"></span><strong>القصص</strong></button>
+    <button class="fb-menu-card" type="button" data-menu-item data-menu-search="القرآن المصحف quran" data-web-go="quranPage" style="--menu-icon:#0F766E"><span data-atta-icon="book-open"></span><strong>القرآن</strong></button>
+    <button class="fb-menu-card" type="button" data-menu-item data-menu-search="الأذكار ذكر adhkar" data-web-go="azkarPage" style="--menu-icon:#D97706"><span data-atta-icon="hand-heart"></span><strong>الأذكار</strong></button>
+    <button class="fb-menu-card" type="button" data-menu-item data-menu-search="الأحاديث حديث hadith" data-web-go="hadithPage" style="--menu-icon:#92400E"><span data-atta-icon="book-text"></span><strong>الأحاديث</strong></button>
+    <button class="fb-menu-card" type="button" data-menu-item data-menu-search="الرياضة مباريات كرة القدم sports" data-web-go="sportsPage" style="--menu-icon:#16A34A"><span data-atta-icon="trophy"></span><strong>الرياضة</strong></button>
+    <button class="fb-menu-card" type="button" data-menu-item data-menu-search="القنوات قناة بث مباشر channels" data-web-go="sportsPage" style="--menu-icon:#DC2626"><span data-atta-icon="monitor"></span><strong>القنوات</strong></button>
+    <button class="fb-menu-card" type="button" data-menu-item data-menu-search="المجموعات مجموعة groups" data-menu-action="groups" style="--menu-icon:#2563EB"><span data-atta-icon="users"></span><strong>المجموعات</strong></button>
+    <button class="fb-menu-card" type="button" data-menu-item data-menu-search="الإشعارات تنبيهات notifications" data-web-go="notificationsPage" style="--menu-icon:#F59E0B"><span data-atta-icon="bell"></span><strong>الإشعارات</strong></button>
+    <button class="fb-menu-card" type="button" data-menu-item data-menu-search="يوتيوب فيديو youtube" data-web-go="youtubePage" style="--menu-icon:#FF0000"><span data-atta-icon="youtube"></span><strong>يوتيوب</strong></button>
+    <button class="fb-menu-card" type="button" data-menu-item data-menu-search="الاستكشاف بحث explore search" data-web-go="searchPage" style="--menu-icon:#0891B2"><span data-atta-icon="search"></span><strong>الاستكشاف</strong></button>
+    <button class="fb-menu-card" type="button" data-menu-item data-menu-search="الإعدادات كلمة السر الحساب settings password" data-web-go="profilePage" style="--menu-icon:#65676B"><span data-atta-icon="lock"></span><strong>الإعدادات</strong></button>
+    <button class="fb-menu-card atta-theme-menu-btn" type="button" id="themeToggleMenuBtn" data-menu-item data-menu-search="الوضع الليلي الوضع النهاري المظهر dark light theme" aria-pressed="false" style="--menu-icon:#111827"><span class="atta-theme-glyph" aria-hidden="true">☾</span><strong class="atta-theme-label">الوضع الليلي</strong></button>
+    <button class="fb-menu-card" type="button" data-menu-item data-menu-search="التنبيهات المخصصة تخصيص التنبيهات notification preferences" data-menu-action="notif-prefs" style="--menu-icon:#9333EA"><span data-atta-icon="bell"></span><strong>التنبيهات المخصصة</strong></button>
+    <button class="fb-menu-card fb-menu-card-danger" type="button" id="webLogout" data-menu-item data-menu-search="تسجيل الخروج خروج logout" style="--menu-icon:#E41E3F"><span data-atta-icon="log-out"></span><strong>تسجيل الخروج</strong></button>
   </div>
-  <label class="atta-language-selector atta-language-menu fb-lite-language" for="attaMenuLanguage">اللغة / Language
+  <p class="fb-menu-search-empty hidden" id="menuSearchEmpty" role="status">لا توجد بطاقات مطابقة لبحثك</p>
+  <label class="atta-language-selector atta-language-menu fb-lite-language" for="attaMenuLanguage" data-menu-item data-menu-search="اللغة language english العربية">
+    <span>اللغة / Language</span>
     <select id="attaMenuLanguage" data-atta-language aria-label="Language / اللغة">
       <option value="ar">العربية</option><option value="en">English</option>
     </select>
   </label>
   <div class="native-more-list fb-lite-menu-list">
-    <button class="native-button atta-theme-menu-btn" type="button" id="themeToggleMenuBtn" aria-pressed="false"><span class="atta-theme-glyph" aria-hidden="true">☾</span><span class="atta-theme-label">الوضع الليلي</span><span data-atta-icon="chevron-left"></span></button>
-    <button class="native-button" type="button" data-web-go="notificationsPage"><span data-atta-icon="bell"></span><span>إعدادات التنبيهات</span><span data-atta-icon="chevron-left"></span></button>
-    <button class="native-button" type="button" data-web-go="profilePage"><span data-atta-icon="lock"></span><span>الإعدادات وكلمة السر</span><span data-atta-icon="chevron-left"></span></button>
-    <button class="native-button" id="webAdminGo" data-web-go="adminPage" hidden><span data-atta-icon="lock"></span><span>لوحة الإدارة</span><span data-atta-icon="chevron-left"></span></button>
-    <a class="native-button" href="/privacy.html"><span data-atta-icon="lock"></span><span>سياسة الخصوصية</span><span data-atta-icon="chevron-left"></span></a>
-    <a class="native-button" href="/terms.html"><span data-atta-icon="book-text"></span><span>شروط الاستخدام</span><span data-atta-icon="chevron-left"></span></a>
-    <button class="native-button" id="webLogout"><span data-atta-icon="log-out"></span><span>تسجيل الخروج</span></button>
+    <button class="native-button" id="webAdminGo" data-web-go="adminPage" data-menu-item data-menu-search="لوحة الإدارة إدارة admin" hidden><span data-atta-icon="lock"></span><span>لوحة الإدارة</span><span data-atta-icon="chevron-left"></span></button>
+    <a class="native-button" href="/privacy.html" data-menu-item data-menu-search="سياسة الخصوصية خصوصية privacy"><span data-atta-icon="lock"></span><span>سياسة الخصوصية</span><span data-atta-icon="chevron-left"></span></a>
+    <a class="native-button" href="/terms.html" data-menu-item data-menu-search="شروط الاستخدام شروط terms"><span data-atta-icon="book-text"></span><span>شروط الاستخدام</span><span data-atta-icon="chevron-left"></span></a>
   </div>
 </section>
   </main>
@@ -1118,7 +1230,7 @@ html[lang="ar"] body,html[lang="ar"] #appView,html[lang="ar"] .atta-login-card{d
 <script src="config.js?v=14.47"></script>
 <script src="icons.js?v=14.16"></script>
 <script src="i18n.js?v=1"></script>
-<script src="app.js?v=14.65"></script>
+<script src="app.js?v=14.66"></script>
 <script src="sports-browser-player.js?v=14.20" defer></script>
 <script src="ytv-web-launch.js?v=14.21" defer></script>
 <script src="web-modules.js?v=14.23" defer></script>

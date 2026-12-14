@@ -4482,8 +4482,13 @@ export class SignalingRoom extends DurableObject {
         const last=visible.findLast(m=>m.mediaType!=="call-signal");
         const view=await this.ctx.storage.get(`chat-view:${s.username}:${peer}`);
         if(!last && view?.hideEmpty){hiddenPeers.push(peer);continue;}
-        const lastMessage=last?{id:last.id,from:last.from,to:last.to,text:String(last.text||"").slice(0,160),mediaType:last.mediaType||"",callType:last.callType,callStatus:last.callStatus,ts:last.ts,deliveredAt:last.deliveredAt,readAt:last.readAt}:null;
-        summaries.push({user:{username:user.username,displayName:user.displayName,fullName:user.fullName,avatar:user.avatar,isOnline:user.isOnline,lastSeen:user.lastSeen},lastMessage});
+        const lastMessage=last?{id:last.id,from:last.from,to:last.to,text:String(last.text||"").slice(0,160),mediaType:last.mediaType||"",callType:last.callType,callStatus:last.callStatus,ts:last.ts,deliveredAt:last.deliveredAt,readAt:Number(last.readAt)||0}:null;
+        // غير المقروء: رسائل الطرف الآخر المرئية لي فقط (visible تستبعد
+        // المحذوفة للجميع والمخفية عني) عدا إشارات المكالمات، وما لم تُعلَّم
+        // مقروءة بعد؛ القراءة تُحفظ في read وreadAt معًا (انظر تعليم القراءة).
+        const unreadCount=visible.filter(m=>m.from===peer && m.to===s.username &&
+          m.mediaType!=="call-signal" && !m.read && !(Number(m.readAt)>0)).length;
+        summaries.push({user:{username:user.username,displayName:user.displayName,fullName:user.fullName,avatar:user.avatar,isOnline:user.isOnline,lastSeen:user.lastSeen},lastMessage,unreadCount});
       }
       return j({ok:true,summaries,hiddenPeers});
     }
@@ -4505,11 +4510,33 @@ export class SignalingRoom extends DurableObject {
         }
       }
 
+      const visible=await this.visibleChatMessages(messages,s.username,other);
+      // تعليم القراءة صريح فقط (markRead=1 عند فتح المحادثة فعليًا): الجلب
+      // العادي لا يعلّم شيئًا، لأن الموقع يجلب المحادثات دوريًا في الخلفية
+      // لالتقاط إشارات المكالمات، ولو علّم الجلبُ القراءةَ لصُفّر عدّاد غير
+      // المقروء وأُرسلت إيصالات قراءة دون فتح أي محادثة. تُعلَّم الرسائل
+      // المرئية الواردة من الطرف الآخر فقط، فلا تُحتسب المخفية/المحذوفة
+      // مقروءة ولا تتأثر رسائلي أنا.
+      let newlyRead=false;
+      if(url.searchParams.get("markRead")==="1"){
+        const now=Date.now();
+        for(const m of visible){
+          if(m.from!==other || m.to!==s.username || m.mediaType==="call-signal")continue;
+          if(!m.read || !(Number(m.readAt)>0))newlyRead=true;
+          m.read=true;
+          if(!(Number(m.readAt)>0))m.readAt=now;
+          changed=true;
+        }
+      }
+
       if(changed){
         await this.ctx.storage.put(`messages:${key}`,messages.slice(-300));
       }
+      if(newlyRead){
+        const target=this.findUser(other);if(target)this.send(target,{type:"read",from:s.username});
+      }
 
-      return j({ok:true,messages:(await this.visibleChatMessages(messages,s.username,other)).slice(-200)});
+      return j({ok:true,messages:visible.slice(-200)});
     }
 
     
@@ -5899,7 +5926,8 @@ export class SignalingRoom extends DurableObject {
       if(!await this.canCommunicate(from,other))return;
       const key=[from,other].sort().join(":");
       const list=await this.ctx.storage.get(`messages:${key}`)||[];
-      for(const m of list)if(m.to===from)m.read=true;
+      const now=Date.now();
+      for(const m of list)if(m.to===from){m.read=true;if(!(Number(m.readAt)>0))m.readAt=now;}
       await this.ctx.storage.put(`messages:${key}`,list);
       const target=this.findUser(other);if(target)this.send(target,{type:"read",from});return;
     }
@@ -6020,7 +6048,7 @@ export default {
       return Response.json({
         ok:true,
         app:"AL-ATTA",
-        version:"V14.05-Calls"
+        version:"V14.06-Chat"
       });
     }
 

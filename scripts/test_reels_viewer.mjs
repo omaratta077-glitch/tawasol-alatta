@@ -18,9 +18,28 @@ for (const [name, src] of [['app.js', app], ['style.css', style], ['fb-lite.css'
 check('fb-lite has no white bottom panel', !/post-media[^{]*\{[^}]*background:#ffffff/.test(fbLite));
 
 // شكل الريلز: شريط عمودي يسارًا، مؤلف/كابشن أسفل، تحكم علوي، تقدم رفيع
-check('rail markup with avatar/react/people/comments/share/save',
+check('rail markup with react/people/comments/share/save, no duplicated author avatar',
   app.includes('post-media-rail') && app.includes('data-media-react') && app.includes('data-media-people') &&
-  app.includes('data-media-comments') && app.includes('data-media-external-share') && app.includes('data-media-save'));
+  app.includes('data-media-comments') && app.includes('data-media-external-share') && app.includes('data-media-save') &&
+  !app.includes('post-media-rail-avatar') && !style.includes('post-media-rail-avatar'));
+// رأس فيسبوك (لقطة عمر): «ريلز» أعلى اليمين، بحث/كاميرا/بروفايلي أعلى
+// اليسار مربوطة بصفحات حقيقية، والمؤلف بصورته أسفل اليمين، و«المزيد»
+// للكابشن الطويل فقط.
+check('reels title top-right, search/camera/profile top-left wired to real pages',
+  app.includes('post-media-reels-title">ريلز<') &&
+  app.includes('data-media-search') && app.includes('data-media-create') &&
+  app.includes('data-media-my-profile') &&
+  app.includes('showPage("searchPage")') && app.includes('$("exploreSearchInput")?.focus()') &&
+  app.includes('showPage("homePage")') && app.includes('$("postText")?.focus()') &&
+  app.includes('viewedProfileUsername=me?.username||"";showPage("profilePage")'));
+check('header extras hidden for images and without a signed-in profile',
+  app.includes('root.querySelector(".post-media-reels-title").hidden=!isVideo') &&
+  app.includes('myProfileBtn.hidden=!isVideo||!me?.username'));
+check('author avatar+name bottom meta, caption المزيد only when long',
+  app.includes('post-media-meta-author') && app.includes('post-media-avatar') &&
+  app.includes('data-media-caption-more') &&
+  app.includes('captionMore.hidden=!caption||!(caption.length>90') &&
+  style.includes('.post-media-caption.expanded{-webkit-line-clamp:12}'));
 check('visible top close/mute/pip', app.includes('post-media-close') && app.includes('post-media-mute') && app.includes('post-media-pip'));
 check('rail is on the physical left (RTL Facebook)', /\.post-media-rail\{[^}]*left:/.test(style));
 check('meta width avoids the rail', style.includes('width:min(74%,calc(100% - 88px))'));
@@ -76,5 +95,27 @@ check('app post viewer 85% param defaults off (reels fullscreen)',
   (reelsKt.match(/fillMaxHeight\(\.85f\)/g) || []).length >= 3);
 check('app feed post and attachment open at 85%',
   mainKt.includes('postVideo85 = true') && expandableKt.includes('postVideo85 = true'));
+// رأس فيسبوك في التطبيق: عنوان ريلز يمينًا (وضع الريلز فقط)، أزرار
+// يسارًا اختيارية الرد فلا أزرار وهمية، مربوطة في MainActivity بوظائف
+// حقيقية، والمؤلف بصورته أسفل اليمين و«المزيد» للكابشن الطويل.
+check('app reels header title right, optional wired buttons left',
+  reelsKt.includes('if(!postVideo85)Text(AttaLocale.tr("ريلز")') &&
+  reelsKt.includes('onSearch: (() -> Unit)? = null') &&
+  reelsKt.includes('if(onSearch!=null)') && reelsKt.includes('if(onCreate!=null)') &&
+  reelsKt.includes('if(onMyProfile!=null)') &&
+  reelsKt.includes('SiteIcon("search"') && reelsKt.includes('SiteIcon("camera"') &&
+  (mainKt.match(/onSearch = \{ navigate\("استكشاف"\) \}/g) || []).length >= 2 &&
+  (mainKt.match(/onCreate = \{ openHomeComposer\(\) \}/g) || []).length >= 2 &&
+  (mainKt.match(/onMyProfile = \{ navigate\("الملف"\) \}/g) || []).length >= 2);
+check('app author avatar bottom-right, caption المزيد, share label fallback',
+  reelsKt.includes('profileMedia(authorAvatar)') &&
+  !reelsKt.includes('SiteIcon("plus"') &&
+  reelsKt.includes('caption.length>90') && reelsKt.includes('"المزيد"') &&
+  reelsKt.includes('label="مشاركة"'));
+check('app rail stays vertical left raised ~42dp, seek raised draggable',
+  reelsKt.includes('Modifier.size(42.dp)') &&
+  reelsKt.includes('.absolutePadding(left=12.dp,top=64.dp)') &&
+  reelsKt.includes('detectHorizontalDragGestures') &&
+  reelsKt.includes('padding(bottom=28.dp)'));
 
 console.log('reels viewer source checks passed');

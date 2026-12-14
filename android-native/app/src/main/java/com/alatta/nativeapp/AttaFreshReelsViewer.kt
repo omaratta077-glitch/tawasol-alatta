@@ -80,7 +80,15 @@ internal fun AttaFreshReelsViewer(
     reelsLoading: Boolean = false,
     // عمر: 85% لكل فيديوهات المنشورات ويوتيوب عند الفتح من منشور،
     // والريلز (تبويب الريلز) يبقى ملء الشاشة كما هو.
-    postVideo85: Boolean = false
+    postVideo85: Boolean = false,
+    // أزرار رأس الريلز على طراز فيسبوك (بحث/كاميرا-إنشاء/بروفايلي أعلى
+    // اليسار). كلها اختيارية: من لا يمرّر ردًّا حقيقيًّا لا يرى الزر أصلًا،
+    // فلا توجد أزرار وهمية في أي عارض.
+    onSearch: (() -> Unit)? = null,
+    onCreate: (() -> Unit)? = null,
+    onMyProfile: (() -> Unit)? = null,
+    myAvatar: String = "",
+    myName: String = ""
 ) {
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
@@ -587,10 +595,26 @@ internal fun AttaFreshReelsViewer(
                 Column(Modifier.align(AbsoluteAlignment.BottomLeft).fillMaxWidth()
                     .absolutePadding(left=72.dp,right=14.dp,bottom=72.dp),
                     verticalArrangement=Arrangement.spacedBy(3.dp)){
-                    if(name.isNotBlank())Row(
-                        horizontalArrangement=Arrangement.spacedBy(5.dp),
+                    // صورة المؤلف واسمها أسفل اليمين كما في لقطة فيسبوك:
+                    // الصورة في أقصى اليمين (أول عنصر في صف RTL) والاسم بجانبها.
+                    if(name.isNotBlank() || authorUsername.isNotBlank())Row(
+                        horizontalArrangement=Arrangement.spacedBy(8.dp),
                         verticalAlignment=Alignment.CenterVertically){
-                        Text(name,color=Color.White,fontSize=15.sp,
+                        Box(Modifier.size(36.dp).clip(CircleShape)
+                            .background(Color(0xFF1877F2))
+                            .border(1.5.dp,Color.White,CircleShape)
+                            .then(if(authorUsername.isNotBlank())
+                                Modifier.clickable{openProfile()} else Modifier),
+                            contentAlignment=Alignment.Center){
+                            if(profileMedia(authorAvatar).isNotBlank())
+                                ProfileMediaImage(authorAvatar,name,
+                                    Modifier.fillMaxSize().clip(CircleShape),
+                                    profile=true)
+                            else Text(name.ifBlank{authorUsername}.take(1),
+                                color=Color.White,fontSize=16.sp,
+                                fontWeight=FontWeight.Bold)
+                        }
+                        Text(name.ifBlank{authorUsername},color=Color.White,fontSize=15.sp,
                             fontWeight=FontWeight.Bold,maxLines=1,
                             overflow=TextOverflow.Ellipsis,
                             style=TextStyle(shadow=Shadow(Color.Black,Offset(0f,1f),4f)),
@@ -603,48 +627,31 @@ internal fun AttaFreshReelsViewer(
                                 overflow=TextOverflow.Ellipsis,
                                 style=TextStyle(shadow=Shadow(Color.Black,Offset(0f,1f),4f)))
                     }
-                    if(caption.isNotBlank())Text(caption,color=Color.White,fontSize=13.sp,
-                        lineHeight=18.sp,
-                        maxLines=if(captionExpanded)12 else 2,
-                        overflow=TextOverflow.Ellipsis,
-                        style=TextStyle(shadow=Shadow(Color.Black,Offset(0f,1f),4f)),
-                        modifier=Modifier.clickable{captionExpanded=!captionExpanded})
+                    if(caption.isNotBlank()){
+                        Text(caption,color=Color.White,fontSize=13.sp,
+                            lineHeight=18.sp,
+                            maxLines=if(captionExpanded)12 else 2,
+                            overflow=TextOverflow.Ellipsis,
+                            style=TextStyle(shadow=Shadow(Color.Black,Offset(0f,1f),4f)),
+                            modifier=Modifier.clickable{captionExpanded=!captionExpanded})
+                        // «المزيد» عند طول الكابشن فقط، كما في فيسبوك.
+                        if(caption.length>90 || caption.count{it=='\n'}>=2)
+                            Text(AttaLocale.tr(if(captionExpanded)"عرض أقل" else "المزيد"),
+                                color=Color.White.copy(alpha=.85f),fontSize=13.sp,
+                                fontWeight=FontWeight.Bold,
+                                style=TextStyle(shadow=Shadow(Color.Black,Offset(0f,1f),4f)),
+                                modifier=Modifier.clickable{captionExpanded=!captionExpanded}
+                                    .padding(vertical=2.dp))
+                    }
                 }
-                // Vertical action rail at the top-left by Omar's explicit
+                // Vertical action rail (like/comment/share, 42dp circles, counts
+                // underneath) at the top-left by Omar's explicit
                 // request («خلي الشريط فوق على اليسار»): AbsoluteAlignment
                 // so RTL never flips it, below the close button.
                 Column(Modifier.align(AbsoluteAlignment.TopLeft)
                     .absolutePadding(left=12.dp,top=64.dp),
                     verticalArrangement=Arrangement.spacedBy(11.dp),
                     horizontalAlignment=Alignment.CenterHorizontally){
-                    if(authorUsername.isNotBlank()){
-                        Box(contentAlignment=Alignment.BottomCenter){
-                            Box(Modifier.size(44.dp).clip(CircleShape)
-                                .background(Color(0xFF1877F2))
-                                .border(1.5.dp,Color.White,CircleShape)
-                                .clickable{openProfile()},
-                                contentAlignment=Alignment.Center){
-                                if(profileMedia(authorAvatar).isNotBlank())
-                                    ProfileMediaImage(authorAvatar,name,
-                                        Modifier.fillMaxSize().clip(CircleShape),
-                                        profile=true)
-                                else Text(name.ifBlank{authorUsername}.take(1),
-                                    color=Color.White,fontSize=17.sp,
-                                    fontWeight=FontWeight.Bold)
-                            }
-                            // Facebook's little + under the avatar; with no
-                            // follow API in this viewer it opens the profile.
-                            Box(Modifier.offset(y=8.dp).size(17.dp).clip(CircleShape)
-                                .background(Color(0xFF1877F2))
-                                .border(1.5.dp,Color.White,CircleShape)
-                                .clickable{openProfile()},
-                                contentAlignment=Alignment.Center){
-                                SiteIcon("plus",size=11.dp,tint=Color.White,
-                                    contentDescription="فتح الملف الشخصي")
-                            }
-                        }
-                        Spacer(Modifier.height(2.dp))
-                    }
                     if(sendReaction!=null)ReelRailAction(
                         icon="heart",count=reactions,
                         tint=if(myReaction=="like")Color(0xFF1877F2) else Color.White,
@@ -655,30 +662,76 @@ internal fun AttaFreshReelsViewer(
                     if(onShare!=null || externalShareLink!=null)ReelRailAction(
                         icon="send",
                         count=post.optInt("shareCount",0).takeIf{it>0},
+                        label="مشاركة",
                         tint=Color.White,description="مشاركة",
                         onClick={shareMenu=true})
                     // No save button: this viewer has no save callback/API
                     // of its own, and inventing one is out of scope here.
                 }
-                IconButton(onClick=dismiss,modifier=Modifier.align(AbsoluteAlignment.TopLeft)
-                    .padding(12.dp).size(40.dp).background(Color(0x66000000),CircleShape)){
-                    SiteIcon("x",size=20.dp,tint=Color.White)
+                // رأس الريلز على طراز فيسبوك (لقطة عمر): عنوان «ريلز»
+                // أعلى اليمين، وبحث/كاميرا-إنشاء/بروفايلي أعلى اليسار،
+                // مع بقاء الإغلاق والكتم وPiP ظاهرة كما طلب سابقًا.
+                // العنوان يظهر في وضع الريلز فقط؛ عارض منشور 85% بلا عنوان.
+                Row(Modifier.align(AbsoluteAlignment.TopLeft)
+                    .absolutePadding(left=12.dp,top=12.dp),
+                    horizontalArrangement=Arrangement.spacedBy(6.dp),
+                    verticalAlignment=Alignment.CenterVertically){
+                    // صف RTL: أول عنصر في أقصى اليمين من الصف، فالترتيب
+                    // هنا معكوس بصريًّا: بحث ثم كاميرا ثم بروفايلي ثم إغلاق
+                    // في أقصى اليسار.
+                    if(onSearch!=null)IconButton(
+                        onClick={dismiss();onSearch()},
+                        modifier=Modifier.size(40.dp).background(Color(0x66000000),CircleShape)){
+                        SiteIcon("search",size=20.dp,tint=Color.White,
+                            contentDescription="بحث")
+                    }
+                    if(onCreate!=null)IconButton(
+                        onClick={dismiss();onCreate()},
+                        modifier=Modifier.size(40.dp).background(Color(0x66000000),CircleShape)){
+                        SiteIcon("camera",size=20.dp,tint=Color.White,
+                            contentDescription="إنشاء منشور أو ريلز")
+                    }
+                    if(onMyProfile!=null)Box(
+                        Modifier.size(40.dp).clip(CircleShape)
+                            .background(Color(0x66000000))
+                            .border(1.5.dp,Color.White,CircleShape)
+                            .clickable{dismiss();onMyProfile()},
+                        contentAlignment=Alignment.Center){
+                        if(profileMedia(myAvatar).isNotBlank())
+                            ProfileMediaImage(myAvatar,myName,
+                                Modifier.fillMaxSize().clip(CircleShape),
+                                profile=true)
+                        else SiteIcon("user",size=20.dp,tint=Color.White,
+                            contentDescription="بروفايلي")
+                    }
+                    IconButton(onClick=dismiss,
+                        modifier=Modifier.size(40.dp).background(Color(0x66000000),CircleShape)){
+                        SiteIcon("x",size=20.dp,tint=Color.White,
+                            contentDescription="إغلاق")
+                    }
                 }
                 Row(Modifier.align(AbsoluteAlignment.TopRight)
                     .absolutePadding(top=12.dp,right=12.dp),
-                    horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    horizontalArrangement=Arrangement.spacedBy(6.dp),
+                    verticalAlignment=Alignment.CenterVertically){
+                    // العنوان أول عنصر في صف RTL = أقصى اليمين، والكتم
+                    // وPiP إلى يساره.
+                    if(!postVideo85)Text(AttaLocale.tr("ريلز"),color=Color.White,
+                        fontSize=22.sp,fontWeight=FontWeight.Bold,maxLines=1,
+                        style=TextStyle(shadow=Shadow(Color.Black,Offset(0f,1f),4f)),
+                        modifier=Modifier.padding(start=4.dp))
+                    if(isUploaded || youtubeId!=null)
+                        IconButton(onClick=enterPip,
+                            modifier=Modifier.size(40.dp).background(Color(0x66000000),CircleShape)){
+                            SiteIcon("pip",size=20.dp,tint=Color.White,
+                                contentDescription="تشغيل في نافذة عائمة")
+                        }
                     if(isUploaded && player!=null)
                         IconButton(onClick={muted=!muted},
                             modifier=Modifier.size(40.dp).background(Color(0x66000000),CircleShape)){
                             SiteIcon(if(muted)"volume-off" else "volume",
                                 size=20.dp,tint=Color.White,
                                 contentDescription=if(muted)"تشغيل الصوت" else "كتم الصوت")
-                        }
-                    if(isUploaded || youtubeId!=null)
-                        IconButton(onClick=enterPip,
-                            modifier=Modifier.size(40.dp).background(Color(0x66000000),CircleShape)){
-                            SiteIcon("pip",size=20.dp,tint=Color.White,
-                                contentDescription="تشغيل في نافذة عائمة")
                         }
                 }
                 if(error.isNotBlank())Row(
@@ -796,7 +849,7 @@ internal fun reelSeekTargetMs(fraction:Float,durationMs:Long):Long=
 /** One Facebook-rail action: translucent dark circle, count underneath. */
 @Composable
 private fun ReelRailAction(icon:String,count:Int?,tint:Color,description:String,
-    enabled:Boolean=true,onClick:()->Unit){
+    enabled:Boolean=true,label:String?=null,onClick:()->Unit){
     Column(horizontalAlignment=Alignment.CenterHorizontally,
         verticalArrangement=Arrangement.spacedBy(2.dp)){
         Box(Modifier.size(42.dp).clip(CircleShape)
@@ -805,7 +858,10 @@ private fun ReelRailAction(icon:String,count:Int?,tint:Color,description:String,
             contentAlignment=Alignment.Center){
             SiteIcon(icon,size=23.dp,tint=tint,contentDescription=description)
         }
-        if(count!=null)Text("$count",color=Color.White,fontSize=11.sp,
+        // العدّاد تحت الأيقونة دائمًا؛ وعند غياب عدّاد (مشاركة بلا رقم)
+        // تظهر التسمية بدل فراغ.
+        if(count!=null || label!=null)Text(count?.toString() ?: label.orEmpty(),
+            color=Color.White,fontSize=11.sp,
             fontWeight=FontWeight.Bold,maxLines=1,
             style=TextStyle(shadow=Shadow(Color.Black,Offset(0f,1f),4f)))
     }

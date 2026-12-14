@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
-internal fun needsPostReader(text: String) = text.length > 500 || text.count { it == '\n' } > 8
+internal fun needsPostReader(text: String) = text.length > 320 || text.count { it == '\n' } > 5
 internal fun postTextPreview(text: String): String = text.take(320).let {
     if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it
 }.lineSequence().take(6).joinToString("\n").trimEnd()
@@ -42,7 +42,7 @@ internal fun postTextPreview(text: String): String = text.take(320).let {
             onProfile = onProfile,
             onOtherClick = if (long) ({ reading = true }) else null
         )
-        if (long) TextButton(onClick = { reading = true }) { Text("قراءة المنشور كاملًا", color = PremiumGold) }
+        if (long) TextButton(onClick = { reading = true }) { Text("عرض المزيد", color = PremiumGold) }
     }
     if (reading) Dialog(onDismissRequest = { reading = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(PremiumBackground).safeDrawingPadding().padding(16.dp)) {

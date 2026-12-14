@@ -1112,3 +1112,93 @@ html.atta-dark body #authView .atta-login-card{
 html.atta-dark body #authView .atta-login-card input,html.atta-dark body #authView .atta-login-card select{
   background:#3A3B3C!important;color:#E4E6EB!important;border-color:#3E4042!important;
 }
+
+/* قائمة بأسلوب فيسبوك: بحث محلي، دعوة أصدقاء، بطاقات بيضاء بعمودين وأيقونات ملونة */
+body #appView .fb-menu-search-row{
+  display:flex!important;align-items:center!important;gap:8px!important;
+  margin:0 12px 12px!important;padding:0 8px 0 14px!important;min-height:44px!important;
+  background:#fff!important;border-radius:999px!important;box-shadow:0 1px 2px rgba(0,0,0,.14)!important;
+  color:var(--lite-muted)!important;
+}
+body #appView .fb-menu-search-row.hidden,body #appView .fb-menu-search-empty.hidden{display:none!important}
+body #appView .fb-menu-search-row input{
+  flex:1!important;min-width:0!important;border:0!important;outline:0!important;background:transparent!important;
+  color:var(--lite-text)!important;font:inherit!important;font-size:15px!important;box-shadow:none!important;
+}
+body #appView .fb-menu-search-row .atta-icon,body #appView .fb-menu-search-row svg{width:20px!important;height:20px!important}
+body #appView #menuSearchClearBtn{
+  width:32px!important;height:32px!important;display:grid!important;place-items:center!important;flex:0 0 32px!important;
+  border:0!important;border-radius:50%!important;background:var(--lite-gray-btn)!important;color:var(--lite-text)!important;box-shadow:none!important;
+}
+body #appView #menuSearchClearBtn[hidden]{display:none!important}
+body #appView .fb-menu-invite{
+  display:flex!important;align-items:center!important;gap:12px!important;width:calc(100% - 24px)!important;
+  margin:0 12px 12px!important;padding:12px!important;background:#fff!important;border:0!important;border-radius:8px!important;
+  box-shadow:0 1px 2px rgba(0,0,0,.16)!important;color:var(--lite-text)!important;text-align:start!important;
+}
+body #appView .fb-menu-invite-icon{
+  width:48px!important;height:48px!important;flex:0 0 48px!important;display:grid!important;place-items:center!important;
+  border-radius:50%!important;background:#E7F0FE!important;color:#1877F2!important;
+}
+body #appView .fb-menu-invite-icon .atta-icon,body #appView .fb-menu-invite-icon svg{width:27px!important;height:27px!important}
+body #appView .fb-menu-invite>span:nth-child(2){display:grid!important;gap:2px!important;flex:1!important;min-width:0!important}
+body #appView .fb-menu-invite strong{font-size:16px!important}
+body #appView .fb-menu-invite small{color:var(--lite-muted)!important;font-size:13px!important}
+body #appView .fb-menu-invite>.atta-icon-slot{color:var(--lite-muted)!important}
+body #appView .fb-lite-shortcuts button.fb-menu-card .atta-icon,
+body #appView .fb-lite-shortcuts button.fb-menu-card svg{color:var(--menu-icon,#1877F2)!important}
+body #appView .fb-lite-shortcuts button.fb-menu-card .atta-theme-glyph{
+  font-size:29px!important;line-height:1!important;color:var(--menu-icon,#111827)!important;
+}
+body #appView .fb-lite-shortcuts button.fb-menu-card-danger strong{color:#E41E3F!important}
+body #appView #morePage [data-menu-item].menu-filtered-out{display:none!important}
+body #appView .fb-menu-search-empty{
+  margin:0 12px 12px!important;padding:18px 14px!important;background:#fff!important;border-radius:8px!important;
+  box-shadow:0 1px 2px rgba(0,0,0,.12)!important;color:var(--lite-muted)!important;text-align:center!important;font-size:15px!important;
+}
+/* الوضع الليلي للقائمة: بطاقات داكنة والأيقونات الملونة كما هي */
+html.atta-dark body #appView .fb-lite-menu-profile,
+html.atta-dark body #appView .fb-menu-invite,
+html.atta-dark body #appView .fb-menu-search-row,
+html.atta-dark body #appView .fb-menu-search-empty,
+html.atta-dark body #appView .fb-lite-language,
+html.atta-dark body #appView .fb-lite-menu-list{
+  background:#242526!important;color:#E4E6EB!important;box-shadow:0 1px 2px rgba(0,0,0,.45)!important;
+}
+html.atta-dark body #appView .fb-lite-shortcuts button.fb-menu-card,
+html.atta-dark body #appView .fb-lite-menu-list .native-button{
+  background:#242526!important;color:#E4E6EB!important;border-color:#3E4042!important;
+}
+html.atta-dark body #appView .fb-menu-invite-icon{background:#263951!important;color:#2D88FF!important}
+html.atta-dark body #appView .fb-menu-search-row input{background:transparent!important;color:#E4E6EB!important}
+html.atta-dark body #appView #menuSearchClearBtn{background:#3A3B3C!important;color:#E4E6EB!important}
+html.atta-dark body #appView .fb-lite-shortcuts button.fb-menu-card .atta-theme-glyph{color:#E4E6EB!important}
+
+/* ===== رئيسية فيسبوك: صورة بجانب «بم تفكر؟»، إغلاق المنشور، حالة نصية ===== */
+body #appView .composer-photo-btn{
+  flex:0 0 auto!important;width:40px!important;height:40px!important;display:grid!important;
+  place-items:center!important;border-radius:50%!important;cursor:pointer!important;
+  color:#45BD62!important;background:transparent!important;
+}
+body #appView .composer-photo-btn:hover{background:var(--lite-bg)!important}
+body #appView .composer-photo-btn .atta-icon,body #appView .composer-photo-btn svg{width:26px!important;height:26px!important}
+body #appView .post-close-btn{
+  width:38px!important;height:38px!important;display:grid!important;place-items:center!important;
+  border:0!important;border-radius:50%!important;background:transparent!important;
+  color:var(--lite-muted)!important;box-shadow:none!important;cursor:pointer!important;
+}
+body #appView .post-close-btn:hover{background:var(--lite-bg)!important}
+body #appView .post-close-btn .atta-icon,body #appView .post-close-btn svg{width:22px!important;height:22px!important}
+body #appView .fb-lite-status-story{background:var(--lite-blue)!important}
+body #appView .fb-lite-status-text{
+  position:absolute!important;inset:52px 10px 40px!important;display:grid!important;
+  place-items:center!important;text-align:center!important;color:#fff!important;
+  font-size:15px!important;font-weight:600!important;line-height:1.45!important;
+  overflow:hidden!important;
+}
+body #appView .reference-post-meta .globe-inline{display:inline-grid!important;place-items:center!important;vertical-align:-2px!important}
+body #appView .reference-post-meta .globe-inline .atta-icon,
+body #appView .reference-post-meta .globe-inline svg{width:13px!important;height:13px!important}
+html.atta-dark body #appView .composer-photo-btn:hover,
+html.atta-dark body #appView .post-close-btn:hover{background:#3A3B3C!important}
+html.atta-dark body #appView .post-close-btn{color:#B0B3B8!important}

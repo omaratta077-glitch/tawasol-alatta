@@ -41,20 +41,37 @@ class ReelsViewerControlsTest {
         assertFalse(viewer.contains("Permanent panel below the video"))
         assertFalse(viewer.contains("Color(0xFF101010)"))
         assertFalse(viewer.contains("Slider("))
-        // Vertical rail pinned to the physical left (Arabic RTL Facebook)
-        // with avatar + plus, heart, comment and share, counts underneath.
+        // Vertical rail pinned to the physical left (Arabic RTL Facebook),
+        // raised, ~42dp circles: heart, comment and share, counts underneath.
+        // No duplicated author avatar in the rail (author is bottom-right).
         assertTrue(viewer.contains("AbsoluteAlignment.BottomLeft"))
         assertTrue(viewer.contains("ReelRailAction("))
         assertTrue(viewer.contains("icon=\"heart\""))
         assertTrue(viewer.contains("icon=\"message-circle\""))
         assertTrue(viewer.contains("icon=\"send\""))
-        assertTrue(viewer.contains("SiteIcon(\"plus\""))
+        assertFalse(viewer.contains("SiteIcon(\"plus\""))
+        assertTrue(viewer.contains("Modifier.size(42.dp)"))
         assertTrue(viewer.contains("profileMedia(authorAvatar)"))
         // Caption/author over a bottom gradient, clear of the rail.
         assertTrue(viewer.contains("Brush.verticalGradient"))
-        assertTrue(viewer.contains("absolutePadding(left=88.dp"))
+        assertTrue(viewer.contains("absolutePadding(left=72.dp,right=14.dp,bottom=72.dp)"))
         assertTrue(viewer.contains("\"@\$authorUsername\""))
-        // Hairline seek bar at the very bottom, time only while scrubbing;
+        // Facebook header: ريلز title top-right (reels mode only),
+        // search/camera/profile top-left, optional callbacks so a viewer
+        // without a real destination shows no dummy button; caption المزيد.
+        assertTrue(viewer.contains("if(!postVideo85)Text(AttaLocale.tr(\"ريلز\")"))
+        assertTrue(viewer.contains("onSearch: (() -> Unit)? = null"))
+        assertTrue(viewer.contains("if(onSearch!=null)"))
+        assertTrue(viewer.contains("if(onCreate!=null)"))
+        assertTrue(viewer.contains("if(onMyProfile!=null)"))
+        assertTrue(viewer.contains("caption.length>90"))
+        assertTrue(viewer.contains("label=\"مشاركة\""))
+        val main = source("MainActivity.kt")
+        assertTrue(main.contains("onSearch = { navigate(\"استكشاف\") }"))
+        assertTrue(main.contains("onCreate = { openHomeComposer() }"))
+        assertTrue(main.contains("onMyProfile = { navigate(\"الملف\") }"))
+        // Hairline seek bar raised above the system navigation bar,
+        // draggable, time only while scrubbing;
         // mute/PiP/close float at the top; tap flash in the centre.
         assertTrue(viewer.contains("ReelSeekBar("))
         assertTrue(viewer.contains("if(scrubbing)Box(Modifier.align(Alignment.BottomCenter)"))

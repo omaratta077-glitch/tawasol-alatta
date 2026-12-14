@@ -899,6 +899,7 @@ function connect(){
         }
       }
 
+      scheduleInboxRefresh();
       return;
     }
 
@@ -907,6 +908,7 @@ function connect(){
         const el=document.querySelector(`[data-message-id="${msg.messageId}"] .message-read-state`);
         if(el)el.textContent="✓✓ تم التسليم";
       }
+      scheduleInboxRefresh();
       return;
     }
 
@@ -934,7 +936,7 @@ function connect(){
       return;
     }
     if(msg.type==="typing"){if(msg.from===selectedUser)$("typingIndicator").classList.toggle("hidden",!msg.active);return;}
-    if(msg.type==="read"){document.querySelectorAll(".message-read-state").forEach(el=>el.textContent="✓✓ تمت القراءة");return;}
+    if(msg.type==="read"){document.querySelectorAll(".message-read-state").forEach(el=>el.textContent="✓✓ تمت القراءة");scheduleInboxRefresh();return;}
 
     if(msg.type==="group-chat"){
       const g=groups.find(x=>x.id===msg.groupId);
@@ -1059,19 +1061,50 @@ function renderProfile(){
   if($("composerUserName"))$("composerUserName").textContent=me.fullName||me.displayName||me.username;
   if($("menuAvatar"))$("menuAvatar").src=me.avatar||avatarFallback(me.fullName||me.displayName||me.username);
   if($("menuProfileName"))$("menuProfileName").textContent=me.fullName||me.displayName||me.username;
-  if($("menuProfileUsername"))$("menuProfileUsername").textContent="@"+me.username;
+  if($("menuProfileUsername"))$("menuProfileUsername").textContent="عرض ملفك الشخصي";
 }
+
+// قائمة محادثات بأسلوب ماسنجر: ملخصات /api/inbox مع بديل قائمة الأصدقاء عند الفشل.
+let inboxSummaries=new Map(),inboxSearchQuery="",inboxLoadSerial=0,inboxRefreshTimer=null;
 
 async function loadChatContacts(){
   if(!token || !me)return;
+  const serial=++inboxLoadSerial;
+  const myName=me.username;
 
   try{
-    const d=await api(`/api/friends?token=${encodeURIComponent(token)}&username=${encodeURIComponent(me.username)}`);
+    const d=await api(`/api/friends?token=${encodeURIComponent(token)}&username=${encodeURIComponent(myName)}`);
+    if(serial!==inboxLoadSerial || me?.username!==myName)return;
     chatFriends=d.friends||[];
     renderUsers();
   }catch(e){
     console.error("loadChatContacts",e);
+    return;
   }
+
+  const peers=[...new Set(chatFriends.map(f=>f?.username).filter(u=>u&&u!==myName))].slice(0,50);
+  if(!peers.length){inboxSummaries=new Map();renderUsers();return;}
+
+  try{
+    const d=await api(`/api/inbox?token=${encodeURIComponent(token)}&peers=${encodeURIComponent(peers.join(","))}`);
+    if(serial!==inboxLoadSerial || me?.username!==myName)return;
+    const list=Array.isArray(d.summaries)?d.summaries:Object.values(d.summaries||{});
+    const next=new Map();
+    for(const s of list){
+      const username=s?.user?.username||s?.username||s?.peer;
+      if(username)next.set(username,s);
+    }
+    inboxSummaries=next;
+    renderUsers();
+  }catch(e){
+    // البديل: تبقى قائمة الأصدقاء المعروضة كما هي من دون آخر رسالة.
+    console.warn("inbox summaries unavailable",e);
+  }
+}
+
+function scheduleInboxRefresh(){
+  clearTimeout(inboxRefreshTimer);
+  inboxRefreshTimer=setTimeout(()=>loadChatContacts().catch(()=>{}),600);
 }
 
 function lastActivityText(user){
@@ -1083,6 +1116,50 @@ function lastActivityText(user){
   if(mins<60)return `نشط منذ ${mins} دقيقة`;
   if(mins<1440)return `نشط منذ ${Math.floor(mins/60)} ساعة`;
   return `نشط منذ ${Math.floor(mins/1440)} يوم`;
+}
+
+function inboxTimeText(ts){
+  const t=Number(ts||0);
+  if(!t)return "";
+  const mins=Math.floor((Date.now()-t)/60000);
+  if(mins<1)return "الآن";
+  if(mins<60)return `${mins} د`;
+  const d=new Date(t),now=new Date();
+  if(d.toDateString()===now.toDateString()){
+    return d.toLocaleTimeString("ar-EG",{hour:"numeric",minute:"2-digit"});
+  }
+  const yesterday=new Date(now);yesterday.setDate(now.getDate()-1);
+  if(d.toDateString()===yesterday.toDateString())return "أمس";
+  if(now-t<7*86400000)return d.toLocaleDateString("ar-EG",{weekday:"long"});
+  return d.toLocaleDateString("ar-EG",{day:"numeric",month:"numeric",year:d.getFullYear()!==now.getFullYear()?"numeric":undefined});
+}
+
+function inboxPreviewText(user,summary){
+  const msg=summary?.lastMessage;
+  if(!msg)return lastActivityText(user);
+  const mine=msg.from===me?.username;
+  const name=String(user.fullName||user.displayName||user.username).split(/\s+/)[0];
+
+  if(msg.mediaType==="call-event" || msg.callType){
+    const kind=msg.callType==="video"?"المرئية":"الصوتية";
+    const status=msg.callStatus||"";
+    if(status==="completed"||status==="answered"||status==="ended")return `انتهت المكالمة ${kind}`;
+    if(status==="rejected")return mine?`رفض ${name} المكالمة`:"تم رفض المكالمة";
+    if(status==="busy")return mine?`كان ${name} مشغولًا`:"المكالمة مشغولة";
+    if(status==="missed"||status==="cancelled"||status==="ringing"){
+      return mine?`لم يرد ${name} على المكالمة`:`مكالمة ${kind} فائتة`;
+    }
+    return `مكالمة ${kind}`;
+  }
+
+  let body=String(msg.text||"").trim();
+  if(!body){
+    body=msg.mediaType==="image"?"صورة":
+      msg.mediaType==="video"?"فيديو":
+      msg.mediaType==="audio"?"رسالة صوتية":
+      msg.mediaType&&msg.mediaType!=="text"?"مرفق":"رسالة";
+  }
+  return mine?`أنت: ${body}`:body;
 }
 
 function renderUsers(){
@@ -1101,38 +1178,86 @@ function renderUsers(){
     if(!friend?.username || friend.username===me.username)continue;
 
     const live=onlineMap.get(friend.username);
+    const summary=inboxSummaries.get(friend.username);
+    const summaryUser=summary?.user||{};
 
     friendMap.set(friend.username,{
       ...friend,
+      ...summaryUser,
       ...(live||{}),
-      isOnline:!!live
+      // صورة/اسم الملخص أحدث من قائمة الأصدقاء إن وُجدا، والحضور من أي مصدر معروف.
+      avatar:summaryUser.avatar||live?.avatar||friend.avatar,
+      fullName:summaryUser.fullName||live?.fullName||friend.fullName,
+      displayName:summaryUser.displayName||live?.displayName||friend.displayName,
+      lastSeen:summaryUser.lastSeen||live?.lastSeen||friend.lastSeen,
+      isOnline:!!live||!!summaryUser.isOnline,
+      summary:summary||null
     });
   }
 
-  const all=[...friendMap.values()].sort((a,b)=>{
-    const ao=a.isOnline?1:0;
-    const bo=b.isOnline?1:0;
-    return bo-ao ||
-      String(a.fullName||a.displayName||a.username)
-        .localeCompare(String(b.fullName||b.displayName||b.username),"ar");
-  });
+  const messageBadge=$("fbLiteMessageBadge");
+  if(messageBadge){
+    const totalUnread=[...friendMap.values()].reduce((sum,u)=>
+      sum+Math.max(0,Number(u.summary?.unreadCount||0)||0),0);
+    messageBadge.textContent=totalUnread>99?"99+":String(totalUnread);
+    messageBadge.classList.toggle("hidden",totalUnread===0);
+  }
+  const query=inboxSearchQuery.trim().toLowerCase();
+  const all=[...friendMap.values()]
+    .filter(u=>{
+      if(!query)return true;
+      const haystack=[u.fullName,u.displayName,u.username,inboxPreviewText(u,u.summary)]
+        .join(" ").toLowerCase();
+      return haystack.includes(query);
+    })
+    .sort((a,b)=>{
+      const at=Number(a.summary?.lastMessage?.ts||0);
+      const bt=Number(b.summary?.lastMessage?.ts||0);
+      if(at||bt)return bt-at;
+      const ao=a.isOnline?1:0;
+      const bo=b.isOnline?1:0;
+      return bo-ao ||
+        String(a.fullName||a.displayName||a.username)
+          .localeCompare(String(b.fullName||b.displayName||b.username),"ar");
+    });
 
   $("usersList").innerHTML=all.length
     ? all.map(u=>{
         const avatar=u.avatar||avatarFallback(u.fullName||u.displayName||u.username);
+        const name=u.fullName||u.displayName||u.username;
+        const msg=u.summary?.lastMessage||null;
+        const unread=Math.max(0,Number(u.summary?.unreadCount??msg?.unreadCount??0)||0);
+        const mine=msg&&msg.from===me.username;
+        const readMark=mine
+          ? `<span class="msgr-read${msg.readAt?" seen":""}" role="img" aria-label="${msg.readAt?"تمت القراءة":msg.deliveredAt?"تم التسليم":"تم الإرسال"}">${msg.readAt||msg.deliveredAt?"✓✓":"✓"}</span>`
+          : "";
+        const time=msg?.ts
+          ? `<span class="msgr-time" title="${esc(new Date(Number(msg.ts)).toLocaleString("ar-EG"))}">${esc(inboxTimeText(msg.ts))}</span>`
+          : "";
 
         return `
-          <button class="user-item chat-contact-item" data-user="${esc(u.username)}">
-            <img class="chat-contact-avatar" src="${safeMediaSrc(avatar)}" alt="">
-            <span class="chat-contact-copy">
-              <strong>${esc(u.fullName||u.displayName||u.username)}</strong>
-              <small>${lastActivityText(u)}</small>
+          <button type="button" class="user-item chat-contact-item msgr-row${unread?" unread":""}${selectedUser===u.username&&!selectedGroup?" selected":""}" data-user="${esc(u.username)}" aria-label="${esc(name)}${unread?`، ${unread} غير مقروءة`:""}">
+            <span class="msgr-avatar-wrap">
+              <img class="chat-contact-avatar msgr-avatar" src="${safeMediaSrc(avatar)}" alt="">
+              ${u.isOnline?'<span class="msgr-presence" aria-label="نشط الآن"></span>':""}
             </span>
-            <span class="presence-dot ${u.isOnline?"online":"offline"}"></span>
-            <span class="contact-open-arrow">${uiIcon("chevron-left")}</span>
+            <span class="chat-contact-copy msgr-copy">
+              <span class="msgr-name-row"><strong class="msgr-name">${esc(name)}</strong>${time}</span>
+              <span class="msgr-preview-row">
+                <small class="msgr-preview">${esc(inboxPreviewText(u,u.summary))}</small>
+                ${unread?`<span class="msgr-badge">${unread>99?"99+":unread}</span>`:readMark}
+              </span>
+            </span>
           </button>`;
       }).join("")
-    : `
+    : query
+      ? `
+      <div class="chat-empty-contacts premium-empty-inbox">
+        ${uiIcon("search")}
+        <strong>لا نتائج لـ«${esc(inboxSearchQuery.trim())}»</strong>
+        <span>جرّب اسمًا آخر من أصدقائك.</span>
+      </div>`
+      : `
       <div class="chat-empty-contacts premium-empty-inbox">
         ${uiIcon("message-circle")}
         <strong>لا توجد محادثات مفتوحة</strong>
@@ -1146,6 +1271,39 @@ function renderUsers(){
       openDirectChat(username,user);
     };
   });
+
+  renderInboxStories();
+}
+
+if($("inboxSearchInput")){
+  $("inboxSearchInput").addEventListener("input",e=>{
+    inboxSearchQuery=e.target.value||"";
+    renderUsers();
+  });
+}
+
+if($("inboxSettingsBtn")){
+  $("inboxSettingsBtn").onclick=()=>{
+    // الترس يفتح إعدادات التنبيهات المخصصة الموجودة في صفحة الإشعارات.
+    showPage("notificationsPage");
+    setTimeout(()=>{
+      const body=$("notifPrefsBody");
+      if(body&&body.classList.contains("hidden"))$("notifPrefsToggleBtn")?.click();
+      document.querySelector(".atta-notif-prefs")?.scrollIntoView({behavior:"smooth",block:"start"});
+    },60);
+  };
+}
+
+if($("inboxNewChatBtn")){
+  $("inboxNewChatBtn").onclick=()=>{
+    const usersTab=document.querySelector('.side-tab[data-tab="users"]');
+    if(usersTab&&!usersTab.classList.contains("active"))usersTab.click();
+    inboxSearchQuery="";
+    if($("inboxSearchInput"))$("inboxSearchInput").value="";
+    renderUsers();
+    $("messagesPage")?.scrollIntoView({block:"start"});
+    setTimeout(()=>$("inboxSearchInput")?.focus(),60);
+  };
 }
 
 function resetMessagesInbox(){
@@ -1178,7 +1336,12 @@ function openDirectChat(username,userInfo=null){
   $("messagesLayout")?.classList.add("has-chat");
   document.body.classList.add("chat-fullscreen-open");
 
+  // فتح المحادثة فقط (لا مجرد عرض القائمة) يصفّر الشارة: محليًا فورًا،
+  // ثم إعادة تحميل بعد إشارة القراءة الحالية عبر WebSocket في loadConversation.
+  const summary=inboxSummaries.get(username);
+  if(summary&&Number(summary.unreadCount)>0){summary.unreadCount=0;renderUsers();}
   loadConversation(username);
+  scheduleInboxRefresh();
 
   setTimeout(()=>$("messageInput")?.focus(),120);
 }
@@ -2249,6 +2412,10 @@ async function logoutCurrentAccount(){
     users=[];
     groups=[];
     chatFriends=[];
+    inboxSummaries=new Map();
+    inboxSearchQuery="";
+    if($("inboxSearchInput"))$("inboxSearchInput").value="";
+    inboxStoriesSignature="";
     appSessionStarted=false;
 
     clearSavedSession();
@@ -2795,12 +2962,12 @@ document.addEventListener("fullscreenchange",()=>{
   if(document.fullscreenElement===postMediaUI.root){postMediaUI.wasFullscreen=true;return;}
   if(postMediaUI.wasFullscreen){postMediaUI.wasFullscreen=false;if(postMediaUI.viewerOpen)postMediaBack();}
 });
-function needsPostReader(text){return text.length>500||(text.match(/\n/g)||[]).length>8;}
+function needsPostReader(text){return text.length>320||(text.match(/\n/g)||[]).length>5;}
 function postTextPreview(text){return Array.from(text).slice(0,320).join('').split('\n').slice(0,6).join('\n').trimEnd();}
 function renderPostText(post,classes='post-text reference-post-text'){
   const text=youtubePostInfo(post.text).text;if(!text)return '';
   if(!needsPostReader(text))return `<div class="${classes}">${mentionHtml(text)}</div>`;
-  return `<button type="button" class="${classes} post-text-preview" data-read-post="${esc(post.id)}"><span>${esc(postTextPreview(text))}…</span><strong>قراءة المنشور كاملًا</strong></button>`;
+  return `<button type="button" class="${classes} post-text-preview" data-read-post="${esc(post.id)}"><span>${esc(postTextPreview(text))}…</span><strong>عرض المزيد</strong></button>`;
 }
 
 // ---- مزايا المنشورات: استطلاعات حقيقية، تثبيت، كتم، رابط، مسودة ----
@@ -2867,7 +3034,7 @@ function postMenuHtml(post){
     <button type="button" data-external-share-post="${esc(post.id)}">مشاركة خارجية</button>
     ${own?`<button type="button" data-delete-post="${esc(post.id)}">حذف المنشور</button>`:""}
     <button type="button" data-report-post="${esc(post.id)}">إبلاغ عن المنشور</button>
-  </span></span>`;
+  </span></span>${!own&&!post.hiddenByMe?`<button class="post-close-btn" type="button" data-hide-post="${esc(post.id)}" data-hidden="" aria-label="إخفاء المنشور" title="إخفاء المنشور">${uiIcon("x")}</button>`:""}`;
 }
 
 function postLink(postId){
@@ -3260,10 +3427,14 @@ function createPostMediaRoot(){
     <div class="post-media-shade post-media-shade-top" aria-hidden="true"></div>
     <div class="post-media-shade post-media-shade-bottom" aria-hidden="true"></div>
     <div class="post-media-top">
-      <button class="post-media-close" type="button" aria-label="الرجوع إلى المنشورات">${uiIcon("arrow-left")}</button>
+      <strong class="post-media-reels-title">ريلز</strong>
       <span class="post-media-top-spacer"></span>
-      <button class="post-media-pip" type="button" aria-label="تشغيل في نافذة مصغرة" aria-pressed="false" title="نافذة مصغرة" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><rect x="12" y="12" width="7" height="5" rx="1" fill="currentColor" stroke="none"/></svg></button>
       <button class="post-media-mute" type="button" aria-label="كتم الصوت" aria-pressed="false">${uiIcon("volume")}</button>
+      <button class="post-media-pip" type="button" aria-label="تشغيل في نافذة مصغرة" aria-pressed="false" title="نافذة مصغرة" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><rect x="12" y="12" width="7" height="5" rx="1" fill="currentColor" stroke="none"/></svg></button>
+      <button class="post-media-head-btn" type="button" data-media-search aria-label="بحث">${uiIcon("search")}</button>
+      <button class="post-media-head-btn" type="button" data-media-create aria-label="إنشاء منشور أو ريلز">${uiIcon("camera")}</button>
+      <button class="post-media-head-btn post-media-my-profile" type="button" data-media-my-profile aria-label="بروفايلي"><img class="post-media-my-avatar" alt=""></button>
+      <button class="post-media-close" type="button" aria-label="الرجوع إلى المنشورات">${uiIcon("arrow-left")}</button>
     </div>
     <button class="post-media-nav post-media-nav-prev" type="button" data-media-prev aria-label="الفيديو السابق">${uiIcon("chevron-down")}</button>
     <button class="post-media-nav post-media-nav-next" type="button" data-media-next aria-label="الفيديو التالي">${uiIcon("chevron-down")}</button>
@@ -3274,10 +3445,10 @@ function createPostMediaRoot(){
         <span class="post-media-meta-text"><strong class="post-media-author"></strong><small class="post-media-username"></small></span>
       </button>
       <p class="post-media-caption"></p>
+      <button class="post-media-caption-more" type="button" data-media-caption-more hidden>المزيد</button>
     </div>
     <div class="post-media-error-row" hidden><span class="post-media-error" role="alert"></span><button class="post-media-retry" type="button">إعادة المحاولة</button></div>
     <nav class="post-media-rail" aria-label="تفاعل مع المنشور">
-      <button class="post-media-rail-avatar" type="button" data-media-author aria-label="فتح ملف المؤلف"><img class="post-media-rail-avatar-img" alt=""></button>
       <div class="post-media-rail-item">
         <button class="post-media-rail-btn" type="button" data-media-react aria-label="إعجاب"><span class="post-media-rail-circle">${iconHeart()}</span></button>
         <button class="post-media-count post-media-people-count" type="button" data-media-people aria-label="عرض أصحاب التفاعلات">0</button>
@@ -3497,6 +3668,26 @@ function createPostMediaRoot(){
     history.replaceState({...history.state,attaPostMedia:null},'');openUserProfile(username);
   });
   root.querySelector('.post-media-close').onclick=postMediaBack;
+  // رأس الريلز على طراز فيسبوك: بحث/كاميرا-إنشاء/بروفايلي مربوطة
+  // بصفحات حقيقية موجودة، ويُغلق العارض قبل الانتقال إليها.
+  const leaveViewerTo=go=>{
+    closePostPanel();closePostViewer();postMediaUI.session=null;
+    history.replaceState({...history.state,attaPostMedia:null},'');go();
+  };
+  root.querySelector('[data-media-search]').onclick=()=>leaveViewerTo(()=>{
+    showPage("searchPage");setTimeout(()=>$("exploreSearchInput")?.focus(),50);
+  });
+  root.querySelector('[data-media-create]').onclick=()=>leaveViewerTo(()=>{
+    showPage("homePage");setTimeout(()=>$("postText")?.focus(),80);
+  });
+  root.querySelector('[data-media-my-profile]').onclick=()=>leaveViewerTo(()=>{
+    viewedProfileUsername=me?.username||"";showPage("profilePage");
+  });
+  root.querySelector('[data-media-caption-more]').onclick=e=>{
+    const captionEl=root.querySelector(".post-media-caption");
+    const expanded=captionEl.classList.toggle("expanded");
+    e.currentTarget.textContent=expanded?"عرض أقل":"المزيد";
+  };
   root.querySelector('[data-media-prev]').onclick=()=>changePostVideo(-1);
   root.querySelector('[data-media-next]').onclick=()=>changePostVideo(1);
   // حافة سحب عمودي على يمين الشاشة: iframe يوتيوب يبتلع اللمس في
@@ -3589,6 +3780,12 @@ function renderPostMedia(autoplay=false){
   root.querySelector(".post-media-progress-wrap").hidden=!isVideo;
   root.querySelector(".post-media-swipe-edge").hidden=!isVideo;
   root.querySelector(".post-media-mute").hidden=!isVideo;
+  root.querySelector(".post-media-reels-title").hidden=!isVideo;
+  root.querySelectorAll("[data-media-search],[data-media-create]").forEach(btn=>btn.hidden=!isVideo);
+  const myProfileBtn=root.querySelector("[data-media-my-profile]");
+  myProfileBtn.hidden=!isVideo||!me?.username;
+  if(me?.username)root.querySelector(".post-media-my-avatar").src=
+    safeMediaSrc(me.avatar||avatarFallback(me.fullName||me.displayName||me.username));
   root.querySelectorAll(".post-media-nav").forEach(btn=>btn.hidden=!isVideo);
   root.querySelector('[data-media-prev]').disabled=postMediaUI.index<=0;
   root.querySelector('[data-media-next]').disabled=postMediaUI.index>=postMediaUI.playlist.length-1;
@@ -3599,11 +3796,15 @@ function renderPostMedia(autoplay=false){
   root.querySelector(".post-media-username").textContent=author.username?"@"+author.username:"";
   root.dataset.author=author.username||"";
   root.querySelector(".post-media-avatar").src=safeMediaSrc(author.avatar||avatarFallback(authorName));
-  root.querySelector(".post-media-rail-avatar-img").src=safeMediaSrc(author.avatar||avatarFallback(authorName));
   syncMediaSaveState(post);
   const caption=youtubePostInfo(post.text).text;
   const captionEl=root.querySelector(".post-media-caption");
   captionEl.textContent=caption;captionEl.hidden=!caption;captionEl.title=caption;
+  captionEl.classList.remove("expanded");
+  // «المزيد» عند طول الكابشن فقط، كما في فيسبوك.
+  const captionMore=root.querySelector("[data-media-caption-more]");
+  captionMore.textContent="المزيد";
+  captionMore.hidden=!caption||!(caption.length>90||(caption.match(/\n/g)||[]).length>=2);
   if(isVideo&&ytId){
     // يوتيوب داخل الريلز بنفس منشئ التضمين المشترك (تشغيل تلقائي)،
     // ويُزال الإطار عند الانتقال/الإغلاق فيتوقف فورًا.
@@ -3954,7 +4155,7 @@ async function loadPosts(){
             <img src="${safeMediaSrc(avatar)}" class="avatar" alt="">
             <span class="reference-post-meta">
               <strong>${esc(a.fullName||a.displayName||a.username)}</strong>
-              <small>@${esc(a.username)} <i>•</i> ${timeAgoAr(post.createdAt)} <span class="globe-inline">${iconGlobe()}</span> ${pinnedBadge(post)} ${editedBadge(post)}</small>
+              <small>${timeAgoAr(post.createdAt)} <i>•</i> <span class="globe-inline" title="منشور عام">${iconGlobe()}</span> عام ${pinnedBadge(post)} ${editedBadge(post)}</small>
             </span>
           </button>
           ${postMenuHtml(post)}
@@ -4292,6 +4493,52 @@ function storyIsVideo(story){
   return story?.mediaType==="video"||story?.kind==="video"||
     media.startsWith("data:video/")||/\.(mp4|webm|ogg)(\?|$)/i.test(media);
 }
+let inboxStoriesSignature="";
+function renderInboxStories(){
+  const strip=$("storiesStrip");
+  if(!strip||!me)return;
+  const onlineNames=new Set(users.filter(u=>u.isOnline!==false).map(u=>u.username));
+  for(const f of chatFriends)if(f?.isOnline)onlineNames.add(f.username);
+  for(const [name,s] of inboxSummaries)if(s?.user?.isOnline)onlineNames.add(name);
+
+  const seen=new Set(),circles=[];
+  for(const story of storiesList){
+    const u=story.authorInfo||{username:story.author};
+    if(!u.username||u.username===me.username||seen.has(u.username))continue;
+    seen.add(u.username);
+    circles.push({story,u,online:!!u.isOnline||onlineNames.has(u.username)});
+  }
+
+  const ownAvatar=me.avatar||avatarFallback(me.fullName||me.displayName||me.username);
+  const signature=ownAvatar+"|"+circles.map(c=>
+    [c.story.id,c.u.username,c.u.displayName||"",c.u.avatar||"",c.online?1:0].join(":")).join("|");
+  if(signature===inboxStoriesSignature&&strip.children.length)return;
+  inboxStoriesSignature=signature;
+
+  const scrollLeft=strip.scrollLeft;
+  strip.innerHTML=
+    `<button id="inboxAddStoryBtn" class="msgr-story msgr-story-add" type="button" aria-label="أضف حالة">
+       <span class="msgr-story-ring"><img src="${safeMediaSrc(ownAvatar)}" alt=""><span class="msgr-story-plus">+</span></span>
+       <small>أضف حالة</small>
+     </button>`+
+    circles.map(({story,u,online})=>{
+      const avatar=u.avatar||avatarFallback(u.displayName||u.username);
+      const name=u.displayName||u.fullName||u.username;
+      return `<button class="msgr-story" data-inbox-story="${esc(story.id)}" type="button" aria-label="قصة ${esc(name)}">
+        <span class="msgr-story-ring"><img src="${safeMediaSrc(avatar)}" alt="">${online?'<span class="msgr-story-presence" aria-label="نشط الآن"></span>':""}</span>
+        <small>${esc(name)}</small>
+      </button>`;
+    }).join("");
+  strip.scrollLeft=scrollLeft;
+
+  $("inboxAddStoryBtn").onclick=()=>$("addStoryBtn")?.click();
+  strip.querySelectorAll("[data-inbox-story]").forEach(b=>{
+    b.onclick=()=>{
+      const index=storiesList.findIndex(x=>String(x.id)===String(b.dataset.inboxStory));
+      if(index>=0)openStoryViewer(index);
+    };
+  });
+}
 async function loadStories(){
   if(!token)return;
   try{
@@ -4300,6 +4547,9 @@ async function loadStories(){
     const renderFeedStory=story=>{
       const u=story.authorInfo||{username:story.author};
       const avatar=u.avatar||avatarFallback(u.displayName||u.username);
+      if(!story.media&&story.text){
+        return `<button class="inbox-story fb-lite-story-card fb-lite-status-story" data-story="${esc(story.id)}" type="button"><span class="fb-lite-status-text">${esc(story.text)}</span><img class="fb-lite-story-avatar" src="${safeMediaSrc(avatar)}" alt=""><small>${esc(u.displayName||u.username)}</small></button>`;
+      }
       const cover=storyIsVideo(story)
         ?`<video class="fb-lite-story-cover" muted playsinline preload="metadata" src="${safeMediaSrc(story.media)}"></video>`
         :`<img class="fb-lite-story-cover" src="${safeMediaSrc(story.media||avatar)}" alt="">`;
@@ -4313,7 +4563,7 @@ async function loadStories(){
       const addBtn=$(addId);
       if(addBtn)addBtn.onclick=()=>$("addStoryBtn")?.click();
     };
-    renderStoriesInto($("storiesStrip"),"feedAddStoryBtn");
+    renderInboxStories();
     renderStoriesInto($("homeStoriesStrip"),"homeAddStoryBtn");
     document.querySelectorAll("[data-story]").forEach(b=>{
       b.onclick=()=>{
@@ -5338,6 +5588,7 @@ $("sendBtn").onclick=async()=>{
         const exists=d.message.id && document.querySelector(`[data-message-id="${d.message.id}"]`);
         if(!exists)addRichMessage(d.message);
         lastConversationSignature="";
+        scheduleInboxRefresh();
       }
     }catch(e){
       sendingChatMessage=false;$("sendBtn").disabled=false;return alert(e.message||"تعذر إرسال الرسالة");
@@ -5720,6 +5971,75 @@ function currentAttaTheme(){
 applyAttaTheme(currentAttaTheme());
 [document.getElementById("themeToggleBtn"),document.getElementById("themeToggleMenuBtn")].forEach(btn=>{
   if(btn)btn.onclick=()=>applyAttaTheme(currentAttaTheme()==="dark"?"light":"dark");
+});
+
+// -- قائمة بأسلوب فيسبوك: بحث يفلتر البطاقات محليًا دون أي طلب للخادم --
+function normalizeMenuSearch(value){
+  return String(value||"").normalize("NFKC")
+    .replace(/[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed]/g,"")
+    .replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/ـ/g,"")
+    .toLowerCase().trim();
+}
+function filterMenuCards(){
+  const input=document.getElementById("menuSearchInput");
+  const query=normalizeMenuSearch(input?.value);
+  let visible=0;
+  document.querySelectorAll("#morePage [data-menu-item]").forEach(item=>{
+    const haystack=normalizeMenuSearch((item.dataset.menuSearch||"")+" "+item.textContent);
+    const match=!query||haystack.includes(query);
+    item.classList.toggle("menu-filtered-out",!match);
+    if(match&&!item.hidden)visible++;
+  });
+  document.getElementById("menuSearchEmpty")?.classList.toggle("hidden",visible>0);
+  const clear=document.getElementById("menuSearchClearBtn");
+  if(clear)clear.hidden=!input?.value;
+}
+if(document.getElementById("menuSearchToggleBtn")){
+  document.getElementById("menuSearchToggleBtn").onclick=()=>{
+    const row=document.getElementById("menuSearchRow");
+    const open=row.classList.toggle("hidden")===false;
+    document.getElementById("menuSearchToggleBtn").setAttribute("aria-expanded",String(open));
+    if(open)document.getElementById("menuSearchInput")?.focus();
+    else{
+      const input=document.getElementById("menuSearchInput");
+      if(input)input.value="";
+      filterMenuCards();
+    }
+  };
+  document.getElementById("menuSearchInput")?.addEventListener("input",filterMenuCards);
+  document.getElementById("menuSearchClearBtn")?.addEventListener("click",()=>{
+    const input=document.getElementById("menuSearchInput");
+    if(input){input.value="";input.focus();}
+    filterMenuCards();
+  });
+}
+async function openMenuReels(){
+  // لا صفحة ريلز مستقلة على الموقع: العارض نفسه يفتح من أول فيديو في الموجز.
+  let videos=[...postMediaUI.catalogue.values()].filter(postMediaIsVideo);
+  if(!videos.length){
+    await loadPosts().catch(()=>{});
+    videos=[...postMediaUI.catalogue.values()].filter(postMediaIsVideo);
+  }
+  if(!videos.length){
+    showPage("homePage");
+    showInAppToast("لا توجد فيديوهات للريلز حاليًا","");
+    return;
+  }
+  openPostMedia(videos[0].id,"video",videos);
+}
+document.querySelectorAll("#morePage [data-menu-action]").forEach(btn=>{
+  btn.addEventListener("click",()=>{
+    const action=btn.dataset.menuAction;
+    if(action==="reels")openMenuReels();
+    else if(action==="groups"){
+      showPage("messagesPage");
+      document.querySelector('.side-tab[data-tab="groups"]')?.click();
+    }else if(action==="notif-prefs"){
+      showPage("notificationsPage");
+      const body=document.getElementById("notifPrefsBody");
+      if(body&&body.classList.contains("hidden"))document.getElementById("notifPrefsToggleBtn")?.click();
+    }
+  });
 });
 
 // -- فلاتر البحث المتقدم --

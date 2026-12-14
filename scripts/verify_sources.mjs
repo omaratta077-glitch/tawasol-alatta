@@ -88,18 +88,27 @@ const chromeUi=fs.readFileSync('android-native/app/src/main/java/com/alatta/nati
 const navItems=chromeUi.split('internal val premiumBottomNavDestinations = listOf(',2)[1]?.split('\n)',1)[0] || '';
 assert.ok(navItems.includes('Triple("الرئيسية", "home", "الرئيسية")') &&
   navItems.includes('Triple("الأصدقاء", "users", "الأصدقاء")') &&
+  navItems.includes('Triple("الرسائل", "message-circle", "الرسائل")') &&
   navItems.includes('Triple("يوتيوب", "play-circle", "فيديو")') &&
-  navItems.includes('Triple("القرآن", "book-open", "القرآن")') &&
+  !navItems.includes('Triple("القرآن"') &&
+  native.includes('AttaMenuCardSpec("book-open", "القرآن"') &&
+  chromeUi.includes('PremiumTopItem("plus", "الرئيسية", "إنشاء منشور"') &&
+  chromeUi.includes('PremiumTopItem("search", "استكشاف", "بحث"') &&
+  chromeUi.includes('PremiumTopItem("menu", "القائمة", "القائمة"') &&
+  !chromeUi.includes('PremiumTopItem("message-circle"') &&
+  !chromeUi.includes('PremiumTopItem("bell"') &&
+  !chromeUi.includes('PremiumTopItem("users"') &&
+  native.includes('PremiumStoryCard(') && native.includes('isCreate = true') &&
+  native.includes('attaPostTimeAr(p.optLong("createdAt"))') &&
   navItems.includes('Triple("الإشعارات", "bell", "الإشعارات")') &&
   navItems.includes('Triple("القائمة", "menu", "القائمة")') &&
   !navItems.includes('Triple("العطا TV"') && !navItems.includes('Triple("الرياضة"') &&
   native.includes('navigate("الرياضة")') &&
   native.includes('resolvedNativeDestination(destination)'),
-  'Facebook-style six tabs; friends and notifications in tab strip only with badges, no header bell, no duplication; Sports reachable from menu; removed TV tab must never reopen a blank screen');
+  'Facebook home: header create/search/menu only, six tabs home/friends/messages/video/notifications/menu with badges and no header duplication; Quran and Sports reachable from menu; home story cards and post time/privacy; removed TV tab must never reopen a blank screen');
 assert.ok(!navItems.includes('Triple("ريلز"') &&
   native.includes('navigate("ريلز")') &&
-  !navItems.includes('Triple("الرسائل"') &&
-  chromeUi.includes('PremiumTopItem("message-circle", "الرسائل"') &&
+  navItems.includes('Triple("الرسائل"') &&
   native.includes('"ريلز" -> {') && native.includes('uploadedPostReels(reelPosts, rejectedShortIds)') &&
   native.includes('collectUploadedReels(reset = true)') &&
   native.includes('FeedPages.fetch(::get, next)') &&
@@ -280,9 +289,28 @@ assert.ok(html.includes('tawasol-alatta-latest.apk'),'canonical release link rem
 assert.ok(fs.existsSync('.github/workflows/verify-source.yml'),'official source CI available');
 const locales=JSON.parse(fs.readFileSync('cloudflare-site/public/i18n/en.json','utf8'));
 assert.ok(native.includes('"الإعدادات" -> LazyColumn(') &&
-  native.includes('PremiumMenuEntry("settings", "الإعدادات")') &&
+  native.includes('AttaMenuCardSpec("lock", "الإعدادات"') &&
+  native.includes('navigate("الإعدادات")') &&
   !native.includes('Text(AttaLocale.tr("لغة التطبيق"), color = GoldLight, fontSize = 14.sp)\n                                    AttaLanguageSwitcher()'),
   'In-app settings offer the language selector and menu has a Settings entry');
+// قائمة بأسلوب فيسبوك في التطبيق والموقع: بروفايل، دعوة أصدقاء، شبكة
+// بطاقات بعمودين لمزايا موجودة فعلًا، وبحث محلي يفلتر البطاقات.
+const menuHtml=html.slice(html.indexOf('id="morePage"'),html.indexOf('</main>'));
+assert.ok(
+  native.includes('AttaFbMenuProfileCard(') && native.includes('AttaFbMenuInviteCard') &&
+  native.includes('عرض ملفك الشخصي') && native.includes('دعوة الأصدقاء') &&
+  native.includes('visibleMenuCards.chunked(2)') &&
+  native.includes('attaMenuMatches(menuSearch') &&
+  ['الرسائل','الأصدقاء','ريلز','العناصر المحفوظة','القصص','القرآن','الأذكار',
+   'الأحاديث','الرياضة','القنوات','الإعدادات','الوضع الليلي','التنبيهات المخصصة',
+   'تسجيل الخروج'].every(label=>native.includes('"'+label+'"')&&menuHtml.includes(label)) &&
+  menuHtml.includes('id="menuSearchInput"') && menuHtml.includes('fb-menu-invite') &&
+  menuHtml.includes('id="menuAvatar"') && menuHtml.includes('عرض ملفك الشخصي') &&
+  (menuHtml.match(/data-menu-item/g)||[]).length>=18 &&
+  !/marketplace|meta ai/i.test(menuHtml) &&
+  fs.readFileSync('cloudflare-site/public/app.js','utf8').includes('function filterMenuCards()') &&
+  fs.readFileSync('cloudflare-site/public/fb-lite.css','utf8').includes('.fb-menu-invite'),
+  'Facebook-style menu on Android and web: profile, invite, two-column cards, local search');
 const languageSwitcher=fs.readFileSync('android-native/app/src/main/java/com/alatta/nativeapp/AttaLocale.kt','utf8');
 assert.ok(languageSwitcher.includes('DropdownMenu(') && languageSwitcher.includes('DropdownMenuItem(') &&
   languageSwitcher.includes('AttaLocale.choose(context, code)') &&

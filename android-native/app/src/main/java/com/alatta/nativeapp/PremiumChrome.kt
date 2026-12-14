@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -119,11 +120,10 @@ internal fun SiteIcon(
     Icon(painter = painterResource(resId), contentDescription = contentDescription, tint = tint, modifier = modifier.size(size))
 }
 
-// هيدر أبيض مثل موقع سطح المكتب: الشعار الذهبي/الأسود نفسه بجانب AL-ATTA فقط،
-// وأزرار دائرية رمادية بنفس أيقونات الموقع وترتيبها:
-// إنشاء، بحث، رسائل فقط (الأصدقاء والإشعارات في شريط التبويبات تحت
-// بشارتيهما، بلا أيقونة إشعارات في الهيدر العلوي؛ عمر: «الاشعارات
-// خلي اللي تحت وشيل اللي فوق»).
+// هيدر الرئيسية بشكل فيسبوك بلقطة عمر: AL-ATTA بالأزرق (لا facebook)
+// بجانب الشعار، وأزرار دائرية رمادية: إنشاء +، بحث، قائمة فقط.
+// الأصدقاء والرسائل والإشعارات في شريط التبويبات تحت الهيدر بشاراتها،
+// بلا أي تكرار لها في الهيدر العلوي.
 @Composable
 internal fun PremiumHeader(
     current: String,
@@ -145,7 +145,7 @@ internal fun PremiumHeader(
                 )
                 Text(
                     "AL-ATTA", color = PremiumGold, fontWeight = FontWeight.Bold,
-                    fontSize = 17.sp, lineHeight = 19.sp, letterSpacing = 1.sp,
+                    fontSize = 26.sp, lineHeight = 28.sp, letterSpacing = (-0.5).sp,
                     maxLines = 1, softWrap = false
                 )
             }
@@ -155,7 +155,7 @@ internal fun PremiumHeader(
             ) {
                 PremiumTopItem("plus", "الرئيسية", "إنشاء منشور", onNavigate)
                 PremiumTopItem("search", "استكشاف", "بحث", onNavigate)
-                PremiumTopItem("message-circle", "الرسائل", "الرسائل", onNavigate)
+                PremiumTopItem("menu", "القائمة", "القائمة", onNavigate)
             }
         }
         Box(Modifier.fillMaxWidth().height(0.5.dp).background(PremiumBorder))
@@ -191,14 +191,16 @@ internal fun PremiumSearchBar(onClick: () -> Unit) {
     }
 }
 
-// Keep the destinations in one testable list, in the website's tab order.
-// Do not expose the deleted TV trial. Sports is reached from the menu,
-// not from the tab bar. The YouTube destination is labelled "فيديو".
+// Keep the destinations in one testable list, in the Facebook home tab
+// order from Omar's screenshot: home, friends, messages, video/reels,
+// notifications, menu. Quran and the other sections stay reachable from
+// the menu page, not the tab bar. Do not expose the deleted TV trial.
+// The YouTube destination is labelled "فيديو".
 internal val premiumBottomNavDestinations = listOf(
     Triple("الرئيسية", "home", "الرئيسية"),
     Triple("الأصدقاء", "users", "الأصدقاء"),
+    Triple("الرسائل", "message-circle", "الرسائل"),
     Triple("يوتيوب", "play-circle", "فيديو"),
-    Triple("القرآن", "book-open", "القرآن"),
     Triple("الإشعارات", "bell", "الإشعارات"),
     Triple("القائمة", "menu", "القائمة")
 )
@@ -207,15 +209,15 @@ internal val premiumBottomNavDestinations = listOf(
 internal fun resolvedNativeDestination(destination: String) =
     if (destination == "العطا TV") "الرياضة" else destination
 
-// شريط تبويبات علوي أبيض مثل الموقع، تحت الهيدر مباشرة: أيقونات فقط بدون تسميات مرئية (التسمية
-// وصف للأيقونة)، ستة تبويبات بعرض متساوٍ بدون تمرير أفقي، والنشط أزرق
-// مع خط أزرق أسفله. باراميترا unreadNotifications وfriendRequests بعد go
+// شريط تبويبات واضح تحت الهيدر مباشرة بشكل فيسبوك: أيقونات فقط بدون
+// تسميات مرئية (التسمية وصف للأيقونة)، ستة تبويبات بعرض متساوٍ بدون
+// تمرير أفقي، والنشط أزرق مع خط أزرق أسفله. باراميترات الشارات بعد go
 // حتى لا ينكسر الاستدعاء الموضعي الحالي PremiumBottomNav(tab, ::navigate)؛
-// مرّرهما بالاسم لتوافق الاستدعاء؛ شارة غير المقروء على تبويب
-// الإشعارات تحت، وشارة طلبات الصداقة على تبويب الأصدقاء. قيمة current غير
-// الموجودة في التبويبات (مثل "ريلز" فوق الريلز) تعني ببساطة لا تبويب نشطًا.
+// مرّرها بالاسم: طلبات الصداقة على الأصدقاء، وغير المقروء على الرسائل
+// والإشعارات. قيمة current غير الموجودة في التبويبات (مثل "ريلز" فوق
+// الريلز أو "القرآن" من القائمة) تعني ببساطة لا تبويب نشطًا.
 @Composable
-internal fun PremiumBottomNav(current: String, go: (String) -> Unit, unreadNotifications: Int = 0, friendRequests: Int = 0) {
+internal fun PremiumBottomNav(current: String, go: (String) -> Unit, unreadNotifications: Int = 0, friendRequests: Int = 0, unreadMessages: Int = 0) {
     Column(Modifier.fillMaxWidth().background(PremiumPanel)) {
         Row(
             Modifier.fillMaxWidth().height(50.dp),
@@ -236,6 +238,7 @@ internal fun PremiumBottomNav(current: String, go: (String) -> Unit, unreadNotif
                         )
                         val badgeCount = when (name) {
                             "الأصدقاء" -> friendRequests
+                            "الرسائل" -> unreadMessages
                             "الإشعارات" -> unreadNotifications
                             else -> 0
                         }
@@ -450,5 +453,96 @@ internal fun StoryRing(label: String, url: String, isAdd: Boolean, diameter: Int
         }
         Spacer(Modifier.height(5.dp))
         Text(label, color = PremiumGoldLight, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** وقت المنشور النسبي بالعربية لبطاقة فيسبوك؛ فارغ عند غياب وقت حقيقي. */
+internal fun attaPostTimeAr(createdAt: Long, now: Long = System.currentTimeMillis()): String {
+    if (createdAt <= 0L) return ""
+    val diff = (now - createdAt).coerceAtLeast(0L)
+    val minutes = diff / 60_000L
+    val hours = minutes / 60L
+    val days = hours / 24L
+    return when {
+        minutes < 1L -> "الآن"
+        minutes < 60L -> "منذ $minutes دقيقة"
+        hours < 24L -> "منذ $hours ساعة"
+        days < 7L -> "منذ $days يوم"
+        else -> java.text.SimpleDateFormat("d MMMM", java.util.Locale("ar")).format(java.util.Date(createdAt))
+    }
+}
+
+/**
+ * بطاقة قصة كبيرة أفقية التمرير بشكل فيسبوك (112×200): إنشاء قصة بصورة
+ * المستخدم وزر + أزرق، أو قصة صديق بغلافها وصورته واسمه، أو بطاقة حالة
+ * نصية حقيقية عند غياب الوسائط. لا بطاقة موسيقى: لا حقل موسيقى في بيانات
+ * القصص الحالية، فلا نخترع زرًا أو محتوى وهميًا.
+ */
+@Composable
+internal fun PremiumStoryCard(
+    label: String,
+    coverUrl: String,
+    avatarUrl: String,
+    isCreate: Boolean = false,
+    statusText: String = "",
+    onClick: () -> Unit
+) {
+    Box(
+        Modifier.width(112.dp).height(200.dp)
+            .shadow(1.dp, RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (isCreate) PremiumPanel else PremiumGold)
+            .clickable(onClick = onClick)
+    ) {
+        if (isCreate) {
+            if (coverUrl.isNotBlank()) {
+                ProfileMediaImage(coverUrl, label, Modifier.fillMaxWidth().height(154.dp),
+                    contentScale = ContentScale.Crop, profile = true)
+            } else {
+                AttaBlueLogo(Modifier.fillMaxWidth().height(154.dp),
+                    contentDescription = label, contentScale = ContentScale.Crop)
+            }
+            Box(
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 30.dp)
+                    .size(40.dp).clip(CircleShape).background(PremiumGold)
+                    .border(4.dp, PremiumPanel, CircleShape),
+                contentAlignment = Alignment.Center
+            ) { SiteIcon("plus", size = 22.dp, tint = Color.White, contentDescription = "إنشاء قصة") }
+            Text("إنشاء قصة", color = PremiumGoldLight, fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold, maxLines = 1,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp))
+        } else {
+            when {
+                coverUrl.isNotBlank() && !coverUrl.contains(".mp4", ignoreCase = true) ->
+                    ProfileMediaImage(coverUrl, label, Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop)
+                coverUrl.isNotBlank() ->
+                    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                        SiteIcon("video", size = 40.dp, tint = Color.White, contentDescription = label)
+                    }
+                statusText.isNotBlank() ->
+                    Text(statusText, color = Color.White, fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold, maxLines = 6,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.align(Alignment.Center).padding(10.dp))
+                avatarUrl.isNotBlank() ->
+                    ProfileMediaImage(avatarUrl, label, Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop, profile = true)
+                else -> AttaBlueLogo(Modifier.fillMaxSize(),
+                    contentDescription = label, contentScale = ContentScale.Crop)
+            }
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(64.dp)
+                .background(Color.Black.copy(alpha = 0.28f)))
+            if (avatarUrl.isNotBlank()) {
+                ProfileMediaImage(avatarUrl, label,
+                    Modifier.align(Alignment.TopStart).padding(8.dp).size(40.dp)
+                        .border(4.dp, PremiumGold, CircleShape).clip(CircleShape),
+                    contentScale = ContentScale.Crop, profile = true)
+            }
+            Text(label, color = Color.White, fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold, maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.BottomStart).padding(9.dp))
+        }
     }
 }
