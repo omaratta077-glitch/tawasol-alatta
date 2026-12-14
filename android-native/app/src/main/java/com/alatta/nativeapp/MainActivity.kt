@@ -3796,7 +3796,6 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                             textStyle = androidx.compose.ui.text.TextStyle(fontSize = AttaSizes.inputFontSize),
                                             placeholder = { Text(AttaLocale.tr("بم تفكر؟"), color = Muted, fontSize = AttaSizes.inputPlaceholderFontSize) },
                                             minLines = 1, shape = RoundedCornerShape(AttaSizes.capsuleRadius),
-                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                                             colors = OutlinedTextFieldDefaults.colors(
                                                 focusedContainerColor = Black, unfocusedContainerColor = Black,
                                                 focusedTextColor = White, unfocusedTextColor = White,
