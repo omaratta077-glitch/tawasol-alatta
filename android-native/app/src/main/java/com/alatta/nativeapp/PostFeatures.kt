@@ -557,7 +557,7 @@ internal fun AttaPollCard(
                         if (votingId == option.id.toString()) {
                             CircularProgressIndicator(
                                 color = AttaBlue, strokeWidth = 2.dp,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(AttaSizes.iconInline)
                             )
                         }
                         if (mine) Text("✓ صوتك", color = AttaBlueDark, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -672,9 +672,10 @@ internal fun AttaPollComposerDialog(
                     onValueChange = { question = it.take(280); failure = "" },
                     label = { Text("سؤال الاستطلاع") },
                     placeholder = { Text("ما رأيك في…؟", color = AttaMuted) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = AttaSizes.fieldMinHeight),
                     colors = fieldColors,
-                    shape = RoundedCornerShape(12.dp)
+                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = AttaSizes.inputFontSize),
+                    shape = RoundedCornerShape(AttaSizes.fieldRadius)
                 )
                 options.forEachIndexed { index, option ->
                     Row(
@@ -687,9 +688,10 @@ internal fun AttaPollComposerDialog(
                             onValueChange = { options[index] = it.take(80); failure = "" },
                             label = { Text("الخيار ${index + 1}") },
                             singleLine = true,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).heightIn(min = AttaSizes.fieldMinHeight),
                             colors = fieldColors,
-                            shape = RoundedCornerShape(12.dp)
+                            textStyle = androidx.compose.ui.text.TextStyle(fontSize = AttaSizes.inputFontSize),
+                            shape = RoundedCornerShape(AttaSizes.fieldRadius)
                         )
                         if (options.size > 2) {
                             TextButton(onClick = { options.removeAt(index) }) {
@@ -738,8 +740,8 @@ internal fun AttaPollComposerDialog(
                         colors = ButtonDefaults.buttonColors(
                             containerColor = AttaBlue, contentColor = Color.White
                         ),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f).height(46.dp)
+                        shape = RoundedCornerShape(AttaSizes.buttonRadius),
+                        modifier = Modifier.weight(1f).height(AttaSizes.dialogButtonHeight)
                     ) {
                         Text(
                             if (initial == null) "إضافة الاستطلاع" else "حفظ الاستطلاع",
@@ -830,7 +832,8 @@ internal fun AttaEditPostDialog(
                     placeholder = { Text("اكتب نص المنشور…", color = AttaMuted) },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
                     colors = attaFieldColors(),
-                    shape = RoundedCornerShape(12.dp),
+                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = AttaSizes.inputFontSize),
+                    shape = RoundedCornerShape(AttaSizes.fieldRadius),
                     enabled = !saving
                 )
                 if (failure.isNotEmpty()) Text(failure, color = AttaError, fontSize = 13.sp)
@@ -866,13 +869,13 @@ internal fun AttaEditPostDialog(
                         colors = ButtonDefaults.buttonColors(
                             containerColor = AttaBlue, contentColor = Color.White
                         ),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f).height(46.dp)
+                        shape = RoundedCornerShape(AttaSizes.buttonRadius),
+                        modifier = Modifier.weight(1f).height(AttaSizes.dialogButtonHeight)
                     ) {
                         if (saving) {
                             CircularProgressIndicator(
                                 color = Color.White, strokeWidth = 2.dp,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(AttaSizes.iconInline)
                             )
                             Spacer(Modifier.width(8.dp))
                         }
@@ -1080,7 +1083,7 @@ internal fun AttaScheduledPostsDialog(
                     Row(verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CircularProgressIndicator(color = AttaBlue, strokeWidth = 2.dp,
-                            modifier = Modifier.size(18.dp))
+                            modifier = Modifier.size(AttaSizes.iconInline))
                         Text("جارٍ تحميل المنشورات المجدولة…", color = AttaMuted, fontSize = 13.sp)
                     }
                 }
@@ -1137,7 +1140,7 @@ internal fun AttaScheduledPostsDialog(
                             ) {
                                 if (cancellingId == post.id) {
                                     CircularProgressIndicator(color = AttaError, strokeWidth = 2.dp,
-                                        modifier = Modifier.size(16.dp))
+                                        modifier = Modifier.size(AttaSizes.iconSmall))
                                     Spacer(Modifier.width(6.dp))
                                 }
                                 Text("إلغاء الجدولة", color = AttaError, fontWeight = FontWeight.Bold)

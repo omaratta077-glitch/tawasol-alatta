@@ -1202,3 +1202,428 @@ body #appView .reference-post-meta .globe-inline svg{width:13px!important;height
 html.atta-dark body #appView .composer-photo-btn:hover,
 html.atta-dark body #appView .post-close-btn:hover{background:#3A3B3C!important}
 html.atta-dark body #appView .post-close-btn{color:#B0B3B8!important}
+
+/* =====================================================================
+   AL-ATTA — طبقة توحيد المقاسات ومنع تكرار الأيقونات (طلب عمر:
+   «نفس حجم البكسل لكل ايقونه وعدم تكرار الايقونات وحجم المدخلات حجم كل شي»).
+   آخر طبقة في آخر ملف محمّل، بخصوصية أعلى (html body) لتتغلب على التشتت
+   السابق في style.css / facebook-theme.css / الستايلات المدمجة في index.html،
+   في النهاري والليلي معًا (المقاسات لا تتغير بالوضع).
+   لا تمس: ترتيب الرئيسية، وسائط المنشور، فيديو 85%، هوية AL-ATTA الزرقاء.
+   ===================================================================== */
+:root{
+  --atta-icon:24px;          /* أيقونة أساسية: هيدر/تبويب/سكة/زر دائري/قائمة/دردشة/ريلز */
+  --atta-icon-sm:20px;       /* أيقونة داخل زر مكتوب: تفاعل منشور/أدوات/إرسال/نشر */
+  --atta-icon-lg:28px;       /* أيقونة بطاقة قائمة/شبكة أقسام */
+  --atta-icon-xs:16px;       /* أيقونة مدمجة صغيرة: مسح بحث/شارة نوع */
+  --atta-circle:40px;        /* حاوية الزر الدائري */
+  --atta-circle-reels:44px;  /* دائرة تفاعل الريلز العمودية */
+  --atta-circle-call:56px;   /* أزرار شاشة المكالمة */
+  --atta-header-h:56px;
+  --atta-tab-h:50px;
+  --atta-rail-h:48px;
+  --atta-avatar:40px;        /* منشور/منشئ/قصة/ريلز/رأس رسائل */
+  --atta-avatar-sm:32px;     /* تعليق */
+  --atta-avatar-lg:56px;     /* صف محادثة/إشعار/قائمة/جهة اتصال */
+  --atta-badge-h:18px;
+  --atta-presence:14px;
+  --atta-input-h:44px;       /* كل المدخلات داخل التطبيق */
+  --atta-input-h-lg:48px;    /* مدخلات الدخول/التسجيل فقط */
+  --atta-btn-h:40px;         /* زر عادي */
+  --atta-btn-h-lg:44px;      /* زر أساسي: نشر/إرسال/بحث/تعليق */
+  --atta-radius:8px;
+  --atta-radius-lg:12px;
+  --atta-pill:999px;
+  --atta-font:15px;
+  --atta-font-sm:13px;
+  --atta-gap:8px;
+  --atta-card-pad:12px;
+}
+
+/* ---------- 1) منع التكرار: كل وظيفة مرة واحدة في الشاشة ---------- */
+/* شريط سفلي قديم يكرر التبويبات (رئيسية/رسائل/قائمة) — مخفي دائمًا،
+   يبقى في DOM فقط لأن app.js يبدّل كلاس active عليه. */
+html body #appView .bottom-nav,html body #appView .premium-nav{display:none!important}
+/* شريط بحث ثانٍ فوق الرئيسية يكرر بحث الهيدر */
+html body #appView #nativeSearchBar{display:none!important}
+/* مكالمات صوت/فيديو مكررة في شريط كتابة الدردشة — تبقى في رأس المحادثة فقط */
+html body #appView #messagesPage .composer-call-actions{display:none!important}
+/* بطاقتا «القصص» و«القنوات» تذهبان لنفس وجهة الرئيسية/الرياضة الموجودتين */
+html body #appView #morePage [data-menu-search^="القصص"],
+html body #appView #morePage [data-menu-search^="القنوات"]{display:none!important}
+@media(max-width:999px){
+  /* الهاتف: التبويبات+الهيدر يوفران رسائل/أصدقاء/إشعارات/يوتيوب/بحث،
+     فلا تتكرر كبطاقات داخل القائمة ولا كدعوة أصدقاء */
+  html body #appView #morePage [data-web-go="messagesPage"],
+  html body #appView #morePage [data-web-go="friendsPage"],
+  html body #appView #morePage [data-web-go="notificationsPage"],
+  html body #appView #morePage [data-web-go="youtubePage"],
+  html body #appView #morePage [data-web-go="searchPage"]{display:none!important}
+}
+@media(min-width:1000px){
+  /* الكمبيوتر: السكة+بحث الهيدر يوفران رسائل/إشعارات/محفوظات/بحث/خروج،
+     فلا تتكرر داخل القائمة؛ أصدقاء/يوتيوب تبقى لأنها ليست في السكة.
+     وبحث السكة يكرر كبسولة بحث الهيدر فيُخفى. */
+  html body #appView #morePage [data-web-go="messagesPage"],
+  html body #appView #morePage [data-web-go="notificationsPage"],
+  html body #appView #morePage [data-web-go="savedPage"],
+  html body #appView #morePage [data-web-go="searchPage"],
+  html body #appView #morePage #webLogout,
+  html body #appView .desktop-rail [data-page="searchPage"]{display:none!important}
+}
+
+/* ---------- 2) الهيدر والتبويبات والسكة: أيقونة واحدة 24px ---------- */
+html body #appView .reference-header-inner{height:var(--atta-header-h)!important;min-height:var(--atta-header-h)!important;gap:var(--atta-gap)!important}
+html body #appView .header-icon-btn{
+  width:var(--atta-circle)!important;height:var(--atta-circle)!important;
+  min-width:var(--atta-circle)!important;flex:0 0 var(--atta-circle)!important;
+  display:grid!important;place-items:center!important;border-radius:50%!important;padding:0!important}
+html body #appView .header-icon-btn .atta-icon,html body #appView .header-icon-btn svg,
+html body #appView .fb-lite-tab .atta-icon,html body #appView .fb-lite-tab svg,
+html body #appView .rail-btn .atta-icon,html body #appView .rail-btn svg{
+  width:var(--atta-icon)!important;height:var(--atta-icon)!important;flex:0 0 auto!important}
+html body #appView .fb-lite-tabs{height:var(--atta-tab-h)!important}
+html body #appView .fb-lite-tab{height:var(--atta-tab-h)!important;min-height:var(--atta-tab-h)!important;padding:0!important}
+html body #appView .rail-btn{min-height:var(--atta-rail-h)!important;gap:12px!important;padding:0 12px!important;font-size:var(--atta-font)!important;border-radius:var(--atta-radius)!important}
+html body #appView #headerSearchBtn{height:var(--atta-circle)!important;border-radius:var(--atta-pill)!important;padding:0 14px!important;font-size:var(--atta-font)!important}
+html body #appView #headerSearchBtn .atta-icon,html body #appView #headerSearchBtn svg{
+  width:var(--atta-icon-sm)!important;height:var(--atta-icon-sm)!important;flex:0 0 auto!important}
+
+/* ---------- 3) كل زر دائري: حاوية 40px وأيقونة 24px ---------- */
+html body #appView .fb-lite-menu-search,
+html body #appView #messagesPage .inbox-gear,
+html body #appView #messagesPage .chat-call-btn,
+html body #appView #messagesPage .mobile-chat-back,
+html body #appView .post-menu-btn,
+html body #appView .post-close-btn,
+html body #appView .composer-photo-btn,
+html body #appView .profile-avatar-edit,
+html body .story-close,
+html body .post-interactions-title button{
+  width:var(--atta-circle)!important;height:var(--atta-circle)!important;
+  min-width:var(--atta-circle)!important;flex:0 0 var(--atta-circle)!important;
+  display:grid!important;place-items:center!important;border-radius:50%!important;padding:0!important}
+html body #appView .fb-lite-menu-search .atta-icon,html body #appView .fb-lite-menu-search svg,
+html body #appView #messagesPage .inbox-gear .atta-icon,html body #appView #messagesPage .inbox-gear svg,
+html body #appView #messagesPage .chat-call-btn .atta-icon,html body #appView #messagesPage .chat-call-btn svg,
+html body #appView #messagesPage .mobile-chat-back .atta-icon,html body #appView #messagesPage .mobile-chat-back svg,
+html body #appView .post-menu-btn .atta-icon,html body #appView .post-menu-btn svg,
+html body #appView .post-close-btn .atta-icon,html body #appView .post-close-btn svg,
+html body #appView .composer-photo-btn .atta-icon,html body #appView .composer-photo-btn svg,
+html body #appView .profile-avatar-edit .atta-icon,html body #appView .profile-avatar-edit svg{
+  width:var(--atta-icon)!important;height:var(--atta-icon)!important}
+/* أزرار مدمجة داخل حقل بحث: 32/16 بسياقها الصغير */
+html body #appView #menuSearchClearBtn{width:32px!important;height:32px!important;flex:0 0 32px!important;border-radius:50%!important}
+html body #appView #menuSearchClearBtn .atta-icon,html body #appView #menuSearchClearBtn svg{
+  width:var(--atta-icon-xs)!important;height:var(--atta-icon-xs)!important}
+
+/* ---------- 4) تفاعل المنشور وأدوات الإنشاء: أيقونة 20px وارتفاع 44px ---------- */
+html body #appView .fb-lite-action-btn,html body #appView .reference-tool-btn{
+  height:var(--atta-btn-h-lg)!important;min-height:var(--atta-btn-h-lg)!important;
+  gap:6px!important;padding:0 4px!important;font-size:14px!important;font-weight:600!important;border-radius:var(--atta-radius)!important}
+html body #appView .fb-lite-action-btn .atta-icon,html body #appView .fb-lite-action-btn svg,
+html body #appView .reference-tool-btn .atta-icon,html body #appView .reference-tool-btn svg{
+  width:var(--atta-icon-sm)!important;height:var(--atta-icon-sm)!important;flex:0 0 auto!important}
+html body #appView .fb-lite-post-counts{font-size:var(--atta-font-sm)!important;min-height:36px!important;padding:4px 12px!important}
+html body #appView .fb-lite-reaction-count-icon{width:18px!important;height:18px!important}
+html body #appView .fb-lite-reaction-count-icon .atta-icon,html body #appView .fb-lite-reaction-count-icon svg{width:12px!important;height:12px!important}
+
+/* ---------- 5) القائمة: بطاقة 88px وأيقونة 28px، صف قائمة أيقونة 24px ---------- */
+html body #appView .fb-lite-shortcuts{gap:10px!important;padding:0 12px 12px!important}
+html body #appView .fb-lite-shortcuts button.fb-menu-card{
+  height:88px!important;min-height:88px!important;padding:14px!important;gap:10px!important;border-radius:var(--atta-radius)!important}
+html body #appView .fb-lite-shortcuts .atta-icon,html body #appView .fb-lite-shortcuts svg{
+  width:var(--atta-icon-lg)!important;height:var(--atta-icon-lg)!important}
+html body #appView .fb-lite-shortcuts button.fb-menu-card .atta-theme-glyph{font-size:var(--atta-icon-lg)!important;line-height:1!important}
+html body #appView .fb-lite-shortcuts strong{font-size:var(--atta-font)!important;font-weight:600!important}
+html body #appView .fb-lite-menu-list .native-button{min-height:52px!important;padding:8px 14px!important;gap:12px!important;font-size:var(--atta-font)!important}
+html body #appView .fb-lite-menu-list .atta-icon,html body #appView .fb-lite-menu-list svg{
+  width:var(--atta-icon)!important;height:var(--atta-icon)!important;flex:0 0 auto!important}
+html body #appView .fb-menu-invite-icon{width:48px!important;height:48px!important;flex:0 0 48px!important;border-radius:50%!important}
+html body #appView .fb-menu-invite-icon .atta-icon,html body #appView .fb-menu-invite-icon svg{
+  width:var(--atta-icon)!important;height:var(--atta-icon)!important}
+html body #appView .fb-lite-menu-profile>.atta-icon-slot .atta-icon,
+html body #appView .fb-menu-invite>.atta-icon-slot .atta-icon{
+  width:var(--atta-icon-sm)!important;height:var(--atta-icon-sm)!important}
+html body #appView .page-title h2,html body #appView .fb-lite-menu-head h2{font-size:24px!important;line-height:1.3!important}
+
+/* ---------- 6) الدردشة: أزرار كتابة 40/24 وإرسال 44 ---------- */
+html body #appView #messagesPage .chat-attach-btn,html body #appView #messagesPage .chat-image-btn{
+  width:var(--atta-circle)!important;height:var(--atta-circle)!important;min-width:var(--atta-circle)!important;
+  flex:0 0 var(--atta-circle)!important;display:grid!important;place-items:center!important;
+  border-radius:50%!important;padding:0!important;gap:0!important}
+html body #appView #messagesPage .chat-attach-btn .atta-icon,html body #appView #messagesPage .chat-attach-btn svg,
+html body #appView #messagesPage .chat-image-btn .atta-icon,html body #appView #messagesPage .chat-image-btn svg{
+  width:var(--atta-icon)!important;height:var(--atta-icon)!important}
+html body #appView #messagesPage .chat-image-btn span:not(.atta-icon):not(.atta-icon-slot){display:none!important}
+html body #appView #messagesPage #sendBtn{
+  height:var(--atta-btn-h-lg)!important;min-height:var(--atta-btn-h-lg)!important;
+  padding:0 16px!important;border-radius:var(--atta-pill)!important;font-size:var(--atta-font)!important;gap:6px!important}
+html body #appView #messagesPage #sendBtn .atta-icon,html body #appView #messagesPage #sendBtn svg{
+  width:var(--atta-icon-sm)!important;height:var(--atta-icon-sm)!important}
+html body #appView #messagesPage .chat-topbar{min-height:var(--atta-header-h)!important;padding:8px 12px!important;gap:var(--atta-gap)!important}
+html body #appView #messagesPage .side-tab{min-height:var(--atta-btn-h-lg)!important;padding:0 6px!important;font-size:var(--atta-font)!important}
+html body #appView #messagesPage .bubble{font-size:var(--atta-font)!important;line-height:1.45!important;padding:8px 12px!important;border-radius:18px!important}
+
+/* ---------- 7) الريلز: علوي 40/24، تفاعل عمودي 44/24 (الموضع كما هو) ---------- */
+html body .post-media-close,html body .post-media-mute,html body .post-media-pip,
+html body .post-media-nav,html body .post-media-head-btn{
+  width:var(--atta-circle)!important;height:var(--atta-circle)!important;flex:0 0 var(--atta-circle)!important;border-radius:50%!important}
+html body .post-media-close svg,html body .post-media-mute svg,html body .post-media-pip svg,
+html body .post-media-nav svg,html body .post-media-head-btn svg,
+html body .post-media-rail-circle svg{
+  width:var(--atta-icon)!important;height:var(--atta-icon)!important}
+html body .post-media-rail-circle{width:var(--atta-circle-reels)!important;height:var(--atta-circle-reels)!important;border-radius:50%!important}
+html body .post-media-avatar,html body .post-media-my-avatar{
+  width:var(--atta-avatar)!important;height:var(--atta-avatar)!important;flex:0 0 var(--atta-avatar)!important;border-radius:50%!important}
+html body .post-media-count{font-size:12px!important;min-height:14px!important}
+@media(max-height:520px){
+  html body .post-media-rail-circle{width:var(--atta-circle)!important;height:var(--atta-circle)!important}
+}
+
+/* ---------- 8) شاشة المكالمة: دائرة 56 وأيقونة 24 للكل بما فيه الإنهاء ---------- */
+html body .round-icon{width:var(--atta-circle-call)!important;height:var(--atta-circle-call)!important;border-radius:50%!important}
+html body .round-icon .atta-icon,html body .round-icon.atta-icon-slot .atta-icon,
+html body .hangup-round .round-icon .atta-icon{
+  width:var(--atta-icon)!important;height:var(--atta-icon)!important}
+html body .call-top-btn{min-height:var(--atta-btn-h)!important;padding:0 14px!important;border-radius:var(--atta-pill)!important;font-size:14px!important}
+html body .call-top-btn .atta-icon{width:var(--atta-icon-sm)!important;height:var(--atta-icon-sm)!important}
+
+/* ---------- 9) الصور الرمزية: 40 / 32 تعليق / 56 صفوف ---------- */
+html body #appView .reference-post-head .avatar,html body #appView .post-head .avatar,
+html body #appView .reference-composer-avatar,html body #appView .profile-post-head img,
+html body #appView .fb-lite-story-avatar,html body #appView .fb-lite-create-story .story-add-circle,
+html body #appView #messagesPage .inbox-profile .avatar,
+html body .post-interaction-profile img{
+  width:var(--atta-avatar)!important;height:var(--atta-avatar)!important;
+  flex:0 0 var(--atta-avatar)!important;border-radius:50%!important;object-fit:cover!important}
+html body #appView .comment-avatar{
+  width:var(--atta-avatar-sm)!important;height:var(--atta-avatar-sm)!important;
+  flex:0 0 var(--atta-avatar-sm)!important;border-radius:50%!important;object-fit:cover!important}
+html body #appView #messagesPage .msgr-avatar,html body #appView #messagesPage .msgr-avatar-wrap,
+html body #appView .notification-avatar-wrap,html body #appView .notification-avatar-wrap img,
+html body #appView .fb-lite-menu-profile img,html body #appView .chat-contact-avatar{
+  width:var(--atta-avatar-lg)!important;height:var(--atta-avatar-lg)!important;
+  flex:0 0 var(--atta-avatar-lg)!important;border-radius:50%!important;object-fit:cover!important}
+html body #appView #messagesPage .msgr-row{gap:12px!important;padding:8px!important;border-radius:var(--atta-radius-lg)!important}
+html body #appView #messagesPage .msgr-name{font-size:16px!important}
+html body #appView #messagesPage .msgr-preview{font-size:14px!important}
+
+/* ---------- 10) الشارات ونقاط الحضور: شارة 18 وخط 11، حضور 14 ---------- */
+html body #appView .fb-lite-tab-badge,html body #appView .rail-badge,
+html body #appView .header-mini-badge,html body #appView .gold-badge,
+html body #appView #messagesPage .msgr-badge{
+  min-width:var(--atta-badge-h)!important;height:var(--atta-badge-h)!important;
+  padding:0 5px!important;border-radius:var(--atta-pill)!important;box-sizing:border-box!important;
+  font-size:11px!important;font-weight:700!important;line-height:var(--atta-badge-h)!important;text-align:center!important}
+html body #appView #messagesPage .msgr-presence,html body #appView #messagesPage .msgr-story-presence,
+html body #appView .presence-dot,html body #appView .notification-unread-dot{
+  width:var(--atta-presence)!important;height:var(--atta-presence)!important;flex:0 0 var(--atta-presence)!important;border-radius:50%!important}
+html body #appView .notification-type-badge{width:24px!important;height:24px!important;border-radius:50%!important}
+html body #appView .notification-type-badge .atta-icon,html body #appView .notification-type-badge svg{
+  width:14px!important;height:14px!important}
+
+/* ---------- 11) المدخلات: ارتفاع 44 وحشوة وخط وزوايا واحدة ---------- */
+html body #appView input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]),
+html body #appView select,html body .fb-dialog-input{
+  height:var(--atta-input-h)!important;min-height:var(--atta-input-h)!important;box-sizing:border-box!important;
+  padding:0 14px!important;border-radius:var(--atta-radius)!important;
+  font-size:var(--atta-font)!important;line-height:1.4!important}
+html body #appView textarea{
+  min-height:var(--atta-input-h)!important;box-sizing:border-box!important;
+  padding:11px 14px!important;border-radius:var(--atta-radius-lg)!important;
+  font-size:var(--atta-font)!important;line-height:1.45!important}
+/* كبسولات: بحث/تعليق/رسالة/«بم تفكر؟» نفس الارتفاع والحشوة والخط */
+html body #appView .search-box input,html body #appView .comment-compose input,
+html body #appView .reply-compose input,html body #appView #messagesPage #messageInput,
+html body #appView #postText,html body .post-interactions-compose input{
+  height:var(--atta-input-h)!important;min-height:var(--atta-input-h)!important;
+  padding:0 14px!important;border-radius:var(--atta-pill)!important;font-size:var(--atta-font)!important}
+html body #appView #postText{max-height:var(--atta-input-h)!important;resize:none!important;line-height:var(--atta-input-h)!important}
+/* حقل داخل كبسولة بحث جاهزة: الكبسولة نفسها 44 والحقل يملؤها */
+html body #appView #messagesPage .inbox-search,html body #appView .fb-menu-search-row{
+  min-height:var(--atta-input-h)!important;height:var(--atta-input-h)!important;
+  border-radius:var(--atta-pill)!important;padding:0 8px 0 14px!important;box-sizing:border-box!important}
+html body #appView #messagesPage .inbox-search input,html body #appView .fb-menu-search-row input{
+  height:100%!important;min-height:0!important;padding:0!important;border-radius:0!important;font-size:var(--atta-font)!important}
+html body #appView #messagesPage .inbox-search .atta-icon,html body #appView .fb-menu-search-row .atta-icon,
+html body #appView #messagesPage .inbox-search svg,html body #appView .fb-menu-search-row svg{
+  width:var(--atta-icon-sm)!important;height:var(--atta-icon-sm)!important;flex:0 0 auto!important}
+html body #appView input[type="checkbox"],html body #appView input[type="radio"]{
+  width:18px!important;height:18px!important;flex:0 0 18px!important}
+/* دخول/تسجيل: سياق واحد أكبر قليلًا 48 للمدخل والزر معًا */
+html body #authView .atta-login-card input,html body #authView .atta-login-card select{
+  height:var(--atta-input-h-lg)!important;min-height:var(--atta-input-h-lg)!important;box-sizing:border-box!important;
+  padding:0 14px!important;border-radius:10px!important;font-size:16px!important}
+html body #authView .atta-login-button,html body #authView .atta-create-button{
+  height:var(--atta-input-h-lg)!important;min-height:var(--atta-input-h-lg)!important;
+  border-radius:10px!important;font-size:16px!important;font-weight:700!important}
+
+/* ---------- 12) الأزرار والبطاقات والخطوط ---------- */
+html body #appView .native-button,html body #appView .dark-outline,html body #appView .dark-mini,
+html body #appView .gold-mini,html body #appView .gold-action,html body #appView .small-btn,
+html body #appView .person-actions button,html body #appView .user-search-actions button,
+html body #appView .reference-suggestion-row .reference-friend-btn,
+html body #appView .profile-main-actions>button,html body #appView .profile-photo-actions button,
+html body #appView .page-title button,html body #appView .friends-find-btn,
+html body .fb-dialog-actions button,html body .fb-dialog-chip{
+  min-height:var(--atta-btn-h)!important;height:var(--atta-btn-h)!important;box-sizing:border-box!important;
+  padding:0 14px!important;border-radius:var(--atta-radius)!important;
+  font-size:var(--atta-font)!important;font-weight:600!important;gap:6px!important}
+html body #appView .reference-publish-btn,html body #appView .search-box button,
+html body #appView .comment-compose button,html body #appView .reply-compose button,
+html body .post-interactions-compose button,html body #appView .rail-primary-btn{
+  min-height:var(--atta-btn-h-lg)!important;height:var(--atta-btn-h-lg)!important;box-sizing:border-box!important;
+  padding:0 16px!important;border-radius:var(--atta-radius)!important;
+  font-size:var(--atta-font)!important;font-weight:700!important;gap:6px!important}
+html body #appView .reference-publish-btn .atta-icon,html body #appView .reference-publish-btn svg,
+html body #appView .rail-primary-btn .atta-icon,html body #appView .rail-primary-btn svg,
+html body #appView .friends-find-btn .atta-icon,html body #appView .friends-find-btn svg,
+html body #appView .profile-main-actions>button .atta-icon,html body #appView .profile-main-actions>button svg{
+  width:var(--atta-icon-sm)!important;height:var(--atta-icon-sm)!important;flex:0 0 auto!important}
+html body #appView .atta-search-filter,html body #appView .atta-collection-chip{
+  min-height:36px!important;height:36px!important;padding:0 14px!important;
+  border-radius:var(--atta-pill)!important;font-size:14px!important;font-weight:600!important}
+html body #appView .reference-post-text,html body #appView .post-text,html body #appView .profile-post-text{
+  font-size:var(--atta-font)!important;line-height:1.5!important}
+html body #appView .reference-post-meta strong{font-size:var(--atta-font)!important}
+html body #appView .reference-post-meta small{font-size:var(--atta-font-sm)!important}
+html body #appView .comment-bubble{font-size:var(--atta-font)!important;line-height:1.45!important;padding:8px 12px!important;border-radius:18px!important}
+html body #appView .fb-lite-menu-profile,html body #appView .fb-menu-invite,
+html body #appView .person-card,html body #appView .friend-card,
+html body #appView .user-search-card,html body #appView .reference-suggestion-row,
+html body #appView .fb-lite-menu-list,html body #appView .profile-edit-grid,
+html body #appView .friend-section{border-radius:var(--atta-radius)!important}
+html body #appView .fb-lite-menu-profile,html body #appView .fb-menu-invite{padding:var(--atta-card-pad)!important;gap:12px!important}
+
+/* ---------- 13) الليلي: نفس المقاسات، أسطح دائرية/مدخلات داكنة فقط ---------- */
+html.atta-dark body #appView .header-icon-btn,html.atta-dark body #appView .fb-lite-menu-search,
+html.atta-dark body #appView #messagesPage .inbox-gear,html.atta-dark body #appView .profile-avatar-edit{
+  background:#3A3B3C!important;color:#E4E6EB!important}
+html.atta-dark body #appView #messagesPage .inbox-search,html.atta-dark body #appView .fb-menu-search-row{
+  background:#3A3B3C!important;color:#B0B3B8!important}
+html.atta-dark body #appView #messagesPage .inbox-search input,
+html.atta-dark body #appView .fb-menu-search-row input{background:transparent!important;color:#E4E6EB!important}
+/* زر بجانب مدخل في نفس الصف = نفس ارتفاع المدخل 44 */
+html body #appView .native-toolbar .native-button,html body .fb-dialog-actions button{
+  height:var(--atta-btn-h-lg)!important;min-height:var(--atta-btn-h-lg)!important}
+
+/* =====================================================================
+   AL-ATTA — مطابقة مقاسات فيسبوك نفسها (لقطات عمر الأربع: ماسنجر، ريلز،
+   رئيسية، قائمة). عمر: «اقصد نفسها اللي في الفيس بوك مقارنه بينهم مش بين
+   بعض» — أي كل عنصر بمقاسه في فيسبوك، لا مقاسًا واحدًا لكل الأيقونات.
+   هذه الطبقة فوق طبقة التوحيد السابقة: تعدّل فقط ما يختلف بوضوح عن
+   فيسبوك، وتبقى قيم التوحيد لما لا مقابل له في اللقطات (سكة الكمبيوتر،
+   المدخلات، الأزرار، المكالمات). لا تمس: منع تكرار الأيقونات، ترتيب
+   الرئيسية، وسائط المنشور/فيديو 85%، الوظائف، ألوان الوضع الليلي
+   (المقاسات واحدة في النهاري والليلي).
+   فيسبوك مقابل عندنا بعد هذه الطبقة (px):
+   هيدر: دائرة 40/أيقونة 22/اسم أزرق ~28  =  40/22/28
+   تبويبات: أيقونة 26/ارتفاع 52           =  26/52
+   «بم تفكر؟»: كبسولة 44/صورة 40/صورة-أيقونة 28 = 44/40/28
+   قصص: بطاقة 112×200                     =  112×200
+   منشور: صورة مؤلف 44/اسم 17/نص 16      =  44/17/16
+   دردشة: عنوان 28/دوائر قصص 60/صورة 56/اسم 17/آخر رسالة 15/زر + 56
+                                           =  28/60/56/17/15/56
+   ريلز: شريط عمودي ~32 بلا دوائر ضخمة/عدّاد 14/عنوان 24/علوي 28
+                                           =  32 في دائرة لمس 40 شفافة/14/24/28
+   قائمة: عنوان 28/بروفايل 56/بطاقة ~84/أيقونة 32/خط 16
+                                           =  28/56/84/32/16
+   ===================================================================== */
+
+/* ---------- هيدر: دائرة 40 وأيقونة 22 واسم أزرق كبير 28 ---------- */
+html body #appView .header-icon-btn{
+  width:40px!important;height:40px!important;min-width:40px!important;flex:0 0 40px!important}
+html body #appView .header-icon-btn .atta-icon,html body #appView .header-icon-btn svg{
+  width:22px!important;height:22px!important}
+html body #appView .fb-lite-wordmark{font-size:28px!important;color:#1877F2!important}
+
+/* ---------- تبويبات الهاتف: أيقونة 26 وارتفاع 52 ---------- */
+@media(max-width:999px){
+  html body #appView .fb-lite-tabs{height:52px!important}
+  html body #appView .fb-lite-tab{height:52px!important;min-height:52px!important}
+  html body #appView .fb-lite-tab .atta-icon,html body #appView .fb-lite-tab svg{
+    width:26px!important;height:26px!important}
+  html body #appView .fb-lite-tab-badge{top:5px!important;inset-inline-end:calc(50% - 23px)!important}
+  /* الهيدر الكلي = صف علوي 56 + تبويبات 52 */
+  html body #appView[data-page]:not([data-page="__fb_lite_none__"]) .premium-header,
+  html body #appView[data-page]:not([data-page="__fb_lite_none__"]) .mobile-header{
+    min-height:calc(108px + env(safe-area-inset-top,0px))!important}
+}
+
+/* ---------- رئيسية: «بم تفكر؟» كبسولة 44 وصورة 40 وأيقونة صورة 28 ---------- */
+html body #appView #postText{
+  height:44px!important;min-height:44px!important;max-height:44px!important;
+  border-radius:999px!important;font-size:16px!important}
+html body #appView .reference-composer-avatar{
+  width:40px!important;height:40px!important;flex:0 0 40px!important;border-radius:50%!important}
+@media(max-width:999px){
+  html body #appView .composer-photo-btn .atta-icon,
+  html body #appView .composer-photo-btn svg{width:28px!important;height:28px!important}
+}
+
+/* ---------- قصص الرئيسية: بطاقة 112×200 كما في فيسبوك ---------- */
+html body #appView .fb-lite-story-card,
+html body #appView #storiesStrip .fb-lite-story-card{
+  flex:0 0 112px!important;width:112px!important;height:200px!important;border-radius:12px!important}
+html body #appView .fb-lite-story-avatar{width:40px!important;height:40px!important}
+
+/* ---------- منشور (هاتف): صورة مؤلف 44 واسم 17 ونص 16 ---------- */
+@media(max-width:999px){
+  html body #appView .reference-post-head .avatar,html body #appView .post-head .avatar,
+  html body #appView .profile-post-head img{
+    width:44px!important;height:44px!important;flex:0 0 44px!important;border-radius:50%!important}
+  html body #appView .reference-post-meta strong{font-size:17px!important;font-weight:700!important}
+  html body #appView .reference-post-text,html body #appView .post-text,
+  html body #appView .profile-post-text{font-size:16px!important;line-height:1.5!important}
+}
+
+/* ---------- دردشة ماسنجر: عنوان 28، دوائر قصص 60، صورة 56،
+   اسم 17، آخر رسالة 15، زر + عائم 56 ---------- */
+html body #appView #messagesPage .inbox-head h2{font-size:28px!important;font-weight:800!important}
+html body #appView #messagesPage .msgr-story{flex:0 0 64px!important;width:64px!important}
+html body #appView #messagesPage .msgr-story-ring{width:60px!important;height:60px!important}
+html body #appView #messagesPage .msgr-story small{max-width:64px!important}
+html body #appView #messagesPage .msgr-avatar,html body #appView #messagesPage .msgr-avatar-wrap{
+  width:56px!important;height:56px!important;flex:0 0 56px!important}
+html body #appView #messagesPage .msgr-name{font-size:17px!important}
+html body #appView #messagesPage .msgr-preview{font-size:15px!important}
+html body #appView #messagesPage .inbox-fab{width:56px!important;height:56px!important}
+html body #appView #messagesPage .inbox-fab .atta-icon,
+html body #appView #messagesPage .inbox-fab svg{width:28px!important;height:28px!important}
+
+/* ---------- ريلز: عنوان 24، أيقونات علوية 28، شريط عمودي أيقونة 32
+   بلا دوائر ضخمة (دائرة لمس 40 شفافة فقط)، عدّاد 14 ---------- */
+html body .post-media-reels-title{font-size:24px!important;font-weight:800!important}
+html body .post-media-close,html body .post-media-mute,html body .post-media-pip,
+html body .post-media-head-btn{width:40px!important;height:40px!important;flex:0 0 40px!important}
+html body .post-media-close svg,html body .post-media-mute svg,html body .post-media-pip svg,
+html body .post-media-head-btn svg{width:28px!important;height:28px!important}
+html body .post-media-mute.is-muted::after{width:27px!important}
+html body .post-media-rail-circle{
+  width:40px!important;height:40px!important;border-radius:50%!important;
+  background:transparent!important;backdrop-filter:none!important}
+html body .post-media-rail-circle svg{
+  width:32px!important;height:32px!important;
+  filter:drop-shadow(0 1px 4px rgba(0,0,0,.75))!important}
+html body .post-media-rail-btn.active .post-media-rail-circle{
+  background:#1877F2!important;color:#fff!important}
+html body .post-media-count{font-size:14px!important;font-weight:600!important;min-height:17px!important}
+@media(max-height:520px){
+  html body .post-media-rail-circle{width:36px!important;height:36px!important}
+  html body .post-media-rail-circle svg{width:28px!important;height:28px!important}
+}
+
+/* ---------- قائمة: عنوان 28، بروفايل 56، بطاقة 84 وأيقونة 32 وخط 16 ---------- */
+html body #appView .fb-lite-menu-head h2{font-size:28px!important;font-weight:800!important;line-height:1.3!important}
+html body #appView .fb-lite-menu-search .atta-icon,
+html body #appView .fb-lite-menu-search svg{width:22px!important;height:22px!important}
+html body #appView .fb-lite-menu-profile img{
+  width:56px!important;height:56px!important;flex:0 0 56px!important;border-radius:50%!important}
+html body #appView .fb-lite-shortcuts button.fb-menu-card{
+  height:84px!important;min-height:84px!important}
+html body #appView .fb-lite-shortcuts .atta-icon,html body #appView .fb-lite-shortcuts svg{
+  width:32px!important;height:32px!important}
+html body #appView .fb-lite-shortcuts button.fb-menu-card .atta-theme-glyph{
+  font-size:32px!important;line-height:1!important}
+html body #appView .fb-lite-shortcuts strong{font-size:16px!important;font-weight:600!important}

@@ -6048,7 +6048,7 @@ export default {
       return Response.json({
         ok:true,
         app:"AL-ATTA",
-        version:"V14.06-Chat"
+        version:"V14.07-Sizes"
       });
     }
 

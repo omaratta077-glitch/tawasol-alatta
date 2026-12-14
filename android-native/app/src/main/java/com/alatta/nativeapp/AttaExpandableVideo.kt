@@ -684,20 +684,16 @@ internal fun AttaPostMediaViewer(
                         if (loadInteractions != null && sendComment != null) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier.clickable { sheet = "comments" }) {
-                                Box(Modifier.size(44.dp).clip(RoundedCornerShape(50))
-                                    .background(Color(0xAA080808))
-                                    .border(1.dp, PremiumGold, RoundedCornerShape(50)),
+                                Box(Modifier.size(AttaSizes.reelsRailButton),
                                     contentAlignment = Alignment.Center) {
-                                    SiteIcon("message-circle", size = 23.dp, tint = Color.White)
+                                    SiteIcon("message-circle", size = AttaSizes.iconReelsRail, tint = Color.White)
                                 }
-                                Text(comments.toString(), color = Color.White, fontSize = 13.sp,
+                                Text(comments.toString(), color = Color.White, fontSize = AttaSizes.reelsCountFont,
                                     fontWeight = FontWeight.SemiBold)
                             }
                         }
                         if (onShare != null) {
-                            Box(Modifier.size(44.dp).clip(RoundedCornerShape(50))
-                                .background(Color(0xAA080808))
-                                .border(1.dp, PremiumGold, RoundedCornerShape(50))
+                            Box(Modifier.size(AttaSizes.reelsRailButton)
                                 .clickable {
                                     scope.launch {
                                         try { onShare(id) }
@@ -707,7 +703,7 @@ internal fun AttaPostMediaViewer(
                                         }
                                     }
                                 }, contentAlignment = Alignment.Center) {
-                                SiteIcon("send", size = 24.dp, tint = Color.White)
+                                SiteIcon("send", size = AttaSizes.iconReelsRail, tint = Color.White)
                             }
                         }
                     }

@@ -126,11 +126,11 @@ internal fun AttaThemeToggleRow(dark: Boolean, onToggle: (Boolean) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(
-            Modifier.size(40.dp).clip(CircleShape).background(attaCircleColor),
+            Modifier.size(AttaSizes.circleButton).clip(CircleShape).background(attaCircleColor),
             contentAlignment = Alignment.Center
         ) {
             // أيقونة موجودة أصلًا (قمر/شمس غير موجودتين في أيقونات الموقع).
-            SiteIcon("globe", size = 22.dp, tint = attaTextColor)
+            SiteIcon("globe", size = AttaSizes.iconMenuEntry, tint = attaTextColor)
         }
         Column(Modifier.weight(1f)) {
             Text("الوضع الليلي", color = attaTextColor, fontSize = 15.sp, fontWeight = FontWeight.Medium)
@@ -325,7 +325,7 @@ internal fun AttaSavedCollectionsBar(
                 fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)
             )
             TextButton(onClick = onCreate) {
-                SiteIcon("plus", size = 17.dp, tint = attaBlue)
+                SiteIcon("plus", size = AttaSizes.iconInline, tint = attaBlue)
                 Spacer(Modifier.width(4.dp))
                 Text("مجموعة جديدة", color = attaBlue, fontSize = 13.sp)
             }
@@ -382,8 +382,9 @@ internal fun AttaCreateCollectionDialog(onDismiss: () -> Unit, onCreate: (String
                 onValueChange = { name = it.take(60) },
                 label = { Text("اسم المجموعة", color = attaMutedColor) },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = AttaSizes.fieldMinHeight),
+                textStyle = androidx.compose.ui.text.TextStyle(fontSize = AttaSizes.inputFontSize),
+                shape = RoundedCornerShape(AttaSizes.fieldRadius),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = attaTextColor, unfocusedTextColor = attaTextColor,
                     cursorColor = attaBlue, focusedBorderColor = attaBlue,
@@ -444,13 +445,13 @@ private fun AttaCollectionChoiceRow(label: String, selected: Boolean, onClick: (
             .padding(horizontal = 10.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        SiteIcon("bookmark", size = 19.dp, tint = if (selected) attaBlue else attaMutedColor)
+        SiteIcon("bookmark", size = AttaSizes.iconInline, tint = if (selected) attaBlue else attaMutedColor)
         Spacer(Modifier.width(10.dp))
         Text(
             label, color = attaTextColor, fontSize = 15.sp, modifier = Modifier.weight(1f),
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
         )
-        if (selected) SiteIcon("check", size = 19.dp, tint = attaBlue)
+        if (selected) SiteIcon("check", size = AttaSizes.iconInline, tint = attaBlue)
     }
 }
 
@@ -570,7 +571,7 @@ internal fun AttaNotificationPrefsDialog(
                     modifier = Modifier.weight(1f)
                 )
                 if (saving) CircularProgressIndicator(
-                    color = attaBlue, strokeWidth = 2.dp, modifier = Modifier.size(18.dp)
+                    color = attaBlue, strokeWidth = 2.dp, modifier = Modifier.size(AttaSizes.iconInline)
                 )
             }
         },
@@ -636,8 +637,9 @@ internal fun AttaNotificationPrefsDialog(
                             onValueChange = { muteInput = it.take(40) },
                             label = { Text("اسم المستخدم @", color = attaMutedColor) },
                             singleLine = true,
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = AttaSizes.fieldMinHeight),
+                            textStyle = androidx.compose.ui.text.TextStyle(fontSize = AttaSizes.inputFontSize),
+                            shape = RoundedCornerShape(AttaSizes.fieldRadius),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = attaTextColor, unfocusedTextColor = attaTextColor,
                                 cursorColor = attaBlue, focusedBorderColor = attaBlue,
@@ -666,7 +668,7 @@ internal fun AttaNotificationPrefsDialog(
                                 Modifier.fillMaxWidth().padding(vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                SiteIcon("user", size = 19.dp, tint = attaMutedColor)
+                                SiteIcon("user", size = AttaSizes.iconInline, tint = attaMutedColor)
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     "@$username", color = attaTextColor, fontSize = 14.sp,

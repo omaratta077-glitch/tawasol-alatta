@@ -600,7 +600,7 @@ internal fun AttaFreshReelsViewer(
                     if(name.isNotBlank() || authorUsername.isNotBlank())Row(
                         horizontalArrangement=Arrangement.spacedBy(8.dp),
                         verticalAlignment=Alignment.CenterVertically){
-                        Box(Modifier.size(36.dp).clip(CircleShape)
+                        Box(Modifier.size(AttaSizes.avatarReelsAuthor).clip(CircleShape)
                             .background(Color(0xFF1877F2))
                             .border(1.5.dp,Color.White,CircleShape)
                             .then(if(authorUsername.isNotBlank())
@@ -644,7 +644,7 @@ internal fun AttaFreshReelsViewer(
                                     .padding(vertical=2.dp))
                     }
                 }
-                // Vertical action rail (like/comment/share, 42dp circles, counts
+                // Vertical action rail (like/comment/share, AttaSizes.reelsRailButton circles, counts
                 // underneath) at the top-left by Omar's explicit
                 // request («خلي الشريط فوق على اليسار»): AbsoluteAlignment
                 // so RTL never flips it, below the close button.
@@ -681,18 +681,18 @@ internal fun AttaFreshReelsViewer(
                     // في أقصى اليسار.
                     if(onSearch!=null)IconButton(
                         onClick={dismiss();onSearch()},
-                        modifier=Modifier.size(40.dp).background(Color(0x66000000),CircleShape)){
-                        SiteIcon("search",size=20.dp,tint=Color.White,
+                        modifier=Modifier.size(AttaSizes.circleButton).background(Color(0x66000000),CircleShape)){
+                        SiteIcon("search",size=AttaSizes.iconReelsTop,tint=Color.White,
                             contentDescription="بحث")
                     }
                     if(onCreate!=null)IconButton(
                         onClick={dismiss();onCreate()},
-                        modifier=Modifier.size(40.dp).background(Color(0x66000000),CircleShape)){
-                        SiteIcon("camera",size=20.dp,tint=Color.White,
+                        modifier=Modifier.size(AttaSizes.circleButton).background(Color(0x66000000),CircleShape)){
+                        SiteIcon("camera",size=AttaSizes.iconReelsTop,tint=Color.White,
                             contentDescription="إنشاء منشور أو ريلز")
                     }
                     if(onMyProfile!=null)Box(
-                        Modifier.size(40.dp).clip(CircleShape)
+                        Modifier.size(AttaSizes.circleButton).clip(CircleShape)
                             .background(Color(0x66000000))
                             .border(1.5.dp,Color.White,CircleShape)
                             .clickable{dismiss();onMyProfile()},
@@ -701,12 +701,12 @@ internal fun AttaFreshReelsViewer(
                             ProfileMediaImage(myAvatar,myName,
                                 Modifier.fillMaxSize().clip(CircleShape),
                                 profile=true)
-                        else SiteIcon("user",size=20.dp,tint=Color.White,
+                        else SiteIcon("user",size=AttaSizes.iconReelsTop,tint=Color.White,
                             contentDescription="بروفايلي")
                     }
                     IconButton(onClick=dismiss,
-                        modifier=Modifier.size(40.dp).background(Color(0x66000000),CircleShape)){
-                        SiteIcon("x",size=20.dp,tint=Color.White,
+                        modifier=Modifier.size(AttaSizes.circleButton).background(Color(0x66000000),CircleShape)){
+                        SiteIcon("x",size=AttaSizes.iconReelsTop,tint=Color.White,
                             contentDescription="إغلاق")
                     }
                 }
@@ -717,20 +717,20 @@ internal fun AttaFreshReelsViewer(
                     // العنوان أول عنصر في صف RTL = أقصى اليمين، والكتم
                     // وPiP إلى يساره.
                     if(!postVideo85)Text(AttaLocale.tr("ريلز"),color=Color.White,
-                        fontSize=22.sp,fontWeight=FontWeight.Bold,maxLines=1,
+                        fontSize=AttaSizes.reelsTitleFont,fontWeight=FontWeight.Bold,maxLines=1,
                         style=TextStyle(shadow=Shadow(Color.Black,Offset(0f,1f),4f)),
                         modifier=Modifier.padding(start=4.dp))
                     if(isUploaded || youtubeId!=null)
                         IconButton(onClick=enterPip,
-                            modifier=Modifier.size(40.dp).background(Color(0x66000000),CircleShape)){
-                            SiteIcon("pip",size=20.dp,tint=Color.White,
+                            modifier=Modifier.size(AttaSizes.circleButton).background(Color(0x66000000),CircleShape)){
+                            SiteIcon("pip",size=AttaSizes.iconReelsTop,tint=Color.White,
                                 contentDescription="تشغيل في نافذة عائمة")
                         }
                     if(isUploaded && player!=null)
                         IconButton(onClick={muted=!muted},
-                            modifier=Modifier.size(40.dp).background(Color(0x66000000),CircleShape)){
+                            modifier=Modifier.size(AttaSizes.circleButton).background(Color(0x66000000),CircleShape)){
                             SiteIcon(if(muted)"volume-off" else "volume",
-                                size=20.dp,tint=Color.White,
+                                size=AttaSizes.iconReelsTop,tint=Color.White,
                                 contentDescription=if(muted)"تشغيل الصوت" else "كتم الصوت")
                         }
                 }
@@ -852,16 +852,16 @@ private fun ReelRailAction(icon:String,count:Int?,tint:Color,description:String,
     enabled:Boolean=true,label:String?=null,onClick:()->Unit){
     Column(horizontalAlignment=Alignment.CenterHorizontally,
         verticalArrangement=Arrangement.spacedBy(2.dp)){
-        Box(Modifier.size(42.dp).clip(CircleShape)
-            .background(Color(0x66000000))
+        // أيقونة فيسبوك كبيرة بلا دائرة ضخمة؛ الصندوق هدف لمس فقط.
+        Box(Modifier.size(AttaSizes.reelsRailButton)
             .then(if(enabled)Modifier.clickable{onClick()} else Modifier.alpha(.5f)),
             contentAlignment=Alignment.Center){
-            SiteIcon(icon,size=23.dp,tint=tint,contentDescription=description)
+            SiteIcon(icon,size=AttaSizes.iconReelsRail,tint=tint,contentDescription=description)
         }
         // العدّاد تحت الأيقونة دائمًا؛ وعند غياب عدّاد (مشاركة بلا رقم)
         // تظهر التسمية بدل فراغ.
         if(count!=null || label!=null)Text(count?.toString() ?: label.orEmpty(),
-            color=Color.White,fontSize=11.sp,
+            color=Color.White,fontSize=AttaSizes.reelsCountFont,
             fontWeight=FontWeight.Bold,maxLines=1,
             style=TextStyle(shadow=Shadow(Color.Black,Offset(0f,1f),4f)))
     }

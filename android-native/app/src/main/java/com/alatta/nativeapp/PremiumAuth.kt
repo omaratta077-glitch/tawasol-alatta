@@ -34,24 +34,24 @@ private val AuthGreyButton = Color(0xFFE4E6EB) // زر ثانوي بنص أسا�
 internal fun PremiumAuthTextField(value: String, onChange: (String) -> Unit, hint: String, password: Boolean = false) {
     OutlinedTextField(
         value = value, onValueChange = onChange,
-        placeholder = { Text(AttaLocale.tr(hint), color = AuthMuted, fontSize = 14.sp, maxLines = 1) },
-        textStyle = androidx.compose.ui.text.TextStyle(color = AuthText, fontSize = 15.sp),
+        placeholder = { Text(AttaLocale.tr(hint), color = AuthMuted, fontSize = AttaSizes.inputPlaceholderFontSize, maxLines = 1) },
+        textStyle = androidx.compose.ui.text.TextStyle(color = AuthText, fontSize = AttaSizes.inputFontSize),
         visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-        singleLine = true, shape = RoundedCornerShape(14.dp),
+        singleLine = true, shape = RoundedCornerShape(AttaSizes.fieldRadius),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = AuthBlueDark, unfocusedBorderColor = AuthBorder,
             focusedContainerColor = AuthPanel, unfocusedContainerColor = AuthPanel,
             cursorColor = AuthBlueDark, focusedTextColor = AuthText, unfocusedTextColor = AuthText
         ),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)
+        modifier = Modifier.fillMaxWidth().heightIn(min = AttaSizes.fieldMinHeight)
     )
 }
 
 @Composable
 internal fun PremiumAuthPrimaryButton(label: String, enabled: Boolean, onClick: () -> Unit) {
     Button(onClick = onClick, enabled = enabled,
-        modifier = Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(18.dp)),
-        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth().height(AttaSizes.primaryButtonHeight).clip(RoundedCornerShape(AttaSizes.buttonRadius)),
+        shape = RoundedCornerShape(AttaSizes.buttonRadius),
         colors = ButtonDefaults.buttonColors(containerColor = AuthBlue, contentColor = Color.White,
             disabledContainerColor = AuthGreyButton, disabledContentColor = AuthMuted)
     ) { Text(AttaLocale.tr(label), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp) }
@@ -59,8 +59,8 @@ internal fun PremiumAuthPrimaryButton(label: String, enabled: Boolean, onClick: 
 
 @Composable
 internal fun PremiumAuthOutlineButton(label: String, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth().height(52.dp),
-        shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, AuthGreyButton),
+    OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth().height(AttaSizes.primaryButtonHeight),
+        shape = RoundedCornerShape(AttaSizes.buttonRadius), border = BorderStroke(1.dp, AuthGreyButton),
         colors = ButtonDefaults.outlinedButtonColors(containerColor = AuthGreyButton, contentColor = AuthText)) {
         Text(AttaLocale.tr(label), fontSize = 16.sp, fontWeight = FontWeight.Bold)
     }
@@ -73,8 +73,8 @@ internal fun PremiumGoogleButton(enabled: Boolean = true, label: String = "ال�
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 62.dp),
-        shape = RoundedCornerShape(25.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = AttaSizes.primaryButtonHeight),
+        shape = RoundedCornerShape(AttaSizes.buttonRadius),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
         border = BorderStroke(1.dp, AuthBorder),
         colors = ButtonDefaults.outlinedButtonColors(
@@ -82,10 +82,10 @@ internal fun PremiumGoogleButton(enabled: Boolean = true, label: String = "ال�
         )
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(28.dp).background(AuthPanel, CircleShape), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(AttaSizes.circleButton).background(AuthPanel, CircleShape), contentAlignment = Alignment.Center) {
                 Image(
                     painter = androidx.compose.ui.res.painterResource(R.drawable.google_g_mark),
-                    contentDescription = "Google", modifier = Modifier.size(22.dp)
+                    contentDescription = "Google", modifier = Modifier.size(AttaSizes.iconHeader)
                 )
             }
             Spacer(Modifier.width(9.dp))

@@ -56,7 +56,7 @@ internal fun SiteIcon(
     name: String,
     modifier: Modifier = Modifier,
     tint: Color = PremiumGold,
-    size: Dp = 24.dp,
+    size: Dp = AttaSizes.iconTab,
     contentDescription: String = name
 ) {
     val resId = when (name) {
@@ -121,9 +121,10 @@ internal fun SiteIcon(
 }
 
 // هيدر الرئيسية بشكل فيسبوك بلقطة عمر: AL-ATTA بالأزرق (لا facebook)
-// بجانب الشعار، وأزرار دائرية رمادية: إنشاء +، بحث، قائمة فقط.
-// الأصدقاء والرسائل والإشعارات في شريط التبويبات تحت الهيدر بشاراتها،
-// بلا أي تكرار لها في الهيدر العلوي.
+// بجانب الشعار، وزر دائري رمادي واحد فقط: بحث (إنشاء المنشور مرة
+// واحدة في كبسولة «بم تفكر؟»). القائمة
+// والأصدقاء والرسائل والإشعارات في شريط التبويبات تحت الهيدر بشاراتها؛
+// كل وظيفة مرة واحدة في الشاشة، بلا تكرار بين الهيدر والتبويبات.
 @Composable
 internal fun PremiumHeader(
     current: String,
@@ -131,7 +132,7 @@ internal fun PremiumHeader(
 ) {
     Column(Modifier.fillMaxWidth().background(PremiumPanel)) {
         Row(
-            Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp),
+            Modifier.fillMaxWidth().height(AttaSizes.headerHeight).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -141,11 +142,11 @@ internal fun PremiumHeader(
                 modifier = Modifier.clickable { onNavigate("الرئيسية") }
             ) {
                 AttaBlueLogo(
-                    Modifier.size(38.dp).clip(RoundedCornerShape(9.dp))
+                    Modifier.size(AttaSizes.circleButton).clip(RoundedCornerShape(9.dp))
                 )
                 Text(
                     "AL-ATTA", color = PremiumGold, fontWeight = FontWeight.Bold,
-                    fontSize = 26.sp, lineHeight = 28.sp, letterSpacing = (-0.5).sp,
+                    fontSize = AttaSizes.brandFontSize, lineHeight = 30.sp, letterSpacing = (-0.5).sp,
                     maxLines = 1, softWrap = false
                 )
             }
@@ -153,9 +154,7 @@ internal fun PremiumHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                PremiumTopItem("plus", "الرئيسية", "إنشاء منشور", onNavigate)
                 PremiumTopItem("search", "استكشاف", "بحث", onNavigate)
-                PremiumTopItem("menu", "القائمة", "القائمة", onNavigate)
             }
         }
         Box(Modifier.fillMaxWidth().height(0.5.dp).background(PremiumBorder))
@@ -165,12 +164,12 @@ internal fun PremiumHeader(
 @Composable
 private fun PremiumTopItem(name: String, destination: String, description: String, go: (String) -> Unit) {
     Box(
-        Modifier.size(36.dp).clip(CircleShape)
+        Modifier.size(AttaSizes.circleButton).clip(CircleShape)
             .background(PremiumCircleButton)
             .clickable { go(destination) },
         contentAlignment = Alignment.Center
     ) {
-        SiteIcon(name, tint = PremiumGoldLight, size = 20.dp, contentDescription = description)
+        SiteIcon(name, tint = PremiumGoldLight, size = AttaSizes.iconHeader, contentDescription = description)
     }
 }
 
@@ -178,15 +177,15 @@ private fun PremiumTopItem(name: String, destination: String, description: Strin
 internal fun PremiumSearchBar(onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 7.dp)
-            .height(40.dp)
-            .background(PremiumBackground, RoundedCornerShape(20.dp))
-            .clip(RoundedCornerShape(20.dp))
+            .height(AttaSizes.searchHeight)
+            .background(PremiumBackground, RoundedCornerShape(AttaSizes.searchRadius))
+            .clip(RoundedCornerShape(AttaSizes.searchRadius))
             .clickable(onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        SiteIcon("search", size = 20.dp, tint = PremiumMuted)
-        Text(AttaLocale.tr("ابحث عن الأشخاص أو المنشورات..."), color = PremiumMuted, fontSize = 12.sp,
+        SiteIcon("search", size = AttaSizes.iconInline, tint = PremiumMuted)
+        Text(AttaLocale.tr("ابحث عن الأشخاص أو المنشورات..."), color = PremiumMuted, fontSize = AttaSizes.inputPlaceholderFontSize,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -220,7 +219,7 @@ internal fun resolvedNativeDestination(destination: String) =
 internal fun PremiumBottomNav(current: String, go: (String) -> Unit, unreadNotifications: Int = 0, friendRequests: Int = 0, unreadMessages: Int = 0) {
     Column(Modifier.fillMaxWidth().background(PremiumPanel)) {
         Row(
-            Modifier.fillMaxWidth().height(50.dp),
+            Modifier.fillMaxWidth().height(AttaSizes.tabBarHeight),
             verticalAlignment = Alignment.CenterVertically
         ) {
             premiumBottomNavDestinations.forEach { (name, icon, label) ->
@@ -233,7 +232,7 @@ internal fun PremiumBottomNav(current: String, go: (String) -> Unit, unreadNotif
                         SiteIcon(
                             icon,
                             tint = if (selected) PremiumGold else PremiumMuted,
-                            size = 25.dp,
+                            size = AttaSizes.iconTab,
                             contentDescription = label
                         )
                         val badgeCount = when (name) {
@@ -246,14 +245,14 @@ internal fun PremiumBottomNav(current: String, go: (String) -> Unit, unreadNotif
                             Box(
                                 Modifier.align(Alignment.TopEnd)
                                     .offset(x = 12.dp, y = (-7).dp)
-                                    .sizeIn(minWidth = 18.dp, minHeight = 18.dp)
+                                    .sizeIn(minWidth = AttaSizes.badgeMinSize, minHeight = AttaSizes.badgeMinSize)
                                     .background(PremiumBadgeRed, CircleShape)
-                                    .padding(horizontal = 5.dp),
+                                    .padding(horizontal = AttaSizes.badgeHorizontalPadding),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     if (badgeCount > 99) "99+" else badgeCount.toString(),
-                                    fontSize = 10.sp, lineHeight = 11.sp, color = Color.White,
+                                    fontSize = AttaSizes.badgeFontSize, lineHeight = 12.sp, color = Color.White,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -277,7 +276,7 @@ internal fun PremiumBottomNav(current: String, go: (String) -> Unit, unreadNotif
 @Composable
 internal fun PremiumOutlineAction(icon: String, text: String, onClick: () -> Unit) {
     Row(
-        Modifier.height(37.dp)
+        Modifier.height(AttaSizes.inlineActionHeight)
             .border(.8.dp, PremiumBorder, RoundedCornerShape(8.dp))
             .background(PremiumPanel, RoundedCornerShape(8.dp))
             .clip(RoundedCornerShape(8.dp))
@@ -286,7 +285,7 @@ internal fun PremiumOutlineAction(icon: String, text: String, onClick: () -> Uni
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        SiteIcon(icon, size = 18.dp)
+        SiteIcon(icon, size = AttaSizes.iconInline)
         Text(AttaLocale.tr(text), fontSize = 11.sp, color = PremiumGoldLight, maxLines = 1)
     }
 }
@@ -294,12 +293,12 @@ internal fun PremiumOutlineAction(icon: String, text: String, onClick: () -> Uni
 @Composable
 internal fun PremiumPostAction(icon: String, label: String, color: Color = PremiumMuted, onClick: () -> Unit) {
     Row(
-        Modifier.height(42.dp).clickable(onClick = onClick).padding(horizontal = 5.dp),
+        Modifier.height(AttaSizes.postActionHeight).clickable(onClick = onClick).padding(horizontal = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        SiteIcon(icon, size = 21.dp, tint = color)
-        if (label.isNotEmpty()) Text(label, fontSize = 11.sp, maxLines = 1, color = color)
+        SiteIcon(icon, size = AttaSizes.iconPostAction, tint = color)
+        if (label.isNotEmpty()) Text(label, fontSize = 14.sp, maxLines = 1, color = color)
     }
 }
 
@@ -321,7 +320,7 @@ internal fun PremiumReactionAction(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        val reactionModifier = (if (vertical) Modifier.width(48.dp) else Modifier.height(44.dp))
+        val reactionModifier = (if (vertical) Modifier.width(AttaSizes.reelsRailButton) else Modifier.height(AttaSizes.postActionHeight))
                 .combinedClickable(
                     onClick = onLike,
                     onLongClick = { expanded = true },
@@ -339,9 +338,10 @@ internal fun PremiumReactionAction(
         }
         @Composable fun ReactionSymbol() {
             if (reactionGlyph.isNotBlank()) {
-                Text(reactionGlyph, fontSize = 21.sp)
+                Text(reactionGlyph, fontSize = if (vertical) 28.sp else 21.sp)
             } else {
-                SiteIcon(if (liked) "heart-filled" else "heart", size = 23.dp,
+                SiteIcon(if (liked) "heart-filled" else "heart",
+                    size = if (vertical) AttaSizes.iconReelsRail else AttaSizes.iconPostAction,
                     tint = when {
                         liked -> PremiumGold
                         vertical -> Color.White
@@ -356,16 +356,15 @@ internal fun PremiumReactionAction(
                     selectedReaction.isNotBlank() || liked -> PremiumGold
                     else -> PremiumMuted
                 },
-                fontSize = if (vertical) 13.sp else 12.sp,
+                fontSize = if (vertical) AttaSizes.reelsCountFont else 14.sp,
                 fontWeight = if (vertical) FontWeight.SemiBold else FontWeight.Normal,
-                modifier = Modifier.sizeIn(minWidth = 36.dp, minHeight = if (vertical) 20.dp else 44.dp)
+                modifier = Modifier.sizeIn(minWidth = 36.dp, minHeight = if (vertical) 20.dp else AttaSizes.postActionHeight)
                     .then(if (onShowPeople != null) Modifier.clickable(onClickLabel = "عرض أصحاب التفاعلات", onClick = onShowPeople) else Modifier)
                     .wrapContentHeight().padding(horizontal = 5.dp),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
-        if (vertical) Column(reactionModifier
-            .background(Color(0xAA080808), RoundedCornerShape(24.dp))
-            .border(1.dp, Color.White.copy(alpha = .35f), RoundedCornerShape(24.dp)).padding(vertical = 8.dp),
+        // عمودي = شريط ريلز فيسبوك: أيقونة كبيرة بلا دائرة/كبسولة ضخمة.
+        if (vertical) Column(reactionModifier.padding(vertical = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             ReactionSymbol(); ReactionCount()
         } else Row(reactionModifier, verticalAlignment = Alignment.CenterVertically,
@@ -420,15 +419,15 @@ internal fun attaCommentBottomClearance(): Dp {
 @Composable
 internal fun PremiumMenuEntry(icon: String, label: String, danger: Boolean = false, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(55.dp).clickable(onClick = onClick).padding(horizontal = 10.dp),
+        Modifier.fillMaxWidth().height(AttaSizes.menuEntryHeight).clickable(onClick = onClick).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(
-            Modifier.size(40.dp).clip(CircleShape).background(PremiumCircleButton),
+            Modifier.size(AttaSizes.circleButton).clip(CircleShape).background(PremiumCircleButton),
             contentAlignment = Alignment.Center
         ) {
-            SiteIcon(icon, size = 22.dp, tint = if (danger) PremiumBadgeRed else PremiumGoldLight)
+            SiteIcon(icon, size = AttaSizes.iconMenuEntry, tint = if (danger) PremiumBadgeRed else PremiumGoldLight)
         }
         Text(AttaLocale.tr(label), color = if (danger) PremiumBadgeRed else PremiumGoldLight,
             fontSize = 15.sp, fontWeight = FontWeight.Medium)
@@ -436,7 +435,8 @@ internal fun PremiumMenuEntry(icon: String, label: String, danger: Boolean = fal
 }
 
 @Composable
-internal fun StoryRing(label: String, url: String, isAdd: Boolean, diameter: Int = 62, onClick: () -> Unit) {
+// diameter الافتراضي = AttaSizes.avatarStory (60dp، دائرة قصة فيسبوك).
+internal fun StoryRing(label: String, url: String, isAdd: Boolean, diameter: Int = 60, onClick: () -> Unit) {
     Column(
         Modifier.width((diameter + 13).dp).clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -446,8 +446,8 @@ internal fun StoryRing(label: String, url: String, isAdd: Boolean, diameter: Int
             .padding(3.dp)
             .clip(CircleShape)
             .background(PremiumBackground), contentAlignment = Alignment.Center) {
-            if (isAdd) SiteIcon("plus", size = 28.dp)
-            else if (url.endsWith(".mp4", ignoreCase = true)) SiteIcon("video", size = 26.dp)
+            if (isAdd) SiteIcon("plus", size = AttaSizes.iconStoryAdd)
+            else if (url.endsWith(".mp4", ignoreCase = true)) SiteIcon("video", size = AttaSizes.iconStoryAdd)
             else if (url.isNotBlank()) ProfileMediaImage(url, label, Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop, profile = true)
             else AttaBlueLogo(Modifier.fillMaxSize().clip(CircleShape), contentDescription = label, contentScale = ContentScale.Crop)
         }
@@ -488,7 +488,7 @@ internal fun PremiumStoryCard(
     onClick: () -> Unit
 ) {
     Box(
-        Modifier.width(112.dp).height(200.dp)
+        Modifier.width(AttaSizes.storyCardWidth).height(AttaSizes.storyCardHeight)
             .shadow(1.dp, RoundedCornerShape(12.dp))
             .clip(RoundedCornerShape(12.dp))
             .background(if (isCreate) PremiumPanel else PremiumGold)
@@ -504,10 +504,10 @@ internal fun PremiumStoryCard(
             }
             Box(
                 Modifier.align(Alignment.BottomCenter).padding(bottom = 30.dp)
-                    .size(40.dp).clip(CircleShape).background(PremiumGold)
+                    .size(AttaSizes.circleButton).clip(CircleShape).background(PremiumGold)
                     .border(4.dp, PremiumPanel, CircleShape),
                 contentAlignment = Alignment.Center
-            ) { SiteIcon("plus", size = 22.dp, tint = Color.White, contentDescription = "إنشاء قصة") }
+            ) { SiteIcon("plus", size = AttaSizes.iconHeader, tint = Color.White, contentDescription = "إنشاء قصة") }
             Text("إنشاء قصة", color = PremiumGoldLight, fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold, maxLines = 1,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp))
@@ -535,7 +535,7 @@ internal fun PremiumStoryCard(
                 .background(Color.Black.copy(alpha = 0.28f)))
             if (avatarUrl.isNotBlank()) {
                 ProfileMediaImage(avatarUrl, label,
-                    Modifier.align(Alignment.TopStart).padding(8.dp).size(40.dp)
+                    Modifier.align(Alignment.TopStart).padding(8.dp).size(AttaSizes.avatarStoryCard)
                         .border(4.dp, PremiumGold, CircleShape).clip(CircleShape),
                     contentScale = ContentScale.Crop, profile = true)
             }

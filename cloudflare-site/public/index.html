@@ -39,7 +39,7 @@
 <link rel="apple-touch-icon" href="/brand/icon-192.png">
 <link rel="icon" href="/brand/icon-192.png" type="image/png">
 <script>try{if(localStorage.getItem("atta_theme")==="dark")document.documentElement.classList.add("atta-dark")}catch(e){}</script>
-<link rel="stylesheet" href="style.css?v=14.66">
+<link rel="stylesheet" href="style.css?v=14.67">
 
 
 <style id="atta-apk-download-button">
@@ -112,7 +112,7 @@
 <!-- تتبع واجهة الموقع PremiumChrome؛ لم يتغير مصدر Android. -->
 
 <link rel="stylesheet" href="native-parity.css?v=14.17">
-<link rel="stylesheet" href="facebook-theme.css?v=14.66">
+<link rel="stylesheet" href="facebook-theme.css?v=14.67">
 <style id="atta-friends-explore-mobile-fit">
 /* تصحيح مدمج للهواتف في الموقع فقط لقسمَي الأصدقاء والاستكشاف.
    يتجاوز أحجام الخط القديمة على الهاتف، 22-34px، من دون المساس بـAPK أو بقية الصفحات. */
@@ -320,7 +320,7 @@ html[lang="en"] #authView .atta-login-card select{text-align:left!important}
 html[lang="ar"] body,html[lang="ar"] #appView,html[lang="ar"] .atta-login-card{direction:rtl}
 .post-text,.reference-post-text,.chat-message-text,.comment-body,.hadith-text,.quran-content,.adhkar-text{unicode-bidi:plaintext}
 </style>
-<link rel="stylesheet" href="fb-lite.css?v=14.66">
+<link rel="stylesheet" href="fb-lite.css?v=14.67">
 <style id="atta-messenger-inbox">
 /* شاشة الرسائل بأسلوب ماسنجر: عمود القائمة فقط، هوية AL-ATTA الزرقاء، RTL. */
 body #appView #messagesPage .messages-layout{background:#fff!important}
@@ -535,7 +535,7 @@ html.atta-dark body #appView #messagesPage #newGroupBtn{background:rgba(45,136,2
       <div class="reference-header-actions">
         <button class="header-icon-btn" id="headerCreateBtn" type="button" aria-label="إنشاء منشور"><span data-atta-icon="plus"></span></button>
         <button class="header-icon-btn mobile-header-search-btn" id="mobileHeaderSearchBtn" aria-label="البحث"><span data-atta-icon="search"></span></button>
-        <button class="header-icon-btn" data-top-page="morePage" aria-label="القائمة"><span data-atta-icon="menu"></span></button>
+        <!-- لا زر قائمة هنا: القائمة مرة واحدة في تبويبات الهاتف وسكة الكمبيوتر (منع تكرار الأيقونات) -->
       </div>
 
       <button id="headerSearchBtn" class="reference-search" type="button">
@@ -1151,7 +1151,8 @@ html.atta-dark body #appView #messagesPage #newGroupBtn{background:rgba(45,136,2
 </section>
   </main>
 
-  <nav class="bottom-nav premium-nav" aria-label="التنقل بين صفحات التطبيق">
+  <!-- شريط سفلي قديم مكرر للتبويبات: مخفي دائمًا، يبقى فقط لتبديل active في app.js -->
+  <nav class="bottom-nav premium-nav" aria-label="التنقل بين صفحات التطبيق" hidden aria-hidden="true">
     <button class="nav-btn active" data-page="homePage" aria-label="الرئيسية"><span data-atta-icon="home"></span><span>الرئيسية</span></button>
     <button class="nav-btn" data-page="messagesPage" aria-label="الرسائل"><span data-atta-icon="message-circle"></span><span>الرسائل</span></button>
     <button class="nav-btn" data-page="profilePage" aria-label="الملف"><span data-atta-icon="user-round"></span><span>الملف</span></button>
@@ -1230,7 +1231,7 @@ html.atta-dark body #appView #messagesPage #newGroupBtn{background:rgba(45,136,2
 <script src="config.js?v=14.47"></script>
 <script src="icons.js?v=14.16"></script>
 <script src="i18n.js?v=1"></script>
-<script src="app.js?v=14.66"></script>
+<script src="app.js?v=14.67"></script>
 <script src="sports-browser-player.js?v=14.20" defer></script>
 <script src="ytv-web-launch.js?v=14.21" defer></script>
 <script src="web-modules.js?v=14.23" defer></script>

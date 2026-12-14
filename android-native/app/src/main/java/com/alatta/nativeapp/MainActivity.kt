@@ -134,13 +134,13 @@ private fun AttaCommentEntry(entry: JSONObject, nested: Boolean,
                                 .padding(start = if (nested) 28.dp else 0.dp),
                                 horizontalArrangement = Arrangement.Start,
                                 verticalAlignment = Alignment.Top) {
-                                Box(Modifier.size(if (nested) 33.dp else 40.dp)
+                                Box(Modifier.size(if (nested) AttaSizes.avatarReply else AttaSizes.avatarComment)
                                     .border(1.dp, Gold, CircleShape).clip(CircleShape)
                                     .clickable(enabled = !person.optBoolean("anonymous")) { if (author.isNotBlank()) onProfile(author) },
                                     contentAlignment = Alignment.Center) {
                                     val avatar = person.optString("avatar")
                                     if (avatar.isNotBlank()) ProfileMediaImage(avatar, name, Modifier.fillMaxSize(), profile = true)
-                                    else SiteIcon("user", size = 23.dp)
+                                    else SiteIcon("user", size = AttaSizes.iconHeader)
                                 }
                                 Spacer(Modifier.width(8.dp))
                                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
@@ -234,7 +234,7 @@ private fun AttaPostReactorsDialog(
                     Text(AttaLocale.tr("المعجبون والمتفاعلون"), color = GoldLight,
                         fontSize = 19.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f))
-                    TextButton(onClick = onClose) { SiteIcon("x", size = 23.dp) }
+                    TextButton(onClick = onClose) { SiteIcon("x", size = AttaSizes.iconHeader) }
                 }
                 HorizontalDivider(color = Border)
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(),
@@ -259,12 +259,12 @@ private fun AttaPostReactorsDialog(
                             }.padding(6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Box(Modifier.size(43.dp).clip(CircleShape)
+                            Box(Modifier.size(AttaSizes.avatarPost).clip(CircleShape)
                                 .border(.7.dp, Gold, CircleShape),
                                 contentAlignment = Alignment.Center) {
                                 if (person.optString("avatar").isNotBlank())
                                     ProfileMediaImage(person.optString("avatar"), label, Modifier.fillMaxSize(), profile = true)
-                                else SiteIcon("user", size = 23.dp)
+                                else SiteIcon("user", size = AttaSizes.iconHeader)
                             }
                             Text(label, Modifier.weight(1f), color = White,
                                 fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -376,7 +376,7 @@ private fun AttaRightAlignedComments(
                         fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),
                         textAlign = TextAlign.Center)
                     Text("${comments.size}", color = GoldLight, fontSize = 14.sp)
-                    TextButton(onClick = onClose) { SiteIcon("x", size = 22.dp) }
+                    TextButton(onClick = onClose) { SiteIcon("x", size = AttaSizes.iconHeader) }
                 }
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Gold)
                 if (failure.isNotBlank()) Text(failure, color = Color(0xFFE41E3F),
@@ -424,13 +424,14 @@ private fun AttaRightAlignedComments(
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(value = content, onValueChange = { content = it },
-                        placeholder = { Text(AttaLocale.tr("اكتب تعليقًا..."), color = Muted) },
-                        modifier = Modifier.weight(1f).focusRequester(commentFocusRequester), maxLines = 4,
+                        placeholder = { Text(AttaLocale.tr("اكتب تعليقًا..."), color = Muted, fontSize = AttaSizes.inputPlaceholderFontSize) },
+                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = AttaSizes.inputFontSize),
+                        modifier = Modifier.weight(1f).heightIn(min = AttaSizes.capsuleInputMinHeight).focusRequester(commentFocusRequester), maxLines = 4,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = White, unfocusedTextColor = White,
                             cursorColor = Gold, focusedBorderColor = Gold,
                             unfocusedBorderColor = Border),
-                        shape = RoundedCornerShape(22.dp))
+                        shape = RoundedCornerShape(AttaSizes.capsuleRadius))
                     Spacer(Modifier.width(8.dp))
                     TextButton(onClick = {
                         val message = content.trim()
@@ -446,8 +447,8 @@ private fun AttaRightAlignedComments(
                             finally { sending = false }
                         }
                     }, enabled = content.isNotBlank() && !sending,
-                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
-                        SiteIcon("send", size = 26.dp, tint = Gold)
+                        modifier = Modifier.sizeIn(minWidth = AttaSizes.chatComposerButton, minHeight = AttaSizes.chatComposerButton)) {
+                        SiteIcon("send", size = AttaSizes.iconChatComposer, tint = Gold)
                     }
                 }
             }
@@ -824,7 +825,7 @@ private fun SignupLegalConsent(
 }
 
 @Composable private fun GoldButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = enabled, colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.White), shape = RoundedCornerShape(12.dp), modifier = Modifier.shadow(2.dp, RoundedCornerShape(12.dp)).heightIn(min = 42.dp).clip(RoundedCornerShape(12.dp)).attaGoldShine(enabled)) {
+    Button(onClick = onClick, enabled = enabled, colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.White), shape = RoundedCornerShape(AttaSizes.buttonRadius), modifier = Modifier.shadow(2.dp, RoundedCornerShape(AttaSizes.buttonRadius)).heightIn(min = AttaSizes.inlineActionHeight).clip(RoundedCornerShape(AttaSizes.buttonRadius)).attaGoldShine(enabled)) {
         Text(AttaLocale.tr(text), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
     }
 }
@@ -837,7 +838,7 @@ private fun SignupLegalConsent(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 5.dp),
         shape = RoundedCornerShape(13.dp),
         modifier = Modifier
-            .heightIn(min = 36.dp).clip(RoundedCornerShape(13.dp)).attaGoldShine(enabled)) {
+            .heightIn(min = AttaSizes.chipHeight).clip(RoundedCornerShape(13.dp)).attaGoldShine(enabled)) {
         Text(AttaLocale.tr(label), fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
     }
 }
@@ -865,18 +866,18 @@ private data class AttaMenuCardSpec(
     danger: Boolean = false, onClick: () -> Unit
 ) {
     Column(
-        modifier.height(88.dp)
+        modifier.height(AttaSizes.menuCardHeight)
             .shadow(1.dp, RoundedCornerShape(8.dp))
             .background(Panel, RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
             .padding(14.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        SiteIcon(spec.icon, size = 29.dp, tint = spec.color)
+        SiteIcon(spec.icon, size = AttaSizes.iconMenuCard, tint = spec.color)
         Text(
             AttaLocale.tr(spec.label),
             color = if (danger) Color(0xFFE41E3F) else White,
-            fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+            fontSize = AttaSizes.menuCardFont, fontWeight = FontWeight.SemiBold,
             maxLines = 2, overflow = TextOverflow.Ellipsis
         )
     }
@@ -896,12 +897,12 @@ private data class AttaMenuCardSpec(
         if (profileMedia(avatar).isNotBlank()) {
             ProfileMediaImage(
                 value = avatar, description = name, profile = true,
-                modifier = Modifier.size(56.dp).clip(CircleShape),
+                modifier = Modifier.size(AttaSizes.avatarMenuProfile).clip(CircleShape),
                 contentScale = ContentScale.Crop
             )
         } else {
             Box(
-                Modifier.size(56.dp).background(Gold, CircleShape),
+                Modifier.size(AttaSizes.avatarMenuProfile).background(Gold, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Text(name.take(1), color = Color.White, fontSize = 22.sp,
@@ -913,7 +914,7 @@ private data class AttaMenuCardSpec(
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(AttaLocale.tr("عرض ملفك الشخصي"), color = Muted, fontSize = 13.sp)
         }
-        SiteIcon("chevron-left", size = 22.dp, tint = Muted)
+        SiteIcon("chevron-left", size = AttaSizes.iconMenuEntry, tint = Muted)
     }
 }
 
@@ -929,16 +930,16 @@ private data class AttaMenuCardSpec(
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(
-            Modifier.size(48.dp).background(attaBlueSoftColor, CircleShape),
+            Modifier.size(AttaSizes.circleButton).background(attaBlueSoftColor, CircleShape),
             contentAlignment = Alignment.Center
-        ) { SiteIcon("user-plus", size = 27.dp, tint = attaBlue) }
+        ) { SiteIcon("user-plus", size = AttaSizes.iconMenuEntry, tint = attaBlue) }
         Column(Modifier.weight(1f)) {
             Text(AttaLocale.tr("دعوة الأصدقاء"), color = White, fontSize = 16.sp,
                 fontWeight = FontWeight.Bold)
             Text(AttaLocale.tr("ابحث عن أشخاص قد تعرفهم وأضفهم"),
                 color = Muted, fontSize = 13.sp)
         }
-        SiteIcon("chevron-left", size = 22.dp, tint = Muted)
+        SiteIcon("chevron-left", size = AttaSizes.iconMenuEntry, tint = Muted)
     }
 }
 
@@ -956,12 +957,12 @@ private data class AttaMenuCardSpec(
 /** إجراء مُنشئ المنشورات بألوان أيقونات فيسبوك ونص ثانوي رمادي. */
 @Composable private fun ComposerAction(icon: String, text: String, iconColor: Color, onClick: () -> Unit) {
     Row(
-        Modifier.height(37.dp).clickable(onClick = onClick).padding(horizontal = 9.dp),
+        Modifier.height(AttaSizes.inlineActionHeight).clickable(onClick = onClick).padding(horizontal = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        SiteIcon(icon, size = 20.dp, tint = iconColor)
-        Text(AttaLocale.tr(text), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+        SiteIcon(icon, size = AttaSizes.iconComposerAction, tint = iconColor)
+        Text(AttaLocale.tr(text), fontSize = AttaSizes.composerActionFont, fontWeight = FontWeight.SemiBold,
             color = Muted, maxLines = 1)
     }
 }
@@ -1104,7 +1105,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
     }
 }
 
-/** صف بحث واحد بارتفاع 39dp مشترك بين عناوين الصفحات. */
+/** صف بحث واحد بارتفاع AttaSizes.searchHeight مشترك بين عناوين الصفحات. */
 @Composable private fun AttaCompactSearch(
     value: String,
     onValueChange: (String) -> Unit,
@@ -1119,32 +1120,32 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
         cursorBrush = androidx.compose.ui.graphics.SolidColor(Gold),
         keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onSearch() }),
-        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = White),
-        modifier = modifier.height(39.dp),
+        textStyle = androidx.compose.ui.text.TextStyle(fontSize = AttaSizes.inputFontSize, color = White),
+        modifier = modifier.height(AttaSizes.searchHeight),
         decorationBox = { innerTextField ->
             Row(
                 Modifier.fillMaxSize()
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(AttaSizes.searchRadius))
                     .background(Black)
-                    .border(1.dp, Color(0xFFE4E6EB), RoundedCornerShape(20.dp))
-                    .padding(start = 10.dp, end = 4.dp),
+                    .border(1.dp, Color(0xFFE4E6EB), RoundedCornerShape(AttaSizes.searchRadius))
+                    .padding(start = AttaSizes.inputHorizontalPadding, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (value.isBlank()) Text(hint, color = Muted, fontSize = 12.sp, maxLines = 1)
+                    if (value.isBlank()) Text(hint, color = Muted, fontSize = AttaSizes.inputPlaceholderFontSize, maxLines = 1)
                     innerTextField()
                 }
-                IconButton(onClick = onSearch, modifier = Modifier.size(32.dp)) {
-                    SiteIcon("search", tint = Muted, size = 18.dp)
+                IconButton(onClick = onSearch, modifier = Modifier.size(AttaSizes.circleButton)) {
+                    SiteIcon("search", tint = Muted, size = AttaSizes.iconInline)
                 }
             }
         }
     )
 }
 
-@Composable private fun Avatar(url: String, label: String, onClick: (() -> Unit)? = null) {
-    if (profileMedia(url).isNotBlank()) ProfileMediaImage(value = url, description = label, profile = true, modifier = Modifier.size(42.dp).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).border(1.dp, Gold, CircleShape).clip(CircleShape), contentScale = ContentScale.Crop)
-    else Box(Modifier.size(42.dp).background(Gold, CircleShape).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier), contentAlignment = Alignment.Center) { Text(label.take(1), color = Color.White, fontWeight = FontWeight.Bold) }
+@Composable private fun Avatar(url: String, label: String, size: androidx.compose.ui.unit.Dp = AttaSizes.avatarPost, onClick: (() -> Unit)? = null) {
+    if (profileMedia(url).isNotBlank()) ProfileMediaImage(value = url, description = label, profile = true, modifier = Modifier.size(size).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).border(1.dp, Gold, CircleShape).clip(CircleShape), contentScale = ContentScale.Crop)
+    else Box(Modifier.size(size).background(Gold, CircleShape).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier), contentAlignment = Alignment.Center) { Text(label.take(1), color = Color.White, fontWeight = FontWeight.Bold) }
 }
 
 @Composable private fun NativeApp() {
@@ -2502,7 +2503,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
         title = { Text(AttaLocale.tr("الإبلاغ عن محتوى أو حساب"), color = GoldLight) },
         text = { Column {
             Text(AttaLocale.tr("راجع سبب البلاغ. ستطّلع عليه الإدارة لاتخاذ الإجراء المناسب. لا تضع كلمات مرور أو بيانات خاصة."), color = White)
-            OutlinedTextField(reportReason, { reportReason = it.take(500) }, label = { Text(AttaLocale.tr("سبب الإبلاغ")) }, minLines = 3)
+            OutlinedTextField(reportReason, { reportReason = it.take(500) }, label = { Text(AttaLocale.tr("سبب الإبلاغ")) }, minLines = 3, shape = RoundedCornerShape(AttaSizes.fieldRadius), textStyle = androidx.compose.ui.text.TextStyle(fontSize = AttaSizes.inputFontSize), modifier = Modifier.fillMaxWidth().heightIn(min = AttaSizes.fieldMinHeight))
         } },
         confirmButton = { TextButton(enabled = !busy && reportReason.trim().length >= 3, onClick = { task {
             val result = post("/api/report", JSONObject().put("targetType", target.first).put("targetId", target.second).put("reason", reportReason.trim()))
@@ -2755,10 +2756,10 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                 OutlinedTextField(
                     value = storyText, onValueChange = { storyText = it },
                     label = { Text(AttaLocale.tr("اكتب قصتك"), color = Muted) },
-                    textStyle = androidx.compose.ui.text.TextStyle(color = White, fontSize = 18.sp),
+                    textStyle = androidx.compose.ui.text.TextStyle(color = White, fontSize = AttaSizes.inputFontSize),
                     minLines = 3,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = AttaSizes.fieldMinHeight),
+                    shape = RoundedCornerShape(AttaSizes.fieldRadius),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Gold, unfocusedBorderColor = Border,
                         focusedTextColor = White, unfocusedTextColor = White, cursorColor = Gold,
@@ -2910,7 +2911,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
         title = { Text(if (adminEditUser.isNotBlank()) "تعديل اسم الحساب" else "تعديل المنشور", color = GoldLight) },
         text = { OutlinedTextField(if (adminEditUser.isNotBlank()) adminEditUserName else adminEditPostText,
             { if (adminEditUser.isNotBlank()) adminEditUserName = it.take(60) else adminEditPostText = it.take(50000) },
-            modifier = Modifier.fillMaxWidth(), label = { Text(AttaLocale.tr("النص الجديد")) }) },
+            modifier = Modifier.fillMaxWidth().heightIn(min = AttaSizes.fieldMinHeight), shape = RoundedCornerShape(AttaSizes.fieldRadius), textStyle = androidx.compose.ui.text.TextStyle(fontSize = AttaSizes.inputFontSize), label = { Text(AttaLocale.tr("النص الجديد")) }) },
         confirmButton = { TextButton(onClick = {
             val username = adminEditUser; val id = adminEditPost; val name = adminEditUserName; val text = adminEditPostText
             adminEditUser = ""; adminEditPost = ""
@@ -3477,11 +3478,13 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                             OutlinedTextField(
                                 value = search,
                                 onValueChange = { search = it },
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 4.dp),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 4.dp)
+                                    .heightIn(min = AttaSizes.searchHeight),
                                 singleLine = true,
-                                placeholder = { Text(AttaLocale.tr("ابحث عن الأشخاص أو المنشورات..."), color = Muted) },
-                                leadingIcon = { SiteIcon("search", tint = GoldLight, size = 23.dp) },
-                                shape = RoundedCornerShape(22.dp),
+                                textStyle = androidx.compose.ui.text.TextStyle(fontSize = AttaSizes.inputFontSize),
+                                placeholder = { Text(AttaLocale.tr("ابحث عن الأشخاص أو المنشورات..."), color = Muted, fontSize = AttaSizes.inputPlaceholderFontSize) },
+                                leadingIcon = { SiteIcon("search", tint = GoldLight, size = AttaSizes.iconInline) },
+                                shape = RoundedCornerShape(AttaSizes.searchRadius),
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedTextColor = White, unfocusedTextColor = White,
                                     cursorColor = Gold, focusedBorderColor = Gold,
@@ -3785,13 +3788,15 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                     CardBox {
                                         Row(verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                            Avatar(myAvatar, displayName.ifBlank { myUsername }, onClick = { navigate("الملف") })
+                                            Avatar(myAvatar, displayName.ifBlank { myUsername }, size = AttaSizes.avatarComposer, onClick = { navigate("الملف") })
                                         // كبسولة «بم تفكر؟» رمادية بجانب صورة المستخدم، وزر النشر
                                         // داخلها؛ معالج التحميل والنشر الحالي دون تغيير.
                                         OutlinedTextField(draft, { draft = it },
-                                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                                            placeholder = { Text(AttaLocale.tr("بم تفكر؟"), color = Muted, fontSize = 14.sp) },
-                                            minLines = 1, shape = RoundedCornerShape(24.dp),
+                                            modifier = Modifier.weight(1f).heightIn(min = AttaSizes.capsuleInputMinHeight),
+                                            textStyle = androidx.compose.ui.text.TextStyle(fontSize = AttaSizes.inputFontSize),
+                                            placeholder = { Text(AttaLocale.tr("بم تفكر؟"), color = Muted, fontSize = AttaSizes.inputPlaceholderFontSize) },
+                                            minLines = 1, shape = RoundedCornerShape(AttaSizes.capsuleRadius),
+                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                                             colors = OutlinedTextFieldDefaults.colors(
                                                 focusedContainerColor = Black, unfocusedContainerColor = Black,
                                                 focusedTextColor = White, unfocusedTextColor = White,
@@ -3875,12 +3880,8 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                             }
                                         }
                                         })
-                                            // زر صورة أخضر في طرف كبسولة «بم تفكر؟» مثل فيسبوك؛
-                                            // يفتح منتقي الصور نفسه المستخدم في شريط الأدوات.
-                                            IconButton(onClick = { picker.launch("image/*") }) {
-                                                SiteIcon("image", size = 26.dp, tint = Color(0xFF45BD62),
-                                                    contentDescription = "إضافة صورة")
-                                            }
+                                            // لا زر صورة هنا: «صورة» في شريط أدوات المنشئ
+                                            // أسفل الكبسولة هي الوحيدة (بلا تكرار).
                                         }
                                         pickedUri?.let { Text("مرفق: ${it.lastPathSegment ?: "ملف"}", color = GoldLight, fontSize = 11.sp) }
                                         youtubePostDraftId.takeIf { it.isNotBlank() }?.let { videoId ->
@@ -4042,6 +4043,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                         Avatar(author.optString("avatar"), author.name(), onClick = { openPublicProfile(p.optString("author")) })
                                         Column(Modifier.weight(1f)) {
                                             Text(author.name().ifBlank { p.optString("author") }, color = GoldLight,
+                                                fontSize = AttaSizes.postAuthorNameFont,
                                                 fontWeight = FontWeight.Bold, modifier = Modifier.clickable { openPublicProfile(p.optString("author")) })
                                             Row(verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -4049,7 +4051,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                                 if (postTime.isNotBlank())
                                                     Text(postTime, color = Muted, fontSize = 12.sp, maxLines = 1)
                                                 Text("•", color = Muted, fontSize = 12.sp)
-                                                SiteIcon("globe", size = 13.dp, tint = Muted,
+                                                SiteIcon("globe", size = AttaSizes.iconSmall, tint = Muted,
                                                     contentDescription = "منشور عام")
                                                 Text(AttaLocale.tr("عام"), color = Muted, fontSize = 12.sp, maxLines = 1)
                                             }
@@ -4071,7 +4073,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                         }
                                         Box {
                                             IconButton(onClick = { postMenuExpanded = true }) {
-                                                SiteIcon("ellipsis", size = 24.dp, tint = Muted,
+                                                SiteIcon("ellipsis", size = AttaSizes.iconPostAction, tint = Muted,
                                                     contentDescription = "خيارات المنشور")
                                             }
                                             DropdownMenu(expanded = postMenuExpanded, onDismissRequest = { postMenuExpanded = false },
@@ -4533,9 +4535,9 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                             var menuSearchOpen by remember { mutableStateOf(false) }
                             fun matches(label: String, keywords: String = "") =
                                 attaMenuMatches(menuSearch, label, keywords)
+                            // بلا بطاقات رسائل/أصدقاء/إشعارات/يوتيوب: موجودة مرة واحدة
+                            // في شريط التبويبات الظاهر على شاشة القائمة نفسها.
                             val menuCards = listOf<Pair<AttaMenuCardSpec, () -> Unit>>(
-                                AttaMenuCardSpec("message-circle", "الرسائل", Color(0xFF1877F2), "محادثات messages") to { navigate("الرسائل") },
-                                AttaMenuCardSpec("users", "الأصدقاء", Color(0xFF0E9F6E), "طلبات الصداقة friends") to { navigate("الأصدقاء") },
                                 AttaMenuCardSpec("video", "ريلز", Color(0xFFE41E3F), "فيديو reels") to { navigate("ريلز") },
                                 AttaMenuCardSpec("bookmark", "العناصر المحفوظة", Color(0xFF7C3AED), "المحفوظات مجموعات المحفوظات saved collections") to { navigate("المحفوظات") },
                                 // القصص تعيش أعلى صندوق الرسائل في التطبيق.
@@ -4547,8 +4549,6 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                 // القنوات تبويب داخل شاشة الرياضة نفسها.
                                 AttaMenuCardSpec("monitor", "القنوات", Color(0xFFDC2626), "قناة بث مباشر channels") to { navigate("الرياضة") },
                                 AttaMenuCardSpec("users", "المجموعات", Color(0xFF2563EB), "مجموعة groups") to { navigate("المجموعات") },
-                                AttaMenuCardSpec("bell", "الإشعارات", Color(0xFFF59E0B), "تنبيهات notifications") to { navigate("الإشعارات") },
-                                AttaMenuCardSpec("youtube", "يوتيوب", Color(0xFFFF0000), "فيديو youtube") to { navigate("يوتيوب") },
                                 AttaMenuCardSpec("search", "الاستكشاف", Color(0xFF0891B2), "بحث explore") to { navigate("استكشاف") },
                                 AttaMenuCardSpec("lock", "الإعدادات", Color(0xFF65676B), "كلمة السر الحساب settings") to { navigate("الإعدادات") },
                                 AttaMenuCardSpec("globe", "الوضع الليلي", Color(0xFF7C3AED), "الوضع النهاري المظهر dark light") to {
@@ -4575,9 +4575,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                 add(Triple("أرشيف منشوراتي", "أرشيف archive") {
                                     PremiumMenuEntry("bookmark", "أرشيف منشوراتي") { navigate("أرشيفي") }
                                 })
-                                add(Triple("الملف الشخصي", "حسابي profile") {
-                                    PremiumMenuEntry("user", "الملف الشخصي") { navigate("الملف") }
-                                })
+                                // لا صف «الملف الشخصي» هنا: بطاقة البروفايل أعلى القائمة هي الوحيدة.
                                 add(Triple("ظهور المكالمة فوق التطبيقات", "مكالمة call overlay") {
                                     PremiumMenuEntry("phone", "ظهور المكالمة فوق التطبيقات") {
                                         runCatching { ctx.startActivity(CallWindow.settings(ctx)) }
@@ -4654,11 +4652,11 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                     ) {
                                         Text(
                                             AttaLocale.tr("القائمة"), color = White,
-                                            fontSize = 25.sp, fontWeight = FontWeight.Bold,
+                                            fontSize = AttaSizes.screenTitleFont, fontWeight = FontWeight.Bold,
                                             modifier = Modifier.weight(1f)
                                         )
                                         Box(
-                                            Modifier.size(40.dp).clip(CircleShape)
+                                            Modifier.size(AttaSizes.circleButton).clip(CircleShape)
                                                 .background(attaCircleColor)
                                                 .clickable {
                                                     menuSearchOpen = !menuSearchOpen
@@ -4668,28 +4666,29 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                                     contentDescription = AttaLocale.tr("بحث في القائمة")
                                                 },
                                             contentAlignment = Alignment.Center
-                                        ) { SiteIcon("search", size = 22.dp, tint = White) }
+                                        ) { SiteIcon("search", size = AttaSizes.iconHeader, tint = White) }
                                     }
                                 }
                                 if (menuSearchOpen) item {
                                     OutlinedTextField(
                                         value = menuSearch,
                                         onValueChange = { menuSearch = it },
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = AttaSizes.searchHeight),
                                         singleLine = true,
-                                        shape = RoundedCornerShape(999.dp),
+                                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = AttaSizes.inputFontSize),
+                                        shape = RoundedCornerShape(AttaSizes.searchRadius),
                                         placeholder = {
-                                            Text(AttaLocale.tr("ابحث في القائمة"), color = Muted)
+                                            Text(AttaLocale.tr("ابحث في القائمة"), color = Muted, fontSize = AttaSizes.inputPlaceholderFontSize)
                                         },
-                                        leadingIcon = { SiteIcon("search", size = 20.dp, tint = Muted) },
+                                        leadingIcon = { SiteIcon("search", size = AttaSizes.iconInline, tint = Muted) },
                                         trailingIcon = if (menuSearch.isNotEmpty()) {
                                             {
                                                 Box(
-                                                    Modifier.size(32.dp).clip(CircleShape)
+                                                    Modifier.size(AttaSizes.circleButton).clip(CircleShape)
                                                         .background(attaCircleColor)
                                                         .clickable { menuSearch = "" },
                                                     contentAlignment = Alignment.Center
-                                                ) { SiteIcon("x", size = 16.dp, tint = White) }
+                                                ) { SiteIcon("x", size = AttaSizes.iconSmall, tint = White) }
                                             }
                                         } else null,
                                         colors = OutlinedTextFieldDefaults.colors(
@@ -4939,14 +4938,14 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                         Text(u.name(), color = White, fontWeight = FontWeight.Bold,
                                             modifier = Modifier.weight(1f).clickable { openPublicProfile(peer) },
                                             maxLines = 1)
-                                        IconButton(onClick = { openChat(peer) }, modifier = Modifier.size(38.dp)) {
-                                            SiteIcon("message-circle", tint = GoldLight, size = 19.dp)
+                                        IconButton(onClick = { openChat(peer) }, modifier = Modifier.size(AttaSizes.circleButton)) {
+                                            SiteIcon("message-circle", tint = GoldLight, size = AttaSizes.iconInline)
                                         }
-                                        IconButton(onClick = { openCall(peer, "audio") }, modifier = Modifier.size(38.dp)) {
-                                            SiteIcon("phone", tint = GoldLight, size = 19.dp)
+                                        IconButton(onClick = { openCall(peer, "audio") }, modifier = Modifier.size(AttaSizes.circleButton)) {
+                                            SiteIcon("phone", tint = GoldLight, size = AttaSizes.iconInline)
                                         }
-                                        IconButton(onClick = { openCall(peer, "video") }, modifier = Modifier.size(38.dp)) {
-                                            SiteIcon("video", tint = GoldLight, size = 19.dp)
+                                        IconButton(onClick = { openCall(peer, "video") }, modifier = Modifier.size(AttaSizes.circleButton)) {
+                                            SiteIcon("video", tint = GoldLight, size = AttaSizes.iconInline)
                                         }
                                     }
                                 }
@@ -5030,7 +5029,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                     Text(AttaLocale.tr("الإشعارات"), color = GoldLight, fontSize = 23.sp,
                                         fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                                     TextButton(onClick = { showNotificationPrefs = true }) {
-                                        SiteIcon("bell", size = 17.dp, tint = Gold)
+                                        SiteIcon("bell", size = AttaSizes.iconInline, tint = Gold)
                                         Spacer(Modifier.width(4.dp))
                                         Text(AttaLocale.tr("تخصيص التنبيهات"), color = Gold, fontSize = 13.sp)
                                     }
@@ -5062,10 +5061,10 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                     .clickable { openNativeNotification(n) }
                                     .padding(horizontal = 14.dp, vertical = 12.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Box(Modifier.size(37.dp).clip(CircleShape)
+                                        Box(Modifier.size(AttaSizes.circleButton).clip(CircleShape)
                                             .background(Gold.copy(alpha = .14f)),
                                             contentAlignment = Alignment.Center) {
-                                            SiteIcon("bell", size = 19.dp, tint = GoldLight)
+                                            SiteIcon("bell", size = AttaSizes.iconMenuEntry, tint = GoldLight)
                                         }
                                         Spacer(Modifier.width(10.dp))
                                         Text(n.optString("fromName").ifBlank { n.optString("from") }.ifBlank { "AL-ATTA" },
@@ -5100,7 +5099,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                         }
                         "المجموعات" -> LazyColumn(Modifier.weight(1f).padding(8.dp)) {
                             item { SectionTitle("المجموعات")
-                                OutlinedTextField(groupName, { groupName = it }, label = { Text(AttaLocale.tr("اسم المجموعة الجديدة")) }, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(groupName, { groupName = it }, label = { Text(AttaLocale.tr("اسم المجموعة الجديدة")) }, singleLine = true, shape = RoundedCornerShape(AttaSizes.fieldRadius), textStyle = androidx.compose.ui.text.TextStyle(fontSize = AttaSizes.inputFontSize), modifier = Modifier.fillMaxWidth().heightIn(min = AttaSizes.fieldMinHeight))
                                 GoldButton("إنشاء مجموعة", groupName.isNotBlank()) { task { post("/api/groups", JSONObject().put("name", groupName).put("members", JSONArray())); groupName = ""; load(tab) } }
                             }
                             items(groups) { g -> CardBox {
@@ -5256,19 +5255,19 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                     }
                                     if (editProfileDetails) {
                                     OutlinedTextField(profileBio, { profileBio = it.take(300) },
-                                        label = { Text(AttaLocale.tr("نبذة عني")) }, modifier = Modifier.fillMaxWidth())
+                                        label = { Text(AttaLocale.tr("نبذة عني")) }, shape = RoundedCornerShape(AttaSizes.fieldRadius), textStyle = androidx.compose.ui.text.TextStyle(fontSize = AttaSizes.inputFontSize), modifier = Modifier.fillMaxWidth().heightIn(min = AttaSizes.fieldMinHeight))
                                     Spacer(Modifier.height(6.dp))
                                     OutlinedTextField(profileCountry, { profileCountry = it.take(60) },
-                                        label = { Text(AttaLocale.tr("البلد")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                        label = { Text(AttaLocale.tr("البلد")) }, shape = RoundedCornerShape(AttaSizes.fieldRadius), textStyle = androidx.compose.ui.text.TextStyle(fontSize = AttaSizes.inputFontSize), modifier = Modifier.fillMaxWidth().heightIn(min = AttaSizes.fieldMinHeight), singleLine = true)
                                     Spacer(Modifier.height(6.dp))
                                     OutlinedTextField(profileCity, { profileCity = it.take(60) },
-                                        label = { Text(AttaLocale.tr("المدينة")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                        label = { Text(AttaLocale.tr("المدينة")) }, shape = RoundedCornerShape(AttaSizes.fieldRadius), textStyle = androidx.compose.ui.text.TextStyle(fontSize = AttaSizes.inputFontSize), modifier = Modifier.fillMaxWidth().heightIn(min = AttaSizes.fieldMinHeight), singleLine = true)
                                     Spacer(Modifier.height(6.dp))
                                     OutlinedTextField(profileEducation, { profileEducation = it.take(100) },
-                                        label = { Text(AttaLocale.tr("التعليم / الجامعة")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                        label = { Text(AttaLocale.tr("التعليم / الجامعة")) }, shape = RoundedCornerShape(AttaSizes.fieldRadius), textStyle = androidx.compose.ui.text.TextStyle(fontSize = AttaSizes.inputFontSize), modifier = Modifier.fillMaxWidth().heightIn(min = AttaSizes.fieldMinHeight), singleLine = true)
                                     Spacer(Modifier.height(6.dp))
                                     OutlinedTextField(profileWork, { profileWork = it.take(100) },
-                                        label = { Text(AttaLocale.tr("العمل")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                        label = { Text(AttaLocale.tr("العمل")) }, shape = RoundedCornerShape(AttaSizes.fieldRadius), textStyle = androidx.compose.ui.text.TextStyle(fontSize = AttaSizes.inputFontSize), modifier = Modifier.fillMaxWidth().heightIn(min = AttaSizes.fieldMinHeight), singleLine = true)
                                     Spacer(Modifier.height(8.dp))
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Switch(checked = allowFriendRequests, onCheckedChange = { allowFriendRequests = it })

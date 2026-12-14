@@ -112,8 +112,9 @@ check('app author avatar bottom-right, caption المزيد, share label fallbac
   !reelsKt.includes('SiteIcon("plus"') &&
   reelsKt.includes('caption.length>90') && reelsKt.includes('"المزيد"') &&
   reelsKt.includes('label="مشاركة"'));
-check('app rail stays vertical left raised ~42dp, seek raised draggable',
-  reelsKt.includes('Modifier.size(42.dp)') &&
+check('app rail stays vertical left raised, FB 32dp icons, seek raised draggable',
+  reelsKt.includes('Modifier.size(AttaSizes.reelsRailButton)') &&
+  reelsKt.includes('size=AttaSizes.iconReelsRail') &&
   reelsKt.includes('.absolutePadding(left=12.dp,top=64.dp)') &&
   reelsKt.includes('detectHorizontalDragGestures') &&
   reelsKt.includes('padding(bottom=28.dp)'));

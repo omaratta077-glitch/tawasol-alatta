@@ -164,26 +164,26 @@ private fun chatReadMark(message: JSONObject?, myUsername: String): Pair<String,
 }
 
 @Composable
-private fun ChatAvatar(person: JSONObject, size: Int = 55, showRing: Boolean = false, onClick: (() -> Unit)? = null) {
+private fun ChatAvatar(person: JSONObject, size: androidx.compose.ui.unit.Dp = AttaSizes.avatarChatList, showRing: Boolean = false, onClick: (() -> Unit)? = null) {
     val name = contactName(person)
     val avatar = media(person.optString("avatar"))
     val ring = if (showRing) ChatBlue else Color(0xFFCED0D4)
-    Box(Modifier.size(size.dp)
+    Box(Modifier.size(size)
         .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
         .border(if (showRing) 2.dp else .7.dp, ring, CircleShape)
         .padding(if (showRing) 3.dp else 1.dp).clip(CircleShape)
         .background(Brush.linearGradient(listOf(Color(0xFFE4E6EB), Color(0xFFF0F2F5)))), contentAlignment = Alignment.Center) {
         if (avatar.isNotBlank()) ProfileMediaImage(avatar, name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, profile = true)
         else Text(name.take(1).uppercase(), color = ChatBlue, fontWeight = FontWeight.Bold,
-            fontSize = (size * .38f).sp)
+            fontSize = (size.value * .38f).sp)
     }
 }
 
 @Composable
 private fun ChatCircleAction(icon: String, description: String, onClick: () -> Unit) {
-    Box(Modifier.size(40.dp).clip(CircleShape).background(ChatPanel).clickable(onClick = onClick),
+    Box(Modifier.size(AttaSizes.circleButton).clip(CircleShape).background(ChatPanel).clickable(onClick = onClick),
         contentAlignment = Alignment.Center) {
-        SiteIcon(icon, size = 23.dp, tint = ChatBlue, contentDescription = description)
+        SiteIcon(icon, size = AttaSizes.iconChat, tint = ChatBlue, contentDescription = description)
     }
 }
 
@@ -192,14 +192,14 @@ private val ChatOnlineGreen = Color(0xFF31A24C)
 // نقطة خضراء للمتصل الآن، بإطار بلون الخلفية مثل ماسنجر.
 @Composable
 private fun ChatOnlineDot(modifier: Modifier = Modifier) {
-    Box(modifier.size(15.dp).clip(CircleShape).background(ChatBackground)
+    Box(modifier.size(AttaSizes.onlineDot).clip(CircleShape).background(ChatBackground)
         .padding(2.5.dp).clip(CircleShape).background(ChatOnlineGreen))
 }
 
 // ترس إعدادات مرسوم (لا توجد أيقونة ترس في موارد التطبيق).
 @Composable
-private fun ChatGearIcon(color: Color, size: Int = 23) {
-    Canvas(Modifier.size(size.dp)) {
+private fun ChatGearIcon(color: Color, size: androidx.compose.ui.unit.Dp = AttaSizes.iconChat) {
+    Canvas(Modifier.size(size)) {
         val center = Offset(this.size.width / 2f, this.size.height / 2f)
         val ringRadius = this.size.minDimension * 0.21f
         val toothInner = this.size.minDimension * 0.33f
@@ -228,7 +228,7 @@ private fun MessengerStoryItem(
 ) {
     Column(Modifier.width(74.dp).clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(62.dp)) {
+        Box(Modifier.size(AttaSizes.avatarStory)) {
             Box(Modifier.fillMaxSize()
                 .then(if (isYou) Modifier else Modifier.border(2.5.dp, ChatBlue, CircleShape).padding(3.dp))
                 .clip(CircleShape).background(ChatPanel),
@@ -236,7 +236,7 @@ private fun MessengerStoryItem(
                 when {
                     avatar.isNotBlank() -> ProfileMediaImage(avatar, label,
                         Modifier.fillMaxSize(), contentScale = ContentScale.Crop, profile = true)
-                    isYou -> SiteIcon("plus", size = 28.dp, tint = ChatBlue,
+                    isYou -> SiteIcon("plus", size = AttaSizes.iconStoryAdd, tint = ChatBlue,
                         contentDescription = "أضف حالة")
                     else -> Text(label.take(1).uppercase(), color = ChatBlue,
                         fontWeight = FontWeight.Bold, fontSize = 24.sp)
@@ -254,7 +254,7 @@ private fun MessengerStoryItem(
             }
         }
         Spacer(Modifier.height(5.dp))
-        Text(label, color = ChatText, fontSize = 12.sp, maxLines = 1,
+        Text(label, color = ChatText, fontSize = 13.sp, maxLines = 1,
             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }
 }
@@ -264,7 +264,8 @@ private fun ChatSegment(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(Modifier.clip(RoundedCornerShape(18.dp))
         .background(if (selected) ChatBlue else ChatPanel)
         .clickable(onClick = onClick)
-        .padding(horizontal = 12.dp, vertical = 7.dp)) {
+        .height(AttaSizes.chipHeight).padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center) {
         Text(label, color = if (selected) Color.White else ChatSecondary,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, fontSize = 12.sp)
     }
@@ -312,7 +313,7 @@ internal fun MessengerInbox(
                             showNewChat = false
                             onOpen(person.optString("username"))
                         }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                            ChatAvatar(person, 43, onClick = { onProfile(person.optString("username")) })
+                            ChatAvatar(person, AttaSizes.avatarChatHeader, onClick = { onProfile(person.optString("username")) })
                             Spacer(Modifier.width(10.dp))
                             Text(contactName(person), color = ChatText, fontWeight = FontWeight.Medium)
                         }
@@ -352,12 +353,10 @@ internal fun MessengerInbox(
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(AttaLocale.tr("الرسائل"), fontWeight = FontWeight.ExtraBold,
-                    color = ChatText, fontSize = 28.sp, modifier = Modifier.weight(1f))
-                ChatCircleAction("search", "بحث في الرسائل") {
-                    runCatching { searchFocus.requestFocus() }
-                }
-                Spacer(Modifier.width(8.dp))
-                Box(Modifier.size(40.dp).clip(CircleShape).background(ChatPanel)
+                    color = ChatText, fontSize = AttaSizes.screenTitleFont, modifier = Modifier.weight(1f))
+                // البحث مرة واحدة: كبسولة البحث أسفل الترويسة فقط،
+                // بلا أيقونة بحث مكررة في الترويسة.
+                Box(Modifier.size(AttaSizes.circleButton).clip(CircleShape).background(ChatPanel)
                     .clickable(onClick = onOpenSettings),
                     contentAlignment = Alignment.Center) {
                     ChatGearIcon(ChatBlue)
@@ -365,30 +364,30 @@ internal fun MessengerInbox(
             }
             // كبسولة بحث بعرض الشاشة مثل ماسنجر.
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
-                .height(42.dp)
-                .background(ChatPanel, RoundedCornerShape(21.dp))
-                .padding(horizontal = 13.dp),
+                .height(AttaSizes.searchHeight)
+                .background(ChatPanel, RoundedCornerShape(AttaSizes.searchRadius))
+                .padding(horizontal = AttaSizes.inputHorizontalPadding),
                 verticalAlignment = Alignment.CenterVertically) {
-                SiteIcon("search", tint = ChatSecondary, size = 18.dp)
+                SiteIcon("search", tint = ChatSecondary, size = AttaSizes.iconInline)
                 Spacer(Modifier.width(8.dp))
                 BasicTextField(
                     value = query, onValueChange = { query = it },
                     modifier = Modifier.weight(1f).focusRequester(searchFocus),
                     singleLine = true,
                     cursorBrush = SolidColor(ChatBlue),
-                    textStyle = TextStyle(fontSize = 15.sp, color = ChatText),
+                    textStyle = TextStyle(fontSize = AttaSizes.inputFontSize, color = ChatText),
                     decorationBox = { innerField ->
                         Box(contentAlignment = Alignment.CenterStart) {
                             if (query.isBlank()) Text(AttaLocale.tr("ابحث في الرسائل"),
-                                fontSize = 15.sp, color = ChatSecondary)
+                                fontSize = AttaSizes.inputPlaceholderFontSize, color = ChatSecondary)
                             innerField()
                         }
                     }
                 )
                 if (query.isNotBlank()) {
-                    Box(Modifier.size(26.dp).clip(CircleShape).clickable { query = "" },
+                    Box(Modifier.size(AttaSizes.circleButton).clip(CircleShape).clickable { query = "" },
                         contentAlignment = Alignment.Center) {
-                        SiteIcon("x", tint = ChatSecondary, size = 16.dp,
+                        SiteIcon("x", tint = ChatSecondary, size = AttaSizes.iconSmall,
                             contentDescription = "مسح البحث")
                     }
                 }
@@ -425,10 +424,10 @@ internal fun MessengerInbox(
                 ChatSegment("الكل", segment == "الكل") { segment = "الكل" }
                 ChatSegment("محادثات", segment == "محادثات") { segment = "محادثات" }
                 Spacer(Modifier.weight(1f))
-                Box(Modifier.size(34.dp).clip(CircleShape).background(ChatPanel)
+                Box(Modifier.size(AttaSizes.circleButton).clip(CircleShape).background(ChatPanel)
                     .clickable(onClick = onRefresh),
                     contentAlignment = Alignment.Center) {
-                    SiteIcon("repeat", size = 18.dp, tint = ChatBlue,
+                    SiteIcon("repeat", size = AttaSizes.iconChat, tint = ChatBlue,
                         contentDescription = "تحديث الرسائل")
                 }
             }
@@ -463,7 +462,7 @@ internal fun MessengerInbox(
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Box {
-                                ChatAvatar(preview.user, size = 56,
+                                ChatAvatar(preview.user, size = AttaSizes.avatarChatList,
                                     onClick = { onProfile(preview.username) })
                                 if (preview.user.optBoolean("isOnline"))
                                     ChatOnlineDot(Modifier.align(Alignment.BottomEnd))
@@ -472,7 +471,7 @@ internal fun MessengerInbox(
                             Column(Modifier.weight(1f)) {
                                 Text(peerName, color = ChatText,
                                     fontWeight = if (unread) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                    fontSize = 16.sp, maxLines = 1,
+                                    fontSize = AttaSizes.chatNameFont, maxLines = 1,
                                     overflow = TextOverflow.Ellipsis)
                                 Spacer(Modifier.height(3.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -493,7 +492,7 @@ internal fun MessengerInbox(
                                             else -> ChatSecondary
                                         },
                                         fontWeight = if (unread) FontWeight.Bold else FontWeight.Normal,
-                                        fontSize = 14.sp, maxLines = 1,
+                                        fontSize = AttaSizes.chatLastFont, maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f, fill = false))
                                     val whenText = messengerRelativeTime(preview.timestamp)
@@ -507,13 +506,13 @@ internal fun MessengerInbox(
                             }
                             if (unread) {
                                 Spacer(Modifier.width(8.dp))
-                                Box(Modifier.heightIn(min = 21.dp).widthIn(min = 21.dp)
+                                Box(Modifier.heightIn(min = AttaSizes.badgeMinSize).widthIn(min = AttaSizes.badgeMinSize)
                                     .clip(CircleShape).background(ChatBlue)
-                                    .padding(horizontal = 6.dp),
+                                    .padding(horizontal = AttaSizes.badgeHorizontalPadding),
                                     contentAlignment = Alignment.Center) {
                                     Text(if (preview.unreadCount > 99) "99+"
                                         else preview.unreadCount.toString(),
-                                        color = Color.White, fontSize = 11.sp,
+                                        color = Color.White, fontSize = AttaSizes.badgeFontSize,
                                         fontWeight = FontWeight.Bold)
                                 }
                             } else if (readMark != null) {
@@ -530,13 +529,13 @@ internal fun MessengerInbox(
         // زر + أزرق عائم أسفل يسار الشاشة (الطرف الأخير في RTL) لبدء محادثة.
         Box(Modifier.align(Alignment.BottomEnd)
             .padding(end = 18.dp, bottom = 18.dp)
-            .size(56.dp)
+            .size(AttaSizes.fabSize)
             .shadow(8.dp, CircleShape)
             .clip(CircleShape)
             .background(ChatBlue)
             .clickable { showNewChat = true },
             contentAlignment = Alignment.Center) {
-            SiteIcon("plus", size = 30.dp, tint = Color.White,
+            SiteIcon("plus", size = AttaSizes.iconFab, tint = Color.White,
                 contentDescription = "بدء محادثة جديدة")
         }
     }
@@ -560,7 +559,7 @@ private fun ChatAudioInline(url: String, mine: Boolean) {
             else { if (player.playbackState == androidx.media3.common.Player.STATE_ENDED) player.seekTo(0); player.play(); playing = true }
         }.padding(horizontal = 13.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        SiteIcon(if (playing) "square" else "play", size = 23.dp,
+        SiteIcon(if (playing) "square" else "play", size = AttaSizes.iconChat,
             tint = if (mine) Color.White else ChatBlue)
         Spacer(Modifier.width(10.dp))
         Text(if (playing) "إيقاف الصوت" else "تشغيل المقطع الصوتي",
@@ -581,7 +580,7 @@ private fun ChatPdfDocument(url: String, mine: Boolean) {
             }
         }.padding(horizontal = 13.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        SiteIcon("paperclip", size = 21.dp, tint = if (mine) Color.White else ChatBlue)
+        SiteIcon("paperclip", size = AttaSizes.iconChat, tint = if (mine) Color.White else ChatBlue)
         Spacer(Modifier.width(9.dp))
         Text(AttaLocale.tr("فتح ملف PDF"), color = if (mine) Color.White else ChatText, fontSize = 12.sp)
     }
@@ -608,7 +607,7 @@ private fun ChatBubble(message: JSONObject, mine: Boolean, onCall: (String) -> U
             if (mediaType == "call-event") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SiteIcon(if (message.optString("callType") == "video") "video" else "phone",
-                        size = 21.dp, tint = if (mine) Color.White else ChatBlue)
+                        size = AttaSizes.iconChat, tint = if (mine) Color.White else ChatBlue)
                     Spacer(Modifier.width(9.dp))
                     Text(callSummary(message, mine),
                         color = if (mine) Color.White else ChatText,
@@ -725,9 +724,9 @@ internal fun MessengerThread(
                             callback()
                         }.padding(horizontal = 15.dp, vertical = 13.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(38.dp).background(ChatBubbleOther, CircleShape),
+                        Box(Modifier.size(AttaSizes.circleButton).background(ChatBubbleOther, CircleShape),
                             contentAlignment = Alignment.Center) {
-                            SiteIcon(icon, size = 21.dp, tint = ChatBlue)
+                            SiteIcon(icon, size = AttaSizes.iconChat, tint = ChatBlue)
                         }
                         Spacer(Modifier.width(13.dp))
                         Text(label, fontSize = 14.sp, color = ChatText)
@@ -746,15 +745,15 @@ internal fun MessengerThread(
     }
     val name = contactName(person).takeIf { it != "مستخدم" } ?: "محادثة خاصة"
     Column(Modifier.fillMaxSize().background(ChatBackground).imePadding()) {
-        Row(Modifier.fillMaxWidth().height(71.dp)
+        Row(Modifier.fillMaxWidth().height(64.dp)
             .background(ChatSurface).padding(horizontal = 11.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(36.dp).clip(CircleShape).clickable(onClick = onBack),
+            Box(Modifier.size(AttaSizes.circleButton).clip(CircleShape).clickable(onClick = onBack),
                 contentAlignment = Alignment.Center) {
-                SiteIcon("chevron-left", tint = ChatBlue, size = 26.dp)
+                SiteIcon("chevron-left", tint = ChatBlue, size = AttaSizes.iconChat)
             }
             Spacer(Modifier.width(4.dp))
-            ChatAvatar(person, size = 43, onClick = onProfile)
+            ChatAvatar(person, size = AttaSizes.avatarChatHeader, onClick = onProfile)
             Spacer(Modifier.width(9.dp))
             Column(Modifier.weight(1f)) {
                 Text(name, color = ChatText, fontWeight = FontWeight.Bold,
@@ -770,7 +769,7 @@ internal fun MessengerThread(
             Column(Modifier.weight(1f).fillMaxWidth().padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center) {
-                ChatAvatar(person, size = 78, showRing = true, onClick = onProfile)
+                ChatAvatar(person, size = AttaSizes.avatarChatEmpty, showRing = true, onClick = onProfile)
                 Spacer(Modifier.height(12.dp))
                 Text(name, color = ChatText, fontWeight = FontWeight.Bold, fontSize = 19.sp)
                 Text(AttaLocale.tr("ابدأ المحادثة برسالة لطيفة ✨"), color = ChatSecondary,
@@ -797,13 +796,13 @@ internal fun MessengerThread(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Box(
-                modifier = Modifier.size(52.dp)
+                modifier = Modifier.size(AttaSizes.chatComposerButton)
                     .clip(CircleShape)
                     .background(ChatPanel, CircleShape)
                     .clickable(enabled = !sending) { showAttachments = true },
                 contentAlignment = Alignment.Center
             ) {
-                SiteIcon("plus", size = 28.dp, tint = ChatBlue)
+                SiteIcon("plus", size = AttaSizes.iconChatComposer, tint = ChatBlue)
             }
 
             // يتجنب BasicTextField الهوامش الرأسية الكبيرة المدمجة في TextField.
@@ -812,12 +811,12 @@ internal fun MessengerThread(
                 value = chatText,
                 onValueChange = onTextChange,
                 modifier = Modifier.weight(1f)
-                    .heightIn(min = 52.dp, max = 122.dp)
-                    .background(ChatPanel, RoundedCornerShape(27.dp))
-                    .padding(horizontal = 16.dp, vertical = 13.dp),
+                    .heightIn(min = AttaSizes.capsuleInputMinHeight, max = 122.dp)
+                    .background(ChatPanel, RoundedCornerShape(AttaSizes.capsuleRadius))
+                    .padding(horizontal = AttaSizes.inputHorizontalPadding, vertical = AttaSizes.inputVerticalPadding),
                 textStyle = TextStyle(
                     color = ChatText,
-                    fontSize = 16.sp,
+                    fontSize = AttaSizes.inputFontSize,
                     textAlign = TextAlign.Start
                 ),
                 cursorBrush = SolidColor(ChatBlue),
@@ -829,7 +828,7 @@ internal fun MessengerThread(
                 decorationBox = { innerTextField ->
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
                         if (chatText.isEmpty()) {
-                            Text(AttaLocale.tr("اكتب رسالة..."), color = ChatSecondary, fontSize = 15.sp)
+                            Text(AttaLocale.tr("اكتب رسالة..."), color = ChatSecondary, fontSize = AttaSizes.inputPlaceholderFontSize)
                         }
                         innerTextField()
                     }
@@ -838,14 +837,14 @@ internal fun MessengerThread(
 
             val canSend = chatText.isNotBlank() && !sending
             Box(
-                modifier = Modifier.size(52.dp)
+                modifier = Modifier.size(AttaSizes.chatComposerButton)
                     .clip(CircleShape)
                     .background(if (canSend) ChatBlue else ChatBubbleOther, CircleShape)
                     .clickable(enabled = canSend, onClick = onSend),
                 contentAlignment = Alignment.Center
             ) {
                 SiteIcon(
-                    "send", size = 26.dp,
+                    "send", size = AttaSizes.iconChatComposer,
                     tint = if (canSend) Color.White else ChatSecondary
                 )
             }

@@ -38,6 +38,7 @@ internal fun postTextPreview(text: String): String = text.take(320).let {
         AttaMentionText(
             if (long) postTextPreview(text) else text,
             color = color,
+            fontSize = AttaSizes.postTextFont,
             maxLines = if (long) 6 else Int.MAX_VALUE,
             onProfile = onProfile,
             onOtherClick = if (long) ({ reading = true }) else null

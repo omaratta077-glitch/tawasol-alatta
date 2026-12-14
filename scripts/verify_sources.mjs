@@ -92,9 +92,9 @@ assert.ok(navItems.includes('Triple("الرئيسية", "home", "الرئيسي�
   navItems.includes('Triple("يوتيوب", "play-circle", "فيديو")') &&
   !navItems.includes('Triple("القرآن"') &&
   native.includes('AttaMenuCardSpec("book-open", "القرآن"') &&
-  chromeUi.includes('PremiumTopItem("plus", "الرئيسية", "إنشاء منشور"') &&
+  !chromeUi.includes('PremiumTopItem("plus"') &&
   chromeUi.includes('PremiumTopItem("search", "استكشاف", "بحث"') &&
-  chromeUi.includes('PremiumTopItem("menu", "القائمة", "القائمة"') &&
+  !chromeUi.includes('PremiumTopItem("menu"') &&
   !chromeUi.includes('PremiumTopItem("message-circle"') &&
   !chromeUi.includes('PremiumTopItem("bell"') &&
   !chromeUi.includes('PremiumTopItem("users"') &&
@@ -105,7 +105,7 @@ assert.ok(navItems.includes('Triple("الرئيسية", "home", "الرئيسي�
   !navItems.includes('Triple("العطا TV"') && !navItems.includes('Triple("الرياضة"') &&
   native.includes('navigate("الرياضة")') &&
   native.includes('resolvedNativeDestination(destination)'),
-  'Facebook home: header create/search/menu only, six tabs home/friends/messages/video/notifications/menu with badges and no header duplication; Quran and Sports reachable from menu; home story cards and post time/privacy; removed TV tab must never reopen a blank screen');
+  'Facebook home: header search only (create in composer, menu once in tabs, no duplication), six tabs home/friends/messages/video/notifications/menu with badges and no header duplication; Quran and Sports reachable from menu; home story cards and post time/privacy; removed TV tab must never reopen a blank screen');
 assert.ok(!navItems.includes('Triple("ريلز"') &&
   native.includes('navigate("ريلز")') &&
   navItems.includes('Triple("الرسائل"') &&
