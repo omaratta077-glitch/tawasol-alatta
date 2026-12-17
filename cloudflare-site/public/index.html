@@ -704,7 +704,7 @@ html.atta-dark body #appView #messagesPage #newGroupBtn{background:rgba(45,136,2
           <div class="reference-side-empty">لا توجد اقتراحات الآن</div>
         </div>
       </section>
-      <div id="postsFeed"></div><button type="button" class="native-button" id="homeMore" hidden>عرض المزيد</button>
+      <label style="display:block;padding:10px"><input id="rankFeed" type="checkbox"> تقديم منشورات الأصدقاء والأكثر تفاعلًا</label><div id="postsFeed"></div><button type="button" class="native-button" id="homeMore" hidden>عرض المزيد</button>
     </section>
 
     <section id="friendsPage" class="page">
@@ -848,7 +848,7 @@ html.atta-dark body #appView #messagesPage #newGroupBtn{background:rgba(45,136,2
                 <span data-atta-icon="mic"></span>
               </button>
 
-              <input id="messageInput" placeholder="اكتب رسالة...">
+              <button type="button" id="outboxStatus" hidden></button><input id="messageInput" placeholder="اكتب رسالة...">
 
               <button id="sendBtn" type="button">
                 <span>إرسال</span>
@@ -1132,6 +1132,7 @@ html.atta-dark body #appView #messagesPage #newGroupBtn{background:rgba(45,136,2
     <span data-atta-icon="chevron-left"></span>
   </button>
   <div class="fb-lite-shortcuts" aria-label="اختصارات AL-ATTA">
+    <button id="meetBtn" class="fb-menu-card" type="button" data-menu-item data-menu-search="مكالمة جماعية بث مباشر"><span data-atta-icon="video"></span>مكالمة جماعية أو بث للأصدقاء</button>
     <button id="communityBtn" class="fb-menu-card" type="button" data-menu-item data-menu-search="المجموعات الصفحات المجتمع"><span data-atta-icon="users"></span>الصفحات والمجموعات</button>
     <button class="fb-menu-card" type="button" data-menu-item data-menu-search="الرسائل محادثات messages chat" data-web-go="messagesPage" style="--menu-icon:#1877F2"><span data-atta-icon="message-circle"></span><strong>الرسائل</strong></button>
     <button class="fb-menu-card" type="button" data-menu-item data-menu-search="الأصدقاء طلبات الصداقة friends" data-web-go="friendsPage" style="--menu-icon:#0E9F6E"><span data-atta-icon="users"></span><strong>الأصدقاء</strong></button>
@@ -1221,7 +1222,7 @@ html.atta-dark body #appView #messagesPage #newGroupBtn{background:rgba(45,136,2
   </div>
 </div>
 
-<div id="storyModal" class="modal hidden"><div class="modal-card"><h3>إضافة قصة</h3><textarea id="storyTextInput" placeholder="اكتب قصة نصية..."></textarea><label class="upload-label"><span data-atta-icon="image"></span><span>صورة أو فيديو</span><input id="storyMediaInput" type="file" accept="image/*,video/*" hidden></label><img id="storyPreview" class="story-preview hidden" alt=""><video id="storyVideoPreview" class="story-preview hidden" controls playsinline muted></video><div class="modal-actions"><button id="publishStoryBtn" class="primary">نشر</button><button id="closeStoryModalBtn">إلغاء</button></div></div></div>
+<div id="storyModal" class="modal hidden"><div class="modal-card"><h3>إضافة قصة</h3><select id="storySticker" aria-label="ملصقات"><option value="">ملصق</option><option>❤️</option><option>✨</option><option>🌙</option><option>🎉</option><option>🙂</option></select><select id="storyMusic" aria-label="موسيقى القصة"><option value="">بدون موسيقى</option><option value="calm">لحن هادئ</option><option value="spark">لحن مرح</option></select><textarea id="storyTextInput" placeholder="اكتب قصة نصية..."></textarea><label class="upload-label"><span data-atta-icon="image"></span><span>صورة أو فيديو</span><input id="storyMediaInput" type="file" accept="image/*,video/*" hidden></label><img id="storyPreview" class="story-preview hidden" alt=""><video id="storyVideoPreview" class="story-preview hidden" controls playsinline muted></video><div class="modal-actions"><button id="publishStoryBtn" class="primary">نشر</button><button id="closeStoryModalBtn">إلغاء</button></div></div></div>
 <div id="storyViewer" class="story-viewer hidden" role="dialog" aria-modal="true" aria-label="عارض القصص">
   <div id="storyProgress" class="story-progress" aria-hidden="true"></div>
   <button id="closeStoryViewer" class="story-close" type="button" aria-label="إغلاق القصة">×</button>
@@ -1247,8 +1248,10 @@ html.atta-dark body #appView #messagesPage #newGroupBtn{background:rgba(45,136,2
 <script src="config.js?v=14.47"></script>
 <script src="icons.js?v=14.16"></script>
 <script src="i18n.js?v=1"></script>
-<script src="app.js?v=14.69"></script>
+<style>.message-action,#chatFlags button,#outboxStatus,#storyViews{font:inherit;font-size:12px;cursor:pointer;color:#1162c5;border:0;border-radius:12px;background:#e7f3ff;margin:3px;padding:4px 9px}#storyViews:empty,[hidden]#homeMore,[hidden]#profileMore,[hidden]#outboxStatus{display:none!important}#storyMusic,#storySticker{border:1px solid #ced7e6;background:white;color:#172738;padding:9px;border-radius:9px;margin:5px}</style>
+<script src="app.js?v=14.70"></script>
 <script defer src="community.js?v=1"></script>
+<script defer src="meet.js?v=1"></script>
 <script src="sports-browser-player.js?v=14.20" defer></script>
 <script src="ytv-web-launch.js?v=14.21" defer></script>
 <script src="web-modules.js?v=14.23" defer></script>

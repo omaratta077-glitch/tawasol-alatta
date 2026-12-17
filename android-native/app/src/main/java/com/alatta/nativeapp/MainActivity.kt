@@ -2798,6 +2798,15 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
         dismissButton = { TextButton(onClick = { showStoryComposer = false }) { Text(AttaLocale.tr("إلغاء"), color = Muted) } }
     )
     selectedStory?.let { st ->
+        var storyAudience by remember(st.optString("id")) { mutableStateOf("") }
+        LaunchedEffect(st.optString("id")) {
+            try {
+                val seen = post("/api/story-view", JSONObject().put("id", st.optString("id"))).optJSONArray("viewers")
+                if (seen != null) storyAudience = "المشاهدات المسجلة (" + seen.length() + ") " +
+                    (0 until minOf(20, seen.length())).joinToString("، ") { seen.optString(it) }
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { }
+        }
         AlertDialog(
             onDismissRequest = { selectedStory = null },
             containerColor = Panel, titleContentColor = GoldLight,
@@ -2806,6 +2815,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(st.optString("text"), color = White, fontSize = 18.sp, lineHeight = 28.sp)
+                    if (storyAudience.isNotBlank()) Text(storyAudience, color = GoldLight, fontSize = 13.sp)
                     val storyMedia = media(st.optString("media"))
                     if (storyMedia.isNotBlank()) {
                         if (st.optString("mediaType") == "video" || storyMedia.contains(".mp4", true)) NativeVideo(storyMedia)

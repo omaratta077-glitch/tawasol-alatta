@@ -1687,6 +1687,7 @@ export class SignalingRoom extends DurableObject {
       allowFriendRequests:u.allowFriendRequests!==false,
       bio:u.bio||"",
       cover:u.cover||"",
+      verified:!!u.verified,
       accountPrivate:!!u.accountPrivate,
       accountHidden:!!u.accountHidden,
       avatar:u.avatar||"",
@@ -3762,6 +3763,17 @@ export class SignalingRoom extends DurableObject {
         }
       }
 
+      if(url.searchParams.get("suggest")==="1"){
+        const friends=new Set(await this.friends(s.username));
+        const people=users.filter(u=>u.username!==s.username&&u.friendState==="none"&&u.allowFriendRequests!==false&&!u.accountPrivate);
+        for(const u of people){
+          const mutual=(await this.friends(u.username)).filter(n=>friends.has(n));
+          u.mutual=0;
+          for(const n of mutual)if(!(await this.user(n))?.accountHidden)u.mutual++;
+        }
+        people.sort((a,b)=>b.mutual-a.mutual);
+        return j({ok:true,users:people.slice(0,12)});
+      }
       return j({ok:true,users:users.slice(0,100)});
     }
 
@@ -4150,6 +4162,11 @@ export class SignalingRoom extends DurableObject {
         if(paged && posts.length-pinnedCount>=limit)break;
       }
 
+      if(!author&&paged&&url.searchParams.get("rank")==="friends"){
+        const friends=new Set(await this.friends(s.username));
+        const score=p=>(friends.has(p.author)?10:0)+Math.log1p(Number(p.reactionCount||0)+Number(p.commentCount||0));
+        posts.sort((a,b)=>score(b)-score(a));
+      }
       const nextCursor=paged && offset+scanned<totalIds?`${stamp}.${offset+scanned}`:null;
       return j({ok:true,posts,...(paged?{paged:true,nextCursor}:{} )});
     }
@@ -4437,7 +4454,8 @@ export class SignalingRoom extends DurableObject {
       if(mine>=20)
         return j({ok:false,error:"وصلت إلى حد الحالات النشطة الأقصى (20 حالة). احذف حالة أو انتظر انتهاءها"},400);
       const id=crypto.randomUUID();
-      const story={id,author:s.username,text,media,mediaType,createdAt:now,expiresAt:now+86400000};
+      const music=["spark","calm"].includes(body.music)?body.music:"";
+      const story={id,author:s.username,text,media,mediaType,music,createdAt:now,expiresAt:now+86400000};
       await this.ctx.storage.put(`story:${id}`,story);
       liveIds.push(id);
       await this.ctx.storage.put("storyIds",liveIds.slice(-500));
@@ -5358,7 +5376,7 @@ export class SignalingRoom extends DurableObject {
       const list=[];
       for(const u of await this.allRecords("user:")){
         if(query && !`${u.username} ${u.displayName||""} ${u.fullName||""}`.toLowerCase().includes(query))continue;
-        list.push({username:u.username,displayName:u.displayName||u.fullName||u.username,avatar:u.avatar||"",banned:!!u.banned,disabled:!!u.disabled,role:await this.roleFor(u.username),createdAt:u.createdAt||0});
+        list.push({username:u.username,verified:!!u.verified,displayName:u.displayName||u.fullName||u.username,avatar:u.avatar||"",banned:!!u.banned,disabled:!!u.disabled,role:await this.roleFor(u.username),createdAt:u.createdAt||0});
       }
       list.sort((a,b)=>b.createdAt-a.createdAt || a.username.localeCompare(b.username));
       const offset=Math.max(0,Number(url.searchParams.get("offset"))||0);
@@ -5399,6 +5417,13 @@ export class SignalingRoom extends DurableObject {
       const sensitive=["delete_post","update_post","update_user","make_moderator","remove_moderator"].includes(action);
       if(sensitive){
         if(auth.role!=="super_admin")return j({ok:false,error:"الحذف وتعديل البيانات والصلاحيات للمدير الرئيسي فقط"},403);
+      }
+      if(action==="verify"||action==="unverify"){
+        if(auth.role!=="super_admin")return j({ok:false,error:"للمالك فقط"},403);
+        const key="user:"+target,user=await this.ctx.storage.get(key);
+        if(!user)return j({ok:false},404);
+        user.verified=action==="verify";
+        await this.ctx.storage.put(key,user);return j({ok:true});
       }
       if(action==="update_post"){
         const id=String(body.postId||""),post=await this.ctx.storage.get(`post:${id}`);
@@ -6075,6 +6100,65 @@ export class SignalingRoom extends DurableObject {
     }
   }
 
+  // Membership is attached to authenticated sockets and disappears on disconnect.
+  leaveMeet(ws){
+    const meta=this.meta(ws),room=meta.meet;
+    if(!room)return;
+    this.setMeta(ws,{...meta,meet:null});
+    for(const peer of this.sockets()){
+      const attachment=this.meta(peer);
+      if(peer===ws||attachment.meet?.id!==room.id)continue;
+      const ended=room.owner===meta.user;
+      if(ended)this.setMeta(peer,{...attachment,meet:null});
+      this.send(peer,{type:"meet",action:ended?"ended":"left",id:room.id,from:meta.user});
+    }
+  }
+  async meetPacket(ws,msg){
+    const meta=this.meta(ws),from=meta.user,action=msg.action;
+    const fail=message=>this.send(ws,{type:"meet",action:"error",message});
+    if(action==="leave"){this.leaveMeet(ws);return;}
+    if(action==="open"){
+      if(meta.meet)return fail("غادر الغرفة الحالية أولاً");
+      const mode=msg.mode==="live"?"live":"call",id=crypto.randomUUID();
+      const invited=[...new Set(Array.isArray(msg.invited)?msg.invited:[])].slice(0,mode==="live"?8:3);
+      if(!invited.length)return fail("اختر أصدقاء لدعوتهم");
+      for(const target of invited)if(typeof target!=="string"||!await this.canCommunicate(from,target))return fail("الدعوات متاحة للأصدقاء فقط");
+      if(this.meta(ws).meet)return;
+      const meet={owner:from,mode,id,invited};
+      this.setMeta(ws,{...meta,meet});
+      this.send(ws,{type:"meet",action:"ready",id,mode,owner:from,peers:[]});
+      for(const target of invited)this.sendToUser(target,{type:"meet",action:"invite",id,mode,owner:from});
+      return;
+    }
+    const sockets=()=>this.sockets().filter(p=>this.meta(p).meet?.id===msg.id);
+    if(typeof msg.id!=="string"||msg.id.length!==36)return;
+    if(action==="join"){
+      const host=sockets().find(p=>this.meta(p).user===this.meta(p).meet.owner);
+      const room=host&&this.meta(host).meet;
+      if(meta.meet||!room?.invited.includes(from)||!await this.canCommunicate(from,room.owner))return fail("انتهت الدعوة");
+      for(const peer of sockets())if(await this.isBlockedBetween(from,this.meta(peer).user))return fail("تعذر الانضمام");
+      const members=sockets();
+      if(!members.includes(host)||this.meta(ws).meet||members.some(p=>this.meta(p).user===from))return fail("الغرفة غير متاحة");
+      this.setMeta(ws,{...meta,meet:{id:room.id,owner:room.owner,mode:room.mode}});
+      this.send(ws,{type:"meet",action:"ready",id:room.id,mode:room.mode,owner:room.owner,peers:members.map(p=>this.meta(p).user)});
+      for(const p of members)this.send(p,{type:"meet",action:"joined",id:room.id,from});
+      return;
+    }
+    const room=meta.meet;
+    if(!room||room.id!==msg.id)return;
+    if(action==="comment"){
+      const text=String(msg.text||"").trim().slice(0,280);
+      if(!text||Date.now()-Number(meta.lastComment||0)<600)return;
+      this.setMeta(ws,{...meta,lastComment:Date.now()});
+      for(const p of sockets())this.send(p,{type:"meet",action,id:room.id,from,text});
+      return;
+    }
+    if(!["offer","answer","ice"].includes(action)||typeof msg.value!=="string"||msg.value.length>48000)return;
+    const target=sockets().find(p=>this.meta(p).user===msg.to);
+    if(!target||target===ws||room.mode==="live"&&from!==room.owner&&msg.to!==room.owner)return;
+    if(room.mode==="live"&&((action==="offer"&&from!==room.owner)||(action==="answer"&&from===room.owner)))return;
+    this.send(target,{type:"meet",action,id:room.id,from,value:msg.value});
+  }
   async webSocketMessage(ws,message){
     if(await this.resetActive()){try{ws.close(1012,"Application reset");}catch{}return;}
     return this.trackOperation(()=>this.handleSocketMessage(ws,message));
@@ -6101,6 +6185,7 @@ export class SignalingRoom extends DurableObject {
       return;
     }
 
+    if(msg.type==="meet")return this.meetPacket(ws,msg);
     if(msg.type==="chat"){
       const to=String(msg.to||"").trim().toLowerCase();
       if(!to || to===from){
@@ -6275,6 +6360,7 @@ export class SignalingRoom extends DurableObject {
     return this.trackOperation(()=>this.handleSocketClose(ws));
   }
   async handleSocketClose(ws){
+    this.leaveMeet(ws);
     const user=this.meta(ws).user;
     if(user && await this.session(this.meta(ws).token))await this.ctx.storage.put(`lastSeen:${user}`,Date.now());
     await this.broadcastUsers();
