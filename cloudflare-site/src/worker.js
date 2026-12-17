@@ -1746,6 +1746,83 @@ export class SignalingRoom extends DurableObject {
     return (await this.friends(a)).includes(b) && (await this.friends(b)).includes(a);
   }
 
+  async community(body){
+    const auth=await this.session(body.token);
+    if(!auth)return j({ok:false,error:"الجلسة منتهية"},401);
+    const name=auth.username,me=await this.user(name),store=this.ctx.storage;
+    const denied=()=>j({ok:false,error:"غير مسموح بهذا الإجراء"},403);
+    const action=String(body.action||""),id=String(body.id||"");
+    const text=String(body.text||"").trim().slice(0,1600);
+    const pageIds=await store.get("channelIds")||[];
+    if(action==="page-create"){
+      if(me.accountHidden||!text||text.length>60)return denied();
+      let count=0;
+      for(const key of pageIds)if((await store.get("channel:"+key))?.owner===name)count++;
+      if(count>=5)return j({ok:false,error:"الحد الأقصى خمس صفحات"},400);
+      const uid=crypto.randomUUID();
+      await store.put("channel:"+uid,{id:uid,name:text,owner:name,kind:body.kind==="business"?"business":"personal",followers:[],entries:[]});
+      await store.put("channelIds",[...pageIds,uid]);return j({ok:true,id:uid});
+    }
+    if(action==="directory"){
+      const pages=[],groups=[];
+      for(const key of [...pageIds].reverse()){
+        const p=await store.get("channel:"+key);
+        if(!p||!await this.canSeeContent(name,p.owner))continue;
+        pages.push({id:key,name:p.name,kind:p.kind,owner:p.owner,count:p.followers.length,following:p.followers.includes(name),entries:p.entries.length});
+      }
+      for(const key of await store.get("groupIds")||[]){
+        const g=await store.get("group:"+key);
+        if(!g?.createdBy||!await this.canViewProfile(name,g.createdBy))continue;
+        const member=g.members.includes(name),admin=g.createdBy===name||g.admins?.includes(name);
+        if(!member&&!g.discoverable)continue;
+        groups.push({id:key,name:g.name,member,discoverable:!!g.discoverable,owner:g.createdBy===name,admin:!!admin,
+          pending:!!g.requests?.includes(name),requests:admin?(g.requests||[]):[],members:admin?g.members:[],admins:admin?(g.admins||[]):[]});
+      }
+      return j({ok:true,pages,groups});
+    }
+    if(!/^[a-f0-9-]{36}$/i.test(id))return denied();
+    if(action.startsWith("page-")){
+      const key="channel:"+id,p=await store.get(key);
+      if(!p||!await this.canSeeContent(name,p.owner))return denied();
+      const owner=name===p.owner;
+      if(action==="page-read")return j({ok:true,entries:p.entries});
+      if(action==="page-follow"&&!owner){
+        p.followers=p.followers.filter(x=>x!==name);
+        if(body.follow===true)p.followers.push(name);
+      }else if(action==="page-write"&&owner&&text){
+        p.entries.unshift({id:crypto.randomUUID(),text,at:Date.now()});
+        if(p.entries.length>100)return j({ok:false,error:"احذف منشورًا قبل إضافة المزيد"},409);
+      }else if(action==="page-remove"&&owner)p.entries=p.entries.filter(entry=>entry.id!==body.entry);
+      else if(action==="page-delete"&&owner){
+        await store.delete(key);await store.put("channelIds",pageIds.filter(x=>x!==id));return j({ok:true});
+      }else return denied();
+      await store.put(key,p);return j({ok:true});
+    }
+    const key="group:"+id,g=await store.get(key);
+    if(!g?.createdBy||!await this.canViewProfile(name,g.createdBy))return denied();
+    const target=String(body.target||"");
+    g.admins??=[];g.requests??=[];
+    const owner=name===g.createdBy,admin=owner||g.admins.includes(name);
+    if(action==="discover"&&owner&&!me.accountHidden)g.discoverable=body.enabled===true;
+    else if(action==="join"&&g.discoverable&&!g.members.includes(name)&&!me.accountHidden){
+      if(!g.requests.includes(name)&&g.requests.length<100)g.requests.push(name);
+    }else if(action==="leave"&&!owner){
+      g.members=g.members.filter(x=>x!==name);g.admins=g.admins.filter(x=>x!==name);g.requests=g.requests.filter(x=>x!==name);
+    }else if(action==="role"&&owner&&g.members.includes(target)&&target!==name){
+      g.admins=g.admins.filter(x=>x!==target);if(body.enabled===true)g.admins.push(target);
+    }else if(admin&&["approve","deny"].includes(action)&&g.requests.includes(target)){
+      if(action==="approve"){
+        const u=await this.user(target);
+        if(!u||u.disabled||u.banned||u.accountHidden||g.members.length>=100)return denied();
+        for(const member of g.members){
+          if(await this.isBlockedBetween(target,member)||((await this.user(member))?.accountHidden&&!await this.canCommunicate(target,member)))return denied();
+        }
+        if(!g.members.includes(target))g.members.push(target);
+      }
+      g.requests=g.requests.filter(x=>x!==target);
+    }else return denied();
+    await store.put(key,g);return j({ok:true});
+  }
   async canSeePost(viewer,post){
     if(!post||!await this.canSeeContent(viewer,post.author))return false;
     if(viewer===post.author)return true;
@@ -2382,10 +2459,12 @@ export class SignalingRoom extends DurableObject {
       if(timestamp>0 && timestamp<=now){const day=byDay.get(dayKey(timestamp));if(day)day[field]++;}
     }
     const enabled=users.filter(u=>!u.banned && !u.disabled);
+    const activity=await this.allRecords("lastSeen:");
+    const seen24h=activity.filter(time=>Number(time)>=now-86400000).length;
     const reports=await this.ctx.storage.get("reports")||[];
     const deletion=await this.ctx.storage.get("admin-delete:job");
     return {timezone:"Asia/Riyadh",generatedAt:now,daily,counts:{
-      users:users.length,posts:posts.length,active:enabled.length,
+      users:users.length,posts:posts.length,active:enabled.length,seen24h,
       banned:users.filter(u=>u.banned).length,disabled:users.filter(u=>u.disabled).length,
       online:enabled.filter(u=>!!this.findUser(u.username)).length,
       archivedPosts:posts.filter(p=>p.archived).length,reports:reports.filter(r=>!r.resolved).length,
@@ -2479,9 +2558,15 @@ export class SignalingRoom extends DurableObject {
             next={...value,likes:(value.likes||[]).filter(x=>x!==target),reactions:Object.fromEntries(Object.entries(value.reactions||{}).map(([k,v])=>[k,Array.isArray(v)?v.filter(x=>x!==target):v])),
               comments:(value.comments||[]).filter(c=>c.author!==target).map(c=>({...c,replies:(c.replies||[]).filter(r=>r.author!==target)}))};
             if(posts.has(next.sharedPostId)){delete next.sharedPostId;delete next.sharedFrom;delete next.sharedPost;}
-          }else if(key.startsWith("story:") && value.author===target){await remove(key);continue;}
-          else if(key.startsWith("group:")){
-            next={...value,members:(value.members||[]).filter(x=>x!==target)};
+          }else if(key.startsWith("story:")){
+            if(value.author===target){await remove(key);continue;}
+            if(value.viewers)next={...value,viewers:value.viewers.filter(x=>x!==target)};
+          }
+          else if(key.startsWith("channel:")){
+            if(value.owner===target){await remove(key);continue;}
+            next={...value,followers:value.followers.filter(x=>x!==target)};
+          }else if(key.startsWith("group:")){
+            next={...value,members:(value.members||[]).filter(x=>x!==target),requests:(value.requests||[]).filter(x=>x!==target),admins:(value.admins||[]).filter(x=>x!==target)};
             if(next.createdBy===target)next.createdBy="";
             if(next.owner===target)next.owner="";
           }else if(key.startsWith("messages:"))next=(value||[]).filter(m=>m.from!==target && m.to!==target);
@@ -3382,6 +3467,7 @@ export class SignalingRoom extends DurableObject {
       return j({ok:true,user:await this.publicUser(u.username),createdProfilePosts:mediaPosts.length,createdProfilePostIds});
     }
 
+    if(url.pathname==="/api/community"&&request.method==="POST")return this.community(body);
     if(url.pathname==="/api/groups" && request.method==="POST"){
       const s=await this.session(String(body.token||""));
       if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
@@ -3406,6 +3492,7 @@ export class SignalingRoom extends DurableObject {
         }
       }
       const id=crypto.randomUUID();
+      if(members.length>100)return j({ok:false,error:"الحد الأقصى 100 عضو"},400);
       const group={id,name,members,createdBy:s.username,createdAt:Date.now()};
       await this.ctx.storage.put(`group:${id}`,group);
 
@@ -3430,7 +3517,7 @@ export class SignalingRoom extends DurableObject {
             const u=await this.user(member);
             if(u && (!u.accountHidden || member===s.username || await this.canCommunicate(s.username,member)))visibleMembers.push(member);
           }
-          const visibleGroup={...g,members:visibleMembers};
+          const visibleGroup={...g,members:visibleMembers};delete visibleGroup.requests;delete visibleGroup.admins;
           if(g.createdBy && !await this.canViewProfile(s.username,g.createdBy))delete visibleGroup.createdBy;
           groups.push(visibleGroup);
         }
@@ -4357,6 +4444,23 @@ export class SignalingRoom extends DurableObject {
       return j({ok:true,story});
     }
 
+    if(url.pathname==="/api/story-view"&&request.method==="POST"){
+      const s=await this.session(body.token);
+      if(!s)return j({ok:false},401);
+      const key="story:"+String(body.id||""),story=await this.ctx.storage.get(key);
+      if(!story||story.expiresAt<=Date.now()||!await this.canSeeContent(s.username,story.author))return j({ok:false},404);
+      if(s.username===story.author){
+        const viewers=[];
+        for(const viewer of story.viewers||[])if(await this.canViewProfile(s.username,viewer))viewers.push(viewer);
+        return j({ok:true,viewers});
+      }
+      const u=await this.user(s.username);
+      if(!u.disableReads&&!u.accountHidden&&!(story.viewers||[]).includes(s.username)){
+        const current=await this.ctx.storage.get(key);
+        if(current){current.viewers=[...new Set([...(current.viewers||[]),s.username])];await this.ctx.storage.put(key,current);}
+      }
+      return j({ok:true});
+    }
     if(url.pathname==="/api/stories" && request.method==="GET"){
       const s=await this.session(url.searchParams.get("token")||"");
       if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
@@ -4369,7 +4473,7 @@ export class SignalingRoom extends DurableObject {
         // (own stories always show).
         if(st.author!==s.username && muted.includes(st.author))continue;
         if(!await this.canSeeContent(s.username,st.author))continue;
-        stories.push({...st,authorInfo:await this.publicUser(st.author)});
+        const {viewers,...safe}=st;stories.push({...safe,authorInfo:await this.publicUser(st.author)});
       }
       return j({ok:true,stories});
     }

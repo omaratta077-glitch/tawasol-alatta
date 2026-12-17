@@ -1215,14 +1215,18 @@ function renderUsers(){
     messageBadge.classList.toggle("hidden",totalUnread===0);
   }
   const query=inboxSearchQuery.trim().toLowerCase();
+  const flags=chatFlags();
   const all=[...friendMap.values()]
     .filter(u=>{
+      if(!query&&Boolean(flags[u.username]?.archived)!==$("showArchive").checked)return false;
       if(!query)return true;
       const haystack=[u.fullName,u.displayName,u.username,inboxPreviewText(u,u.summary)]
         .join(" ").toLowerCase();
       return haystack.includes(query);
     })
     .sort((a,b)=>{
+      const pin=Number(!!flags[b.username]?.pin)-Number(!!flags[a.username]?.pin);
+      if(pin)return pin;
       const at=Number(a.summary?.lastMessage?.ts||0);
       const bt=Number(b.summary?.lastMessage?.ts||0);
       if(at||bt)return bt-at;
@@ -1254,7 +1258,7 @@ function renderUsers(){
               ${u.isOnline?'<span class="msgr-presence" aria-label="نشط الآن"></span>':""}
             </span>
             <span class="chat-contact-copy msgr-copy">
-              <span class="msgr-name-row"><strong class="msgr-name">${esc(name)}</strong>${time}</span>
+              <span class="msgr-name-row"><strong class="msgr-name">${flags[u.username]?.pin?"📌 ":""}${esc(name)}</strong>${time}</span>
               <span class="msgr-preview-row">
                 <small class="msgr-preview">${esc(inboxPreviewText(u,u.summary))}</small>
                 ${unread?`<span class="msgr-badge">${unread>99?"99+":unread}</span>`:readMark}
@@ -1318,7 +1322,28 @@ if($("inboxNewChatBtn")){
   };
 }
 
+function chatFlags(){
+  try{return JSON.parse(localStorage.getItem("atta-inbox:"+me.username)||"{}")||{};}catch{return {};}
+}
+$("showArchive").onchange=renderUsers;
+for(const [id,field] of [["pinChat","pin"],["archiveChat","archived"]]){
+  $(id).onclick=()=>{
+    if(!selectedUser||selectedGroup)return;
+    const flags=chatFlags(),state=flags[selectedUser]||{};
+    flags[selectedUser]={...state,[field]:!state[field]};
+    localStorage.setItem("atta-inbox:"+me.username,JSON.stringify(flags));
+    if(field==="archived")resetMessagesInbox();else updateChatFlags();
+    renderUsers();
+  };
+}
+function updateChatFlags(){
+  const state=chatFlags()[selectedUser];
+  $("pinChat").textContent=state?.pin?"إلغاء التثبيت":"تثبيت";
+  $("archiveChat").textContent=state?.archived?"استعادة":"أرشفة";
+  $("chatFlags").hidden=!selectedUser||!!selectedGroup;
+}
 function resetMessagesInbox(){
+  $("chatFlags").hidden=true;
   conversationRequest++;
   selectedUser="";
   selectedGroup=null;
@@ -1339,6 +1364,7 @@ function openDirectChat(username,userInfo=null){
   selectedGroup=null;
   lastConversationSignature="";
 
+  updateChatFlags();
   const user=userInfo ||
     chatFriends.find(u=>u.username===username) ||
     users.find(u=>u.username===username);
@@ -1550,7 +1576,7 @@ async function loadGroups(){
   document.querySelectorAll("[data-group]").forEach(btn=>{
     btn.onclick=()=>{
       selectedGroup=groups.find(g=>g.id===btn.dataset.group)||null;
-      selectedUser="";
+      selectedUser="";updateChatFlags();$("messageInput").value="";clearPendingChatMedia();
       $("selectedLabel").textContent=selectedGroup?.name||"مجموعة";
       $("messagesLayout")?.classList.add("has-chat");
       document.body.classList.add("chat-fullscreen-open");
@@ -2300,7 +2326,7 @@ async function loadAdminDashboard(){
     me.role=d.role;
     document.querySelectorAll("[data-owner-only]").forEach(el=>el.classList.toggle("hidden",d.role!=="super_admin"));
     $("adminSecurityStatus").textContent=d.securityConfigured?"🔒 حذف الحسابات يتطلب كلمة الحماية كل مرة":"🔒 اضبط كلمة مرور حذف الحسابات أولًا";
-    const fields={adminUsersCount:"users",adminPostsCount:"posts",adminReportsCount:"reports",adminBannedCount:"banned",adminDisabledCount:"disabled",adminActiveCount:"active",adminOnlineCount:"online",adminUsersTodayCount:"usersToday",adminPostsTodayCount:"postsToday",adminUsersWeekCount:"users7Days",adminPostsWeekCount:"posts7Days",adminArchivedCount:"archivedPosts"};
+    const fields={adminUsersCount:"users",adminPostsCount:"posts",adminReportsCount:"reports",adminBannedCount:"banned",adminDisabledCount:"disabled",adminActiveCount:"active",adminOnlineCount:"online",adminRecentCount:"seen24h",adminUsersTodayCount:"usersToday",adminPostsTodayCount:"postsToday",adminUsersWeekCount:"users7Days",adminPostsWeekCount:"posts7Days",adminArchivedCount:"archivedPosts"};
     for(const [id,key] of Object.entries(fields))if($(id))$(id).textContent=d.counts[key]||0;
     const maximum=Math.max(1,...(d.daily||[]).flatMap(day=>[day.users,day.posts]));
     $("adminActivityChart").innerHTML=(d.daily||[]).map(day=>`<div class="activity-row"><time>${adminEscape(day.date.slice(5))}</time><div class="activity-bars"><div class="activity-track"><span style="width:${day.users/maximum*100}%"></span></div><div class="activity-track posts"><span style="width:${day.posts/maximum*100}%"></span></div></div><span>${day.users} / ${day.posts}</span></div>`).join("");
@@ -2818,7 +2844,11 @@ function pauseFeedVideos(except=null){
   });
   if(feedVideoPlaying&&feedVideoPlaying!==except)feedVideoPlaying=null;
 }
+function savingData(){return navigator.connection?.saveData||localStorage.getItem("atta-save-data")==="1";}
+$("saveDataChoice").checked=savingData();
+$("saveDataChoice").onchange=e=>{localStorage.setItem("atta-save-data",e.target.checked?"1":"0");refreshFeedVideoAutoplay();};
 function refreshFeedVideoAutoplay(){
+  if(savingData()){pauseFeedVideos();return;}
   for(const v of [...feedVideoRatios.keys()])if(!v.isConnected){feedVideoRatios.delete(v);feedVideoObserver?.unobserve(v);}
   if(postMediaUI.viewerOpen){pauseFeedVideos();return;}
   // تبديل التبويب/تصغير المتصفح لا يوقف فيديو الموجز: نتركه يعمل في
@@ -3023,7 +3053,7 @@ function closePostViewer(){
   refreshMediaBody();postMediaUI.previousFocus?.focus?.();
   refreshFeedVideoAutoplay();
 }
-function resetPostMedia(){closePostPanel();closePostViewer();postMediaUI.catalogue.clear();postMediaUI.playlist=[];postMediaUI.session=null;}
+function resetPostMedia(){postMediaUI.preload?.removeAttribute("src");postMediaUI.preload?.load();closePostPanel();closePostViewer();postMediaUI.catalogue.clear();postMediaUI.playlist=[];postMediaUI.session=null;}
 window.addEventListener("popstate",event=>{
   if(!postMediaUI.viewerOpen&&!postMediaUI.panel)return;
   const target=event.state?.attaPostMedia;
@@ -3861,6 +3891,11 @@ function renderPostMedia(autoplay=false){
     safeMediaSrc(me.avatar||avatarFallback(me.fullName||me.displayName||me.username));
   root.querySelectorAll(".post-media-nav").forEach(btn=>btn.hidden=!isVideo);
   root.querySelector('[data-media-prev]').disabled=postMediaUI.index<=0;
+  const nextVideo=postMediaUI.playlist[postMediaUI.index+1]?.video;
+  if(isVideo&&nextVideo&&!savingData()&&!document.hidden&&nextVideo.startsWith("/media/")){
+    const warm=postMediaUI.preload||(postMediaUI.preload=document.createElement("video"));
+    warm.muted=true;warm.preload="metadata";warm.src=nextVideo;
+  }
   root.querySelector('[data-media-next]').disabled=postMediaUI.index>=postMediaUI.playlist.length-1;
   root.querySelector('[data-media-external-share]').hidden=!isVideo;
   const author=post.authorInfo||{username:post.author,displayName:post.author};
@@ -4198,7 +4233,7 @@ $("friendsStatBtn").onclick=()=>$("friendsSection").scrollIntoView({behavior:"sm
 let notificationPostTarget="";
 if("IntersectionObserver" in window){
   const observer=new IntersectionObserver(entries=>{
-    if(entries.some(e=>e.isIntersecting)&&!$("homeMore").hidden&&!document.hidden&&!navigator.connection?.saveData)loadPosts(true);
+    if(entries.some(e=>e.isIntersecting)&&!$("homeMore").hidden&&!document.hidden&&!savingData())loadPosts(true);
   },{rootMargin:"200px"});
   observer.observe($("homeMore"));
 }
@@ -4698,6 +4733,15 @@ function openStoryViewer(index){
   stopStoryTimer();
   $("storyViewerAuthor").textContent=story.authorInfo?.displayName||story.author;
   $("storyViewerText").textContent=story.text||"";
+  const views=$("storyViews");
+  views.textContent="";
+  api("/api/story-view",{method:"POST",body:JSON.stringify({token,id:story.id})}).then(r=>{
+    if(storiesList[storyIndex]?.id===story.id&&r.viewers){
+      views.textContent="المشاهدات المسجّلة · "+r.viewers.length;
+      views.onclick=()=>alert(r.viewers.join("، ")||"لم تُسجّل مشاهدات");
+    }
+  }).catch(()=>{});
+  views.onclick=null;
   const img=$("storyViewerImage"),video=$("storyViewerVideo");
   const isVideo=storyIsVideo(story);
   img.classList.toggle("hidden",!story.media||isVideo);
@@ -6412,6 +6456,8 @@ if(document.getElementById("postMentionBtn")){
 
 window.AttaWeb=Object.freeze({
   navigate:showPage,
+  community:payload=>api("/api/community",{method:"POST",body:JSON.stringify({...payload,token})}),
+  openGroup:async id=>{showPage("messagesPage");await loadGroups();$("groupsList").querySelector('[data-group="'+id+'"]')?.click();},
   user:()=>({username:me?.username||"",role:me?.role||""}),
   callBusy:()=>callState!=="idle",
   watchRequest:(payload,keepalive=false)=>api("/api/watch-room",{method:"POST",keepalive,body:JSON.stringify({...payload,token})}),

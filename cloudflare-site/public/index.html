@@ -759,7 +759,7 @@ html.atta-dark body #appView #messagesPage #newGroupBtn{background:rgba(45,136,2
             </button>
           </div>
 
-          <label class="inbox-search">
+          <label style="padding:6px 15px;font-size:13px"><input type="checkbox" id="showArchive"> المحادثات المؤرشفة على الجهاز</label><label class="inbox-search">
             <span data-atta-icon="search"></span>
             <input id="inboxSearchInput" type="search" autocomplete="off" placeholder="ابحث في الرسائل" aria-label="ابحث في الرسائل">
           </label>
@@ -788,7 +788,7 @@ html.atta-dark body #appView #messagesPage #newGroupBtn{background:rgba(45,136,2
             </button>
 
             <div class="chat-peer-heading">
-              <strong id="selectedLabel">اختر مستخدمًا أو مجموعة</strong>
+              <strong id="selectedLabel">اختر مستخدمًا أو مجموعة</strong><span id="chatFlags" hidden><button class="message-copy" id="pinChat"></button><button class="message-copy" id="archiveChat"></button></span>
               <small id="connectionState">متصل</small>
             </div>
 
@@ -919,7 +919,7 @@ html.atta-dark body #appView #messagesPage #newGroupBtn{background:rgba(45,136,2
         <div><strong id="adminBannedCount">0</strong><span>المحظورون</span></div>
         <div><strong id="adminDisabledCount">0</strong><span>المعطّلون</span></div>
         <div><strong id="adminActiveCount">0</strong><span>الحسابات المفعّلة</span></div>
-        <div><strong id="adminOnlineCount">0</strong><span>المتصلون الآن</span></div>
+        <div><strong id="adminRecentCount">0</strong><span>نشاط آخر ٢٤ ساعة</span></div><div><strong id="adminOnlineCount">0</strong><span>المتصلون الآن</span></div>
         <div><strong id="adminUsersTodayCount">0</strong><span>مستخدمون جدد اليوم</span></div>
         <div><strong id="adminPostsTodayCount">0</strong><span>منشورات اليوم</span></div>
         <div><strong id="adminUsersWeekCount">0</strong><span>جدد خلال ٧ أيام</span></div>
@@ -1046,6 +1046,7 @@ html.atta-dark body #appView #messagesPage #newGroupBtn{background:rgba(45,136,2
 
         <div id="ownAccountActions" class="own-account-actions hidden">
  <details class="native-card"><summary>تغيير كلمة السر</summary><form id="webPasswordForm"><div class="native-toolbar"><input id="webOldPassword" type="password" autocomplete="current-password" aria-label="كلمة المرور الحالية" placeholder="كلمة المرور الحالية" required></div><div class="native-toolbar"><input id="webNewPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" aria-label="كلمة المرور الجديدة" placeholder="كلمة المرور الجديدة" required></div><div class="native-toolbar"><input id="webConfirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" aria-label="تأكيد كلمة المرور" placeholder="تأكيد كلمة المرور" required></div><button class="native-button" type="submit">حفظ وتسجيل الدخول مجددًا</button><p id="webPasswordStatus" role="status"></p></form></details>
+          <label style="display:block;padding:10px"><input id="saveDataChoice" type="checkbox"> توفير البيانات وإيقاف التشغيل التلقائي</label>
           <button id="securityPanelBtn" type="button" class="native-button">الخصوصية وأمان الحساب والأجهزة</button>
           <dialog id="securityDialog" dir="rtl" style="margin:auto;border:0;border-radius:18px;padding:22px;width:min(420px,92vw);max-height:85vh;overflow:auto;color:#15263c;background:white;line-height:2">
             <form method="dialog"><button class="native-button">إغلاق</button></form>
@@ -1131,6 +1132,7 @@ html.atta-dark body #appView #messagesPage #newGroupBtn{background:rgba(45,136,2
     <span data-atta-icon="chevron-left"></span>
   </button>
   <div class="fb-lite-shortcuts" aria-label="اختصارات AL-ATTA">
+    <button id="communityBtn" class="fb-menu-card" type="button" data-menu-item data-menu-search="المجموعات الصفحات المجتمع"><span data-atta-icon="users"></span>الصفحات والمجموعات</button>
     <button class="fb-menu-card" type="button" data-menu-item data-menu-search="الرسائل محادثات messages chat" data-web-go="messagesPage" style="--menu-icon:#1877F2"><span data-atta-icon="message-circle"></span><strong>الرسائل</strong></button>
     <button class="fb-menu-card" type="button" data-menu-item data-menu-search="الأصدقاء طلبات الصداقة friends" data-web-go="friendsPage" style="--menu-icon:#0E9F6E"><span data-atta-icon="users"></span><strong>الأصدقاء</strong></button>
     <button class="fb-menu-card" type="button" data-menu-item data-menu-search="ريلز فيديو reels video" data-menu-action="reels" style="--menu-icon:#E41E3F"><span data-atta-icon="video"></span><strong>ريلز</strong></button>
@@ -1229,7 +1231,7 @@ html.atta-dark body #appView #messagesPage #newGroupBtn{background:rgba(45,136,2
     <div id="storyViewerAuthor" class="story-view-author"></div>
     <img id="storyViewerImage" class="story-view-image hidden" alt="">
     <video id="storyViewerVideo" class="story-view-image hidden" playsinline controls></video>
-    <div id="storyViewerText" class="story-view-text"></div>
+    <button class="message-copy" id="storyViews"></button><div id="storyViewerText" class="story-view-text"></div>
     <button id="storyDeleteBtn" class="story-delete-btn hidden" type="button">حذف قصتي</button>
   </div>
 </div>
@@ -1245,7 +1247,8 @@ html.atta-dark body #appView #messagesPage #newGroupBtn{background:rgba(45,136,2
 <script src="config.js?v=14.47"></script>
 <script src="icons.js?v=14.16"></script>
 <script src="i18n.js?v=1"></script>
-<script src="app.js?v=14.68"></script>
+<script src="app.js?v=14.69"></script>
+<script defer src="community.js?v=1"></script>
 <script src="sports-browser-player.js?v=14.20" defer></script>
 <script src="ytv-web-launch.js?v=14.21" defer></script>
 <script src="web-modules.js?v=14.23" defer></script>
