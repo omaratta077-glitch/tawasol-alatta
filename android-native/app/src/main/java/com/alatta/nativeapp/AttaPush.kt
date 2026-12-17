@@ -720,7 +720,16 @@ class AttaCallRejectReceiver : BroadcastReceiver() {
  * بإبقائها يعرض النظام الإشعار ويرنّ في الخلفية/القفل، وفي الواجهة تصل
  * البيانات إلى onMessageReceived فتعرض البطاقة الموحدة بنفس الوسم بلا تكرار.
  */
-internal fun brandedIncomingCallIntent(intent: Intent): Intent = intent
+internal fun brandedIncomingCallIntent(intent: Intent): Intent {
+    // Keep system ringing for invitations. Cancellation packets must reach the callback.
+    if (intent.action != "com.google.android.c2dm.intent.RECEIVE" ||
+        intent.getStringExtra("type") !in setOf("hangup", "call-reject")) return intent
+    val keys = intent.extras?.keySet()?.filter {
+        it.startsWith("gcm.n.") || it.startsWith("gcm.notification.")
+    }.orEmpty()
+    if (keys.isEmpty()) return intent
+    return Intent(intent).apply { keys.forEach { removeExtra(it) } }
+}
 
 open class AttaFirebaseMessagingService : FirebaseMessagingService() {
     override fun handleIntent(intent: Intent) {

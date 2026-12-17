@@ -42,7 +42,7 @@ class ReelsViewerControlsTest {
         assertFalse(viewer.contains("Color(0xFF101010)"))
         assertFalse(viewer.contains("Slider("))
         // Vertical rail pinned to the physical left (Arabic RTL Facebook),
-        // raised, ~42dp circles: heart, comment and share, counts underneath.
+        // raised, 48dp touch targets: heart, comment and share, counts underneath.
         // No duplicated author avatar in the rail (author is bottom-right).
         assertTrue(viewer.contains("AbsoluteAlignment.BottomLeft"))
         assertTrue(viewer.contains("ReelRailAction("))
@@ -50,7 +50,8 @@ class ReelsViewerControlsTest {
         assertTrue(viewer.contains("icon=\"message-circle\""))
         assertTrue(viewer.contains("icon=\"send\""))
         assertFalse(viewer.contains("SiteIcon(\"plus\""))
-        assertTrue(viewer.contains("Modifier.size(42.dp)"))
+        assertTrue(viewer.contains("Modifier.size(AttaSizes.reelsRailButton)"))
+        assertTrue(source("AttaSizes.kt").contains("reelsRailButton = 48.dp"))
         assertTrue(viewer.contains("profileMedia(authorAvatar)"))
         // Caption/author over a bottom gradient, clear of the rail.
         assertTrue(viewer.contains("Brush.verticalGradient"))
@@ -103,7 +104,8 @@ class ReelsViewerControlsTest {
         // JS remembers play intent before onReady / across loadVideoById,
         // so the first autoplay command can no longer be dropped.
         assertTrue(player.contains("window.__attaWantPlay"))
-        assertTrue(player.contains("YT.PlayerState.CUED"))
+        assertTrue(player.contains("(state===5||state===-1)&&window.__attaWantPlay"))
+        assertTrue(player.contains("embedCommand('playVideo',[])"))
         // The 85% stretch, factor-3 shrunk YouTube UI and bottom rotate
         // button of the dedicated player stay untouched.
         assertTrue(player.contains("window.innerHeight*0.85"))

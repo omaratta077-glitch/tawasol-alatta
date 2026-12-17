@@ -59,9 +59,9 @@ class FirebaseCallRoutingTest {
     @Test fun legacyNotificationPrefixPreservesDeliveryDataPriorityAndExpiry() {
         val original = invitation("gcm.notification.")
         val routed = brandedIncomingCallIntent(original)
-        assertNotSame(original, routed)
-        assertFalse(routed.hasExtra("gcm.notification.e"))
-        assertFalse(routed.hasExtra("gcm.notification.icon"))
+        assertSame(original, routed)
+        assertEquals("1", routed.getStringExtra("gcm.notification.e"))
+        assertEquals("atta_notification_icon", routed.getStringExtra("gcm.notification.icon"))
         assertEquals("1", original.getStringExtra("gcm.notification.e"))
         assertEquals(original.getStringExtra("google.message_id"), routed.getStringExtra("google.message_id"))
         assertEquals("high", routed.getStringExtra("google.original_priority"))

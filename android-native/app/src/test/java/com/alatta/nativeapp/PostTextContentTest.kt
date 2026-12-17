@@ -16,8 +16,8 @@ class PostTextContentTest {
     }
     @Test fun shortPostsStayOrdinaryAndLongMultilinePostsUseReader() {
         assertFalse(needsPostReader("منشور قصير"))
-        assertFalse(needsPostReader("x".repeat(500)))
-        assertTrue(needsPostReader("x".repeat(501)))
+        assertFalse(needsPostReader("x".repeat(320)))
+        assertTrue(needsPostReader("x".repeat(321)))
         assertTrue(needsPostReader((1..10).joinToString("\n") { "ذكر" }))
         assertFalse(postTextPreview("x".repeat(319) + "😀").last().isHighSurrogate())
     }
