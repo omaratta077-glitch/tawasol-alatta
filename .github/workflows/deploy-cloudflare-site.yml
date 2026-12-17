@@ -43,6 +43,7 @@ jobs:
           for check in scripts/test_*.mjs; do node "$check"; done
       - name: Deploy existing worker and public assets
         env:
+          FEED_DATABASE_ID: ${{ vars.TAWASOL_FEED_DATABASE_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
         run: |
@@ -51,4 +52,9 @@ jobs:
           fi
           npm install --prefix cloudflare-site --no-package-lock --ignore-scripts --no-audit --no-fund
           cd cloudflare-site
+          if [[ -n "$FEED_DATABASE_ID" ]]; then
+            [[ "$FEED_DATABASE_ID" =~ ^[0-9a-fA-F-]{36}$ ]] || exit 1
+            printf '\n[[d1_databases]]\nbinding = "FEED_DB"\ndatabase_name = "tawasol-feed"\ndatabase_id = "%s"\n' "$FEED_DATABASE_ID" >> wrangler.toml
+            npx --no-install wrangler d1 execute FEED_DB --remote --file=migrations/0001_feed.sql
+          fi
           npx --no-install wrangler deploy

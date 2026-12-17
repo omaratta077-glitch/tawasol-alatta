@@ -1342,6 +1342,10 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
     var confirmStoryDelete by remember { mutableStateOf(false) }
     var chatWith by remember { mutableStateOf("") }
     var messages by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var earlierMessages by remember(token, chatWith) { mutableStateOf(emptyList<JSONObject>()) }
+    var historyCursor by remember(token, chatWith) { mutableStateOf("") }
+    var historyStarted by remember(token, chatWith) { mutableStateOf(false) }
+    val requestSerial = remember { java.util.concurrent.atomic.AtomicLong(0) }
     var inboxPreviews by remember { mutableStateOf(emptyList<ChatPreview>()) }
     // يخزّن Worker سجل الرسائل لكل محادثة، لا في صندوق وارد عام.
     // احتفظ بأسماء جهات الاتصال محليًا حتى تظل المحادثة الحالية ظاهرة
@@ -1610,6 +1614,16 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
             JSONArray(recentChatPeers).toString()).apply()
     }
     suspend fun get(path: String): JSONObject = withContext(Dispatchers.IO) { attaApi(path, authToken = token) }
+    suspend fun refreshConversation(peer: String) {
+        if (peer.isBlank() || chatWith != peer || tab != "الرسائل") return
+        val serial = requestSerial.incrementAndGet()
+        val account = token
+        val visible = (ctx as? ComponentActivity)?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) == true
+        val response = get(conversationPath(enc(peer), markRead = visible))
+        if (account != token || chatWith != peer || tab != "الرسائل" || serial != requestSerial.get()) return
+        messages = response.arr("messages")
+        if (!historyStarted) historyCursor = response.optString("before").takeUnless { it == "null" }.orEmpty()
+    }
     suspend fun post(path: String, data: JSONObject): JSONObject = withContext(Dispatchers.IO) { api(path, data.put("token", token)) }
     // عند تبديل الحساب: احفظ مسودة صاحبها السابق واستعد مسودة المستخدم الحالي،
     // حتى لا تتسرب مسودة مستخدم إلى حساب آخر على الجهاز نفسه.
@@ -1837,7 +1851,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                     .put("text", "").put("media", url).put("mediaType", requiredType))
                 rememberChatPeer(receiver)
                 if (chatWith == receiver && tab == "الرسائل")
-                    messages = get(conversationPath(enc(receiver), markRead = true)).arr("messages")
+                    refreshConversation(receiver)
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (e: Exception) { error = e.message ?: "فشل إرسال المرفق" }
             finally { busy = false }
@@ -1968,7 +1982,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
             "الرسائل" -> {
                 if (chatWith.isNotBlank()) {
                     // تحديث الخيط المفتوح: علّم القراءة فقط والتطبيق في المقدمة.
-                    messages = get(conversationPath(enc(chatWith), markRead = (ctx as? ComponentActivity)?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) == true)).arr("messages")
+                    refreshConversation(chatWith)
                 } else {
                     stories = get("/api/stories").arr("stories")
                     inboxLoading = true
@@ -2308,7 +2322,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                     if (peer.isNotBlank()) rememberChatPeer(peer)
                                     val opened = chatWith.lowercase()
                                     if (tab == "الرسائل" && opened.isNotBlank() && peer == opened) {
-                                        try { messages = get(conversationPath(enc(opened), markRead = (ctx as? ComponentActivity)?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) == true)).arr("messages") }
+                                        try { refreshConversation(opened) }
                                         catch (_: Exception) { }
                                     } else if (tab == "الرسائل" && chatWith.isBlank()) {
                                         try { load("الرسائل") } catch (_: Exception) { }
@@ -2448,8 +2462,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
         navigate("الرسائل")
         scope.launch {
             try {
-                val response = get(conversationPath(enc(id), markRead = true)).arr("messages")
-                if (chatWith == id) messages = response
+                refreshConversation(id)
                 if (activeChatPerson == null || activeChatPerson?.optString("fullName").isNullOrBlank()) {
                     val person = get("/api/profile-public?username=${enc(id)}").optJSONObject("user")
                     if (chatWith == id && person != null) activeChatPerson = person
@@ -3163,8 +3176,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                 while (isActive) {
                     delay(6000)
                     try {
-                        val latest = get(conversationPath(enc(other), markRead = true)).arr("messages")
-                        if (chatWith == other && tab == "الرسائل") messages = latest
+                        refreshConversation(other)
                     } catch (cancelled: CancellationException) { throw cancelled }
                     catch (_: Exception) { /* Manual refresh remains available. */ }
                 }
@@ -5016,7 +5028,35 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                     ?: JSONObject().put("username", chatWith)
                                 MessengerThread(
                                     person = target, fallbackUsername = chatWith,
-                                    myUsername = myUsername, messages = messages,
+                                    myUsername = myUsername,
+                                    messages = (earlierMessages + messages).distinctBy { it.optString("id") },
+                                    hasOlder = historyCursor.isNotBlank(),
+                                    onOlder = {
+                                        val peer = chatWith
+                                        val account = token
+                                        val cursor = historyCursor
+                                        task {
+                                            val response = get("/api/history?with=" + enc(peer) + "&before=" + enc(cursor))
+                                            if (chatWith == peer && token == account && historyCursor == cursor) {
+                                                earlierMessages = response.arr("messages") + earlierMessages
+                                                historyCursor = response.optString("before").takeUnless { it == "null" }.orEmpty()
+                                                historyStarted = true
+                                            }
+                                        }
+                                    },
+                                    onEdit = { messageId, updated ->
+                                        val peer = chatWith
+                                        task {
+                                            post("/api/message-edit", JSONObject().put("with", peer).put("id", messageId).put("text", updated))
+                                            refreshConversation(peer)
+                                        }
+                                    },
+                                    onForward = { destination, content ->
+                                        task {
+                                            post("/api/message-send", JSONObject().put("to", destination.trim().lowercase()).put("text", content)
+                                                .put("clientId", java.util.UUID.randomUUID().toString()))
+                                        }
+                                    },
                                     chatText = chatText, sending = busy,
                                     onTextChange = { chatText = it.take(6000) },
                                     onSend = {
@@ -5027,9 +5067,9 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                                 post("/api/message-send", JSONObject()
                                                     .put("to", receiver).put("text", content))
                                                 rememberChatPeer(receiver)
-                                                chatText = ""
+                                                if (chatWith == receiver && chatText.trim() == content) chatText = ""
                                                 if (chatWith == receiver)
-                                                    messages = get(conversationPath(enc(receiver), markRead = true)).arr("messages")
+                                                    refreshConversation(receiver)
                                             }
                                         }
                                     },
@@ -5043,13 +5083,13 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                         task {
                                             post("/api/message-delete", JSONObject().put("with", peer).put("messageId", id).put("scope", deleteScope))
                                             AttaPush.cancelMessage(ctx, id)
-                                            if (chatWith == peer) messages = get(conversationPath(enc(peer), markRead = true)).arr("messages")
+                                            if (chatWith == peer) refreshConversation(peer)
                                         }
                                     },
                                     onVoiceCall = { openCall(chatWith, "audio") },
                                     onVideoCall = { openCall(chatWith, "video") },
                                     onBack = { chatWith = ""; activeChatPerson = null; messages = emptyList(); refresh() },
-                                    onRefresh = { task { messages = get(conversationPath(enc(chatWith), markRead = true)).arr("messages") } }
+                                    onRefresh = { task { refreshConversation(chatWith) } }
                                 )
                             }
                         }

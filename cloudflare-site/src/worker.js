@@ -4105,7 +4105,7 @@ export class SignalingRoom extends DurableObject {
       if(paged&&offset+80>ids.length){
         let index=Math.max(0,offset-ids.length);
         while(candidates.length<80&&index<blocks*100){
-          const chunk=await this.ctx.storage.get("olderPosts:"+(blocks-Math.floor(index/100)))||[];
+          const chunk=await this.readFeedBlock(blocks-Math.floor(index/100));
           const slice=chunk.reverse().slice(index%100,index%100+80-candidates.length);
           if(!slice.length)break;
           candidates.push(...slice);index+=slice.length;
@@ -4786,7 +4786,8 @@ export class SignalingRoom extends DurableObject {
         const now=Date.now();
         for(const m of visible){
           if(m.from!==other || m.to!==s.username || m.mediaType==="call-signal")continue;
-          if(!m.read || !(Number(m.readAt)>0))newlyRead=true;
+          if(m.read&&Number(m.readAt)>0)continue;
+          newlyRead=true;
           m.read=true;
           if(!(Number(m.readAt)>0))m.readAt=now;
           changed=true;
@@ -5312,6 +5313,10 @@ export class SignalingRoom extends DurableObject {
           const page=await this.ctx.storage.list({limit:100,...(plan.cursor?{startAfter:plan.cursor}:{})});
           for(const [key,value] of page){
             if(key.startsWith("post:")){await this.ctx.storage.delete(key);plan.completed++;}
+            else if(key==="feedCopy"){
+              if(this.env.FEED_DB)await this.env.FEED_DB.prepare("DELETE FROM feed_blocks WHERE generation=?").bind(value.generation).run();
+              await this.ctx.storage.delete(key);
+            }
             else if(key==="olderCount"||key.startsWith("olderPosts:"))await this.ctx.storage.delete(key);
             else if(key==="postIds" || key.startsWith("saved:"))await this.ctx.storage.put(key,[]);
             else if(key.startsWith("notifications:"))await this.ctx.storage.put(key,(value||[]).filter(n=>!n.postId));
@@ -5678,6 +5683,38 @@ export class SignalingRoom extends DurableObject {
   }
 
 
+  // Copy closed blocks only. A failed or interrupted copy never changes local availability.
+  async syncFeedIndex(){
+    const db=this.env.FEED_DB,store=this.ctx.storage;
+    if(!db||await this.resetActive())return;
+    const count=Number(await store.get("olderCount")||0);
+    let state=await store.get("feedCopy");
+    if(!state)state={generation:crypto.randomUUID(),copied:0};
+    if(state.copied>=count)return;
+    const end=Math.min(state.copied+20,count);
+    for(let n=state.copied+1;n<=end;n++){
+      const ids=await store.get("olderPosts:"+n);
+      if(!Array.isArray(ids)||ids.length!==100)return;
+      const serialized=JSON.stringify(ids);
+      await db.prepare("INSERT OR REPLACE INTO feed_blocks(generation,block_no,ids) VALUES (?,?,?)").bind(state.generation,n,serialized).run();
+      const row=await db.prepare("SELECT ids FROM feed_blocks WHERE generation=? AND block_no=?").bind(state.generation,n).first();
+      if(row?.ids!==serialized||await this.resetActive())return;
+      await store.put("feedCopy",{generation:state.generation,copied:n});
+    }
+  }
+  async readFeedBlock(n){
+    if(this.env.FEED_DB){
+      const state=await this.ctx.storage.get("feedCopy");
+      if(state&&n<=state.copied){
+        try{
+          const row=await this.env.FEED_DB.prepare("SELECT ids FROM feed_blocks WHERE generation=? AND block_no=?").bind(state.generation,n).first();
+          const ids=JSON.parse(row?.ids);
+          if(Array.isArray(ids)&&ids.length===100&&ids.every(id=>typeof id==="string"))return ids;
+        }catch{ /* Fall back to the original copy during D1 outages. */ }
+      }
+    }
+    return await this.ctx.storage.get("olderPosts:"+n)||[];
+  }
   // Maintain a bounded hot index. Older blocks are read only by paged clients.
   async savePostIds(ids){
     while(ids.length>500){
@@ -5707,7 +5744,12 @@ export class SignalingRoom extends DurableObject {
 
   async deliverPendingMessages(username, ws){
     try{
-      const entries=await this.ctx.storage.list({prefix:"messages:"});
+      const entries=[];
+      for(const peer of await this.friends(username)){
+        const key="messages:"+[peer,username].sort().join(":");
+        const list=await this.ctx.storage.get(key);
+        if(list)entries.push([key,list]);
+      }
 
       for(const [key,listValue] of entries){
         if(!Array.isArray(listValue))continue;
@@ -6382,6 +6424,7 @@ export default {
     ctx.waitUntil((async()=>{
       const roomId=env.SIGNALING.idFromName("global-room");
       await env.SIGNALING.get(roomId).publishDueScheduledPosts();
+      if(env.FEED_DB)await env.SIGNALING.get(roomId).syncFeedIndex();
     })().catch(err=>console.error("Scheduled posts publish failed",err)));
     if(env.CLOUD_CATALOG_AUTO_ENABLED!=='yes')return;
     if(typeof env.PROBE_KEY!=='string'||env.PROBE_KEY.length<24)return;
