@@ -103,7 +103,7 @@ function renderAzkar(){
 }
 async function openAzkar(){
  if(dhikrGroups.length){renderAzkar();return;}loading('azkarGroups');
- try{dhikrGroups=await json('/knowledge/azkar.json');$('azkarGroups').innerHTML=dhikrGroups.map(g=>`<button class="native-button" data-dhikr-group="${esc(g.id)}">${icon('hand-heart')}<span>${esc(g.title)}<br><small>${g.entries.length} ذكر</small></span></button>`).join('');$('azkarGroups').querySelectorAll('button').forEach(b=>b.onclick=()=>{dhikrGroup=dhikrGroups.find(g=>g.id===b.dataset.dhikrGroup);$('azkarSearch').value='';renderAzkar();});dhikrGroup=dhikrGroups[0];renderAzkar();}
+ try{dhikrGroups=await json('/knowledge/azkar.json?v=2');$('azkarGroups').innerHTML=dhikrGroups.map(g=>`<button class="native-button" data-dhikr-group="${esc(g.id)}">${icon('hand-heart')}<span>${esc(g.title)}<br><small>${g.entries.length} ذكر</small></span></button>`).join('');$('azkarGroups').querySelectorAll('button').forEach(b=>b.onclick=()=>{dhikrGroup=dhikrGroups.find(g=>g.id===b.dataset.dhikrGroup);$('azkarSearch').value='';renderAzkar();});dhikrGroup=dhikrGroups[0];renderAzkar();}
  catch(e){error('azkarGroups',e,openAzkar);}
 }
 $('azkarSearch').oninput=renderAzkar;
