@@ -1307,7 +1307,7 @@ export class SignalingRoom extends DurableObject {
       const entry=[...pending][0];if(!entry)return;
       const [key,job]=entry;
       const post=await this.ctx.storage.get(`post:${job.postId}`);
-      if(!post || post.archived || !await this.canSeeContent(post.author,post.author)){
+      if(!post || post.archived || !await this.canSeePost(post.author,post)){
         await this.ctx.storage.delete(key);
       }else{
         // احفظ مؤشرًا: لا ينتظر النشر اكتمال جميع الحسابات أو إشعارات الأجهزة.
@@ -1315,7 +1315,7 @@ export class SignalingRoom extends DurableObject {
         for(const [userKey,user] of page){
           const to=user.username;
           if(!to || to===post.author || user.banned || user.disabled || Number(user.createdAt||0)>post.createdAt ||
-            !await this.canSeeContent(to,post.author))continue;
+            !await this.canSeePost(to,post))continue;
           // الكتم يوقف إشعارات منشورات المكتوم، من دون حجب بروفايله الصريح.
           if((await this.mutedUsers(to)).includes(post.author))continue;
           const id=`new-post:${post.id}:${to}`;
@@ -1451,9 +1451,11 @@ export class SignalingRoom extends DurableObject {
   // anyone in `exclude` (they already get a more specific notification).
   // `alreadyNotified` names stay in the returned list but are not re-notified
   // (post edits). Returns the validated mention usernames for storage/view.
-  async notifyMentions({from,text,postId,commentId=null,postAuthor=null,exclude=[],alreadyNotified=[]}){
+  async notifyMentions({from,text,postId,commentId=null,postAuthor=null,audience=null,exclude=[],alreadyNotified=[]}){
     const mentions=[];
+    const scoped=audience?{author:postAuthor,audience}:await this.ctx.storage.get("post:"+postId);
     for(const name of parseMentions(text)){
+      if(scoped&&!await this.canSeePost(name,scoped))continue;
       if(mentions.length>=5)break;
       if(name===from || exclude.includes(name))continue;
       const target=await this.user(name);
@@ -1499,7 +1501,7 @@ export class SignalingRoom extends DurableObject {
       const collectionId=map[id];
       if(!collectionId || !counts.has(collectionId))continue;
       const post=await this.ctx.storage.get(`post:${id}`);
-      if(!post || post.archived || !await this.canSeeContent(username,post.author))continue;
+      if(!post || post.archived || !await this.canSeePost(username,post))continue;
       counts.set(collectionId,counts.get(collectionId)+1);
     }
     return collections.map(c=>({...c,count:counts.get(c.id)||0}));
@@ -1561,7 +1563,7 @@ export class SignalingRoom extends DurableObject {
           delete post.publishAt;delete post.scheduled;
           await this.ctx.storage.put(`post:${entry.id}`,post);
           const ids=await this.ctx.storage.get("postIds")||[];
-          if(!ids.includes(entry.id)){ids.push(entry.id);await this.ctx.storage.put("postIds",ids.slice(-500));}
+          if(!ids.includes(entry.id)){ids.push(entry.id);await this.savePostIds(ids);}
           await this.enqueuePostNotifications(post);
           if(cleanMentions(post.mentions).length)
             await this.notifyMentions({from:post.author,
@@ -1580,7 +1582,7 @@ export class SignalingRoom extends DurableObject {
   }
 
   async visiblePost(post,viewer,depth=0){
-    if(!post || !await this.canSeeContent(viewer,post.author))return null;
+    if(!post || !await this.canSeePost(viewer,post))return null;
     const out={...post,likes:[],comments:[],reactions:{}};
     // الاستطلاع الداخلي يحمل أسماء المصوتين؛ لا يخرج إلا ملخصه الآمن.
     const summary=this.pollSummary(post,viewer);
@@ -1688,8 +1690,8 @@ export class SignalingRoom extends DurableObject {
       accountPrivate:!!u.accountPrivate,
       accountHidden:!!u.accountHidden,
       avatar:u.avatar||"",
-      isOnline:!!this.findUser(username),
-      lastSeen:Number(await this.ctx.storage.get(`lastSeen:${username}`))||0
+      isOnline:!u.hidePresence&&!!this.findUser(username),
+      lastSeen:u.hidePresence?0:Number(await this.ctx.storage.get(`lastSeen:${username}`))||0
     };
   }
 
@@ -1744,6 +1746,13 @@ export class SignalingRoom extends DurableObject {
     return (await this.friends(a)).includes(b) && (await this.friends(b)).includes(a);
   }
 
+  async canSeePost(viewer,post){
+    if(!post||!await this.canSeeContent(viewer,post.author))return false;
+    if(viewer===post.author)return true;
+    if(post.audience==="onlyMe")return false;
+    if(post.audience==="friends")return this.canCommunicate(viewer,post.author);
+    return true;
+  }
   async canSeeContent(viewer,author){
     if(!author)return false;
     if(await this.isBlockedBetween(viewer,author))return false;
@@ -1779,10 +1788,26 @@ export class SignalingRoom extends DurableObject {
     }
   }
 
-  async createSession(username){
+  async loginResult(user,request){
+    if(!user?.twoStep){
+      const token=await this.createSession(user.username,request);
+      return j({ok:true,token,user:await this.publicUser(user.username)});
+    }
+    if(!user.emailVerified||!user.email)return j({ok:false,error:"البريد غير مؤكد"},403);
+    const key="login-code:"+user.username;
+    const previous=await this.ctx.storage.get(key);
+    if(previous?.sent>Date.now()-60000)return j({ok:false,error:"انتظر دقيقة قبل طلب رمز جديد"},429);
+    const challenge=crypto.randomUUID(),code=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,"0");
+    const challengeHash=await hashPassword("login:"+challenge+":"+code);
+    await this.ctx.storage.put(key,{challenge,challengeHash,sent:Date.now(),attempts:0,version:user.authVersion||0,email:user.email});
+    try{await this.sendVerificationEmail(user.email,code);}
+    catch{return j({ok:false,error:"تعذر إرسال رمز الدخول، أعد المحاولة بعد دقيقة"},503);}
+    return j({ok:true,challenge,username:user.username,delivery:this.maskEmail(user.email)});
+  }
+  async createSession(username,request){
     const token=crypto.randomUUID()+crypto.randomUUID();
     const user=await this.user(username);
-    await this.ctx.storage.put(`session:${token}`,{username,createdAt:Date.now(),authVersion:Number(user?.authVersion||0),moderationVersion:Number(user?.moderationVersion||0)});
+    await this.ctx.storage.put(`session:${token}`,{username,id:crypto.randomUUID(),device:String(request?.headers?.get("user-agent")||"").slice(0,120),createdAt:Date.now(),authVersion:Number(user?.authVersion||0),moderationVersion:Number(user?.moderationVersion||0)});
     return token;
   }
 
@@ -2436,11 +2461,12 @@ export class SignalingRoom extends DurableObject {
           if(key===`user:${target}` || ownPrefixes.some(p=>key===`${p}:${target}`) ||
             key===`verify-email-rate:${job.email}` || key===resetRateKey ||
             key.startsWith("login-fail:") && [target,job.email,job.phone].filter(Boolean).includes(key.slice(11)) ||
-            key.startsWith("session:") && value?.username===target ||
+            key==="login-code:"+target || key.startsWith("session:") && value?.username===target ||
             key.startsWith("google-account:") && value===target || ["fcmOwner:","hmsOwner:"].some(p=>key.startsWith(p)) && value===target ||
             key.startsWith("pending-registration:") && (value?.registration?.username===target || value?.registration?.email===job.email) ||
             key.startsWith("reset:") && value?.username===target ||
             (key.startsWith("messages:") && key.slice(9).split(":").includes(target) ||
+            (["history","historySeq"].includes(key.split(":")[0]) && key.split(":").slice(1,3).includes(target)) ||
             key.startsWith("chat-view:") && key.slice(10).split(":").includes(target))){
             await remove(key);continue;
           }
@@ -3103,10 +3129,67 @@ export class SignalingRoom extends DurableObject {
       }
       const googleUser=await this.user(username);
       if(googleUser?.banned || googleUser?.disabled)return j({ok:false,error:"تم إيقاف هذا الحساب بواسطة الإدارة"},403);
-      const token=await this.createSession(username);
-      return j({ok:true,token,user:await this.publicUser(username)});
+      return this.loginResult(googleUser,request);
     }
 
+    if(url.pathname==="/api/login-confirm"&&request.method==="POST"){
+      const username=String(body.username||"").toLowerCase(),code=String(body.code||"");
+      if(!/^[0-9]{6}$/.test(code)||typeof body.challenge!=="string")return j({ok:false,error:"أدخل ستة أرقام"},400);
+      const key="login-code:"+username,hash=await hashPassword("login:"+body.challenge+":"+code);
+      const consume=async store=>{
+        const state=await store.get(key);
+        if(!state||state.challenge!==body.challenge||state.attempts>=5||state.sent<Date.now()-300000)return null;
+        if(hash!==state.challengeHash){state.attempts++;await store.put(key,state);return null;}
+        await store.delete(key);return state;
+      };
+      const store=this.ctx.storage;
+      const proof=store.transaction?await store.transaction(consume):await consume(store);
+      const user=proof?await this.user(username):null;
+      if(!user||!user.twoStep||user.disabled||user.banned||proof.version!==(user.authVersion||0)||proof.email!==user.email)
+        return j({ok:false,error:"الرمز غير صحيح أو انتهت صلاحيته"},401);
+      const token=await this.createSession(username,request);
+      return j({ok:true,token,user:await this.publicUser(username)});
+    }
+    if(url.pathname==="/api/my-security"&&request.method==="POST"){
+      const s=await this.session(body.token);
+      if(!s)return j({ok:false},401);
+      const u=await this.user(s.username),key="user:"+s.username;
+      if(body.action==="twoStep"){
+        if(!u.emailVerified||!u.email||!u.passwordHash||!await passwordMatches(String(body.password||""),u.passwordHash))
+          return j({ok:false,error:"تأكد من كلمة المرور وتوثيق البريد"},403);
+        const latest=await this.ctx.storage.get(key);
+        if(latest.passwordHash!==u.passwordHash||latest.email!==u.email)return j({ok:false},409);
+        latest.twoStep=body.enabled===true;
+        await this.ctx.storage.put(key,latest);await this.ctx.storage.delete("login-code:"+s.username);
+        return j({ok:true});
+      }
+      if(body.action==="privacy"){
+        const latest=await this.ctx.storage.get(key);
+        latest.hidePresence=body.hidePresence===true;
+        latest.disableReads=body.disableReads===true;
+        await this.ctx.storage.put(key,latest);
+        await this.broadcastUsers();return j({ok:true});
+      }
+      const devices=[];
+      let cursor;
+      do{
+        const page=await this.ctx.storage.list({prefix:"session:",limit:100,...(cursor?{startAfter:cursor}:{})});
+        for(const [k,v] of page){
+          if(v.username!==s.username||Date.now()-v.createdAt>2592000000||Number(v.authVersion||0)!==Number(u.authVersion||0)||Number(v.moderationVersion||0)!==Number(u.moderationVersion||0))continue;
+          const current=k==="session:"+body.token;
+          if(body.action==="revoke"&&!current&&(body.id==="others"||v.id&&v.id===body.id)){
+            await this.ctx.storage.delete(k);
+            for(const socket of this.findUsers(s.username))if("session:"+this.meta(socket).token===k){
+              this.send(socket,{type:"account-reset"});try{socket.close(1000,"revoked")}catch{}
+            }
+            continue;
+          }
+          devices.push({id:v.id||"",device:v.device||"جهاز سابق",createdAt:v.createdAt,current});
+        }
+        cursor=page.size===100?[...page.keys()].at(-1):null;
+      }while(cursor);
+      return j({ok:true,devices,twoStep:!!u.twoStep,hidePresence:!!u.hidePresence,disableReads:!!u.disableReads});
+    }
     if(url.pathname==="/api/login" && request.method==="POST"){
       const username=String(body.username||"").trim().toLowerCase();
       const password=String(body.password||"");
@@ -3139,8 +3222,7 @@ export class SignalingRoom extends DurableObject {
         u.passwordHash=await securePassword(password);
         await this.ctx.storage.put(`user:${u.username}`,u);
       }
-      const token=await this.createSession(u.username);
-      return j({ok:true,token,user:await this.publicUser(u.username)});
+      return this.loginResult(u,request);
     }
 
     if(url.pathname==="/api/change-password" && request.method==="POST"){
@@ -3238,7 +3320,7 @@ export class SignalingRoom extends DurableObject {
       await this.ctx.storage.put(`post:${id}`,post);
       const ids=await this.ctx.storage.get("postIds")||[];
       ids.push(id);
-      await this.ctx.storage.put("postIds",ids.slice(-500));
+      await this.savePostIds(ids);
       await this.enqueuePostNotifications(post);
 
       return j({ok:true,user:await this.publicUser(u.username),postId:id,post:await this.visiblePost(post,u.username)});
@@ -3294,7 +3376,7 @@ export class SignalingRoom extends DurableObject {
           createdProfilePostIds.push(id);
           await this.enqueuePostNotifications(post);
         }
-        await this.ctx.storage.put("postIds",ids.slice(-500));
+        await this.savePostIds(ids);
       }
 
       return j({ok:true,user:await this.publicUser(u.username),createdProfilePosts:mediaPosts.length,createdProfilePostIds});
@@ -3649,7 +3731,9 @@ export class SignalingRoom extends DurableObject {
       const id=crypto.randomUUID();
       // Mentions are validated now (existence/block/limit) and stored;
       // for scheduled posts the notifications wait until publication.
-      const mentions=await this.notifyMentions({from:s.username,text,postId:id,
+      const audience=body.audience??"public";
+      if(!["onlyMe","friends","public"].includes(audience))return j({ok:false,error:"جمهور غير صالح"},400);
+      const mentions=await this.notifyMentions({from:s.username,text,postId:id,audience,
         postAuthor:s.username,alreadyNotified:publishAt?parseMentions(text):[]});
       const post={
         id,
@@ -3660,7 +3744,7 @@ export class SignalingRoom extends DurableObject {
         createdAt:now,
         likes:[],
         comments:[],
-        mentions,
+        mentions,audience,
         ...(poll?{poll}:{})
       };
 
@@ -3679,7 +3763,7 @@ export class SignalingRoom extends DurableObject {
 
       const ids=await this.ctx.storage.get("postIds")||[];
       ids.push(id);
-      await this.ctx.storage.put("postIds",ids.slice(-500));
+      await this.savePostIds(ids);
       await this.enqueuePostNotifications(post);
 
       return j({ok:true,post:await this.visiblePost(post,s.username)});
@@ -3738,7 +3822,7 @@ export class SignalingRoom extends DurableObject {
       recent.push(now);this.pollVoteRates.set(s.username,recent);
       const post=await this.ctx.storage.get(`post:${String(body.postId||"")}`);
       if(!post)return j({ok:false,error:"المنشور غير موجود"},404);
-      if(post.archived || !await this.canSeeContent(s.username,post.author))return j({ok:false,error:"المنشور غير متاح"},403);
+      if(post.archived || !await this.canSeePost(s.username,post))return j({ok:false,error:"المنشور غير متاح"},403);
       if(!this.pollSummary(post,s.username))return j({ok:false,error:"هذا المنشور لا يحتوي على استطلاع"},400);
       if(Number(post.poll.endsAt||0)<=now)return j({ok:false,error:"انتهى هذا الاستطلاع"},400);
       const optionId=String(body.optionId||"");
@@ -3806,7 +3890,7 @@ export class SignalingRoom extends DurableObject {
       if(body.hidden){
         const post=await this.ctx.storage.get(`post:${id}`);
         if(!post)return j({ok:false,error:"المنشور غير موجود"},404);
-        if(post.archived || !await this.canSeeContent(s.username,post.author))
+        if(post.archived || !await this.canSeePost(s.username,post))
           return j({ok:false,error:"المنشور غير متاح"},403);
         if(!list.includes(id) && list.length>=500)
           return j({ok:false,error:"وصلت إلى حد الإخفاء الأقصى (500 منشور)"},400);
@@ -3910,13 +3994,24 @@ export class SignalingRoom extends DurableObject {
       const requestedLimit=Number(url.searchParams.get("limit")||0);
       const limit=paged?Math.max(1,Math.min(20,Math.floor(requestedLimit)||10)):
         Number.isFinite(requestedLimit)&&requestedLimit>0?Math.min(50,Math.floor(requestedLimit)):ids.length;
+      const blocks=paged?Number(await this.ctx.storage.get("olderCount")||0):0;
+      const totalIds=ids.length+blocks*100;
       const ordered=[...ids].reverse();
       const before=String(url.searchParams.get("before")||"");
       const stamp=paged?[...new Uint8Array(await crypto.subtle.digest("SHA-256",encoder.encode(JSON.stringify(ids))))].map(v=>v.toString(16).padStart(2,"0")).join("").slice(0,16):"";
       const marker=before.match(/^([a-f0-9]{16})\.(\d{1,6})$/);
-      if(paged && before && (!marker || marker[1]!==stamp || Number(marker[2])>ordered.length))return j({ok:false,error:"تغيرت قائمة المنشورات. حدّث الصفحة ثم تابع."},409);
+      if(paged && before && (!marker || marker[1]!==stamp || Number(marker[2])>totalIds))return j({ok:false,error:"تغيرت قائمة المنشورات. حدّث الصفحة ثم تابع."},409);
       const offset=before?Number(marker?.[2]||0):0;
       const candidates=paged?ordered.slice(offset,offset+80):ordered.slice(0,limit);
+      if(paged&&offset+80>ids.length){
+        let index=Math.max(0,offset-ids.length);
+        while(candidates.length<80&&index<blocks*100){
+          const chunk=await this.ctx.storage.get("olderPosts:"+(blocks-Math.floor(index/100)))||[];
+          const slice=chunk.reverse().slice(index%100,index%100+80-candidates.length);
+          if(!slice.length)break;
+          candidates.push(...slice);index+=slice.length;
+        }
+      }
       const saved=await this.ctx.storage.get(`saved:${s.username}`)||[];
       // الكتم يستبعد المكتومين من الموجز العام فقط؛ بروفايلهم الصريح (author=) يبقى متاحًا.
       const muted=author?[]:await this.mutedUsers(s.username);
@@ -3968,7 +4063,7 @@ export class SignalingRoom extends DurableObject {
         if(paged && posts.length-pinnedCount>=limit)break;
       }
 
-      const nextCursor=paged && offset+scanned<ordered.length?`${stamp}.${offset+scanned}`:null;
+      const nextCursor=paged && offset+scanned<totalIds?`${stamp}.${offset+scanned}`:null;
       return j({ok:true,posts,...(paged?{paged:true,nextCursor}:{} )});
     }
 
@@ -4010,7 +4105,7 @@ export class SignalingRoom extends DurableObject {
 
       const post=await this.ctx.storage.get(`post:${body.postId}`);
       if(!post)return j({ok:false,error:"المنشور غير موجود"},404);
-      if(post.archived || !await this.canSeeContent(s.username,post.author))return j({ok:false,error:"المنشور غير متاح"},403);
+      if(post.archived || !await this.canSeePost(s.username,post))return j({ok:false,error:"المنشور غير متاح"},403);
 
       const wasLike=postReactionMembers(post).get(s.username)==="like";
       post.likes=(post.likes||[]).filter(name=>name!==s.username);
@@ -4038,7 +4133,7 @@ export class SignalingRoom extends DurableObject {
 
       const post=await this.ctx.storage.get(`post:${body.postId}`);
       if(!post)return j({ok:false,error:"المنشور غير موجود"},404);
-      if(post.archived || !await this.canSeeContent(s.username,post.author))return j({ok:false,error:"المنشور غير متاح"},403);
+      if(post.archived || !await this.canSeePost(s.username,post))return j({ok:false,error:"المنشور غير متاح"},403);
 
       const text=String(body.text||"").trim().slice(0,1000);
       if(!text)return j({ok:false,error:"اكتب تعليقًا"},400);
@@ -4077,7 +4172,7 @@ export class SignalingRoom extends DurableObject {
       for(const notification of [...list].reverse()){
         if(notification.type==="new-post"){
           const post=await this.ctx.storage.get(`post:${notification.postId}`);
-          if(!post || post.archived || post.author!==notification.from || !await this.canSeeContent(s.username,post.author))continue;
+          if(!post || post.archived || post.author!==notification.from || !await this.canSeePost(s.username,post))continue;
         }
         const sender=notification.from?await this.user(notification.from):null;
         if(sender?.accountHidden && ["like","reaction","comment","comment-reply","mention"].includes(notification.type)){
@@ -4367,7 +4462,7 @@ export class SignalingRoom extends DurableObject {
       // recordCallEvent may have written the call-event record meanwhile.
       const fresh=callEvent?await this.ctx.storage.get(`messages:${key}`)||[]:list;
       fresh.push(payload);
-      await this.ctx.storage.put(`messages:${key}`,fresh.slice(-300));
+      await this.saveMessages(key,fresh);
       if(payload.mediaType!=="call-signal")this.scheduleUserPush(to,{
         type:"chat",from:s.username,eventId:payload.id,createdAt:payload.ts
       });
@@ -4418,6 +4513,22 @@ export class SignalingRoom extends DurableObject {
       const response=j({ok:true,signals});response.headers.set("cache-control","no-store");return response;
     }
 
+    if(url.pathname==="/api/message-edit"&&request.method==="POST"){
+      const s=await this.session(body.token);
+      if(!s)return j({ok:false},401);
+      const other=String(body.with||""),text=String(body.text||"").trim();
+      if(!text||text.length>6000)return j({ok:false,error:"نص الرسالة غير صالح"},400);
+      if(!await this.canCommunicate(s.username,other))return j({ok:false},403);
+      const key="messages:"+[s.username,other].sort().join(":");
+      const list=await this.ctx.storage.get(key)||[];
+      const item=list.find(m=>m.id===body.id&&m.from===s.username&&m.to===other&&
+        !m.deletedForEveryone&&m.mediaType==="text"&&!m.media);
+      if(!item||Date.now()-item.ts>900000)return j({ok:false,error:"يمكن تعديل رسائلك النصية خلال 15 دقيقة"},403);
+      item.text=text;item.editedAt=Date.now();
+      await this.ctx.storage.put(key,list);
+      this.sendToUser(other,{type:"chat-updated",peer:s.username});
+      return j({ok:true});
+    }
     if(["/api/conversation-delete","/api/message-delete"].includes(url.pathname) && request.method==="POST"){
       const s=await this.session(String(body.token||""));
       if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
@@ -4433,6 +4544,7 @@ export class SignalingRoom extends DurableObject {
         removed=messages.filter(m=>m.mediaType!=="call-signal" && !m.deletedForEveryone).map(m=>m.id);
         for(const id of removed)hidden.add(id);
         view.hideEmpty=true;
+        view.historyFloor=Number(await this.ctx.storage.get("historySeq:"+key.slice(9))||0);
       }else{
         const id=String(body.messageId||"");
         if(!id || id.length>200)return j({ok:false,error:"رسالة غير صالحة"},400);
@@ -4448,7 +4560,7 @@ export class SignalingRoom extends DurableObject {
         }else hidden.add(id);
         removed=[id];
       }
-      view.hiddenIds=messages.filter(m=>hidden.has(m.id)).map(m=>m.id);
+      view.hiddenIds=[...hidden];
       await this.ctx.storage.put(viewKey,view);
       const recipients=scope==="everyone"?[s.username,other]:[s.username];
       for(const recipient of recipients){
@@ -4493,6 +4605,36 @@ export class SignalingRoom extends DurableObject {
       return j({ok:true,summaries,hiddenPeers});
     }
 
+    if(url.pathname==="/api/history" && request.method==="GET"){
+      const s=await this.session(url.searchParams.get("token"));
+      if(!s)return j({ok:false},401);
+      const peer=url.searchParams.get("with");
+      if(!await this.canCommunicate(s.username,peer))return j({ok:false},403);
+      const key=[s.username,peer].sort().join(":"),store=this.ctx.storage;
+      const view=await store.get("chat-view:"+s.username+":"+peer)||{};
+      const floor=Number(view.historyFloor||0);
+      const last=Number(await store.get("historySeq:"+key)||0);
+      const recent=await store.get("messages:"+key)||[];
+      const all=(await this.visibleChatMessages(recent,s.username,peer)).filter(m=>m.mediaType!=="call-signal");
+      const before=url.searchParams.get("before");
+      let seq=last,items=[];
+      if(before?.startsWith("h:")){
+        seq=Number(before.slice(2));
+        if(!Number.isSafeInteger(seq)||seq<0||seq>last)return j({ok:false},400);
+      }else{
+        const end=all.findIndex(m=>m.id===before);
+        if(end<0)return j({ok:false,error:"حدّث المحادثة"},409);
+        items=all.slice(Math.max(0,end-30),end);
+        if(end>30)return j({ok:true,messages:items,before:items[0].id});
+      }
+      const hidden=new Set(view.hiddenIds||[]);
+      let bytes=0;
+      for(let n=0;seq>floor&&items.length<30&&n<60&&bytes<1000000;n++){
+        const m=await store.get("history:"+key+":"+seq--);
+        if(m&&!hidden.has(m.id)&&!m.deletedForEveryone){items.unshift(m);bytes+=m.media?.length||0;}
+      }
+      return j({ok:true,messages:items,before:seq>floor?"h:"+seq:null});
+    }
     if(url.pathname==="/api/conversation" && request.method==="GET"){
       const s=await this.session(url.searchParams.get("token")||"");
       if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
@@ -4518,7 +4660,7 @@ export class SignalingRoom extends DurableObject {
       // المرئية الواردة من الطرف الآخر فقط، فلا تُحتسب المخفية/المحذوفة
       // مقروءة ولا تتأثر رسائلي أنا.
       let newlyRead=false;
-      if(url.searchParams.get("markRead")==="1"){
+      if(url.searchParams.get("markRead")==="1"&&!(await this.user(s.username))?.disableReads){
         const now=Date.now();
         for(const m of visible){
           if(m.from!==other || m.to!==s.username || m.mediaType==="call-signal")continue;
@@ -4530,13 +4672,16 @@ export class SignalingRoom extends DurableObject {
       }
 
       if(changed){
-        await this.ctx.storage.put(`messages:${key}`,messages.slice(-300));
+        await this.saveMessages(key,messages);
       }
       if(newlyRead){
         const target=this.findUser(other);if(target)this.send(target,{type:"read",from:s.username});
       }
 
-      return j({ok:true,messages:visible.slice(-200)});
+      const page=visible.slice(-200);
+      const first=page.find(m=>m.mediaType!=="call-signal");
+      const history=visible.length>200||!!await this.ctx.storage.get("historySeq:"+key);
+      return j({ok:true,messages:page,before:history&&first?first.id:null});
     }
 
     
@@ -4546,7 +4691,7 @@ export class SignalingRoom extends DurableObject {
 
       const post=await this.ctx.storage.get(`post:${body.postId}`);
       if(!post)return j({ok:false,error:"المنشور غير موجود"},404);
-      if(post.archived || !await this.canSeeContent(s.username,post.author))return j({ok:false,error:"المنشور غير متاح"},403);
+      if(post.archived || !await this.canSeePost(s.username,post))return j({ok:false,error:"المنشور غير متاح"},403);
 
       const allowed=["like","love","haha","wow","sad","angry","dislike"];
       const reaction=String(body.reaction||"like");
@@ -4583,7 +4728,7 @@ export class SignalingRoom extends DurableObject {
 
       const post=await this.ctx.storage.get(`post:${body.postId}`);
       if(!post)return j({ok:false,error:"المنشور غير موجود"},404);
-      if(post.archived || !await this.canSeeContent(s.username,post.author))return j({ok:false,error:"المنشور غير متاح"},403);
+      if(post.archived || !await this.canSeePost(s.username,post))return j({ok:false,error:"المنشور غير متاح"},403);
 
       let saved=await this.ctx.storage.get(`saved:${s.username}`)||[];
       const exists=saved.includes(post.id);
@@ -4612,7 +4757,7 @@ export class SignalingRoom extends DurableObject {
 
       for(const id of [...ids].reverse()){
         const p=await this.ctx.storage.get(`post:${id}`);
-        if(!p || p.archived || !await this.canSeeContent(s.username,p.author))continue;
+        if(!p || p.archived || !await this.canSeePost(s.username,p))continue;
         const visible=await this.visiblePost(p,s.username);
         if(visible)posts.push({...visible,authorInfo:await this.publicUser(p.author),
           savedByMe:true,
@@ -4665,7 +4810,7 @@ export class SignalingRoom extends DurableObject {
         return j({ok:false,error:"المجموعة غير موجودة"},404);
       const post=await this.ctx.storage.get(`post:${postId}`);
       if(!post)return j({ok:false,error:"المنشور غير موجود"},404);
-      if(post.archived || !await this.canSeeContent(s.username,post.author))
+      if(post.archived || !await this.canSeePost(s.username,post))
         return j({ok:false,error:"المنشور غير متاح"},403);
       let saved=await this.ctx.storage.get(`saved:${s.username}`)||[];
       if(!saved.includes(postId)){
@@ -4703,10 +4848,11 @@ export class SignalingRoom extends DurableObject {
 
       const source=await this.ctx.storage.get(`post:${body.postId}`);
       if(!source)return j({ok:false,error:"المنشور غير موجود"},404);
-      if(source.archived || !await this.canSeeContent(s.username,source.author))return j({ok:false,error:"المنشور غير متاح"},403);
+      if(source.archived || !await this.canSeePost(s.username,source))return j({ok:false,error:"المنشور غير متاح"},403);
       if(!await this.canRevealInteraction(s.username,source.author))return j({ok:false,error:"الحساب المخفي لا يشارك منشور غير صديق"},403);
 
       const id=crypto.randomUUID();
+      if(source.audience&&source.audience!=="public")return j({ok:false,error:"لا يمكن مشاركة منشور محدود الجمهور"},403);
       const shareText=String(body.text||"").trim().slice(0,1000);
       const post={
         id,
@@ -4726,7 +4872,7 @@ export class SignalingRoom extends DurableObject {
       await this.ctx.storage.put(`post:${id}`,post);
       const ids=await this.ctx.storage.get("postIds")||[];
       ids.push(id);
-      await this.ctx.storage.put("postIds",ids.slice(-500));
+      await this.savePostIds(ids);
       await this.enqueuePostNotifications(post);
 
       if(source.author!==s.username){
@@ -4744,7 +4890,7 @@ export class SignalingRoom extends DurableObject {
 
       const post=await this.ctx.storage.get(`post:${body.postId}`);
       if(!post)return j({ok:false,error:"المنشور غير موجود"},404);
-      if(post.archived || !await this.canSeeContent(s.username,post.author))return j({ok:false,error:"المنشور غير متاح"},403);
+      if(post.archived || !await this.canSeePost(s.username,post))return j({ok:false,error:"المنشور غير متاح"},403);
 
       const text=String(body.text||"").trim().slice(0,1000);
       if(!text)return j({ok:false,error:"اكتب ردًا"},400);
@@ -4826,7 +4972,7 @@ export class SignalingRoom extends DurableObject {
             /(?:youtube\.com\/(?:watch|shorts\/|live\/|embed\/)|youtu\.be\/)/i.test(String(raw.text||""));
           if(type==="videos" && !isVideo)continue;
           if(type==="photos" && !raw.image)continue;
-          if(!await this.canSeeContent(s.username,raw.author))continue;
+          if(!await this.canSeePost(s.username,raw))continue;
           const authorInfo=await authorInfoOf(raw.author);
           const haystack=[raw.text||"",raw.author||"",
             authorInfo?.fullName||"",authorInfo?.displayName||"",
@@ -4939,7 +5085,7 @@ export class SignalingRoom extends DurableObject {
       let targetUsername=targetId;
       if(targetType==='post'){
         const target=await this.ctx.storage.get(`post:${targetId}`);
-        if(!target || target.archived || !await this.canSeeContent(s.username,target.author))return j({ok:false,error:"المحتوى غير متاح"},404);
+        if(!target || target.archived || !await this.canSeePost(s.username,target))return j({ok:false,error:"المحتوى غير متاح"},404);
         targetUsername=target.author;
       }else if(!await this.canViewProfile(s.username,targetId))return j({ok:false,error:"الحساب غير متاح"},404);
       if(targetUsername===s.username)return j({ok:false,error:"لا يمكنك الإبلاغ عن نفسك"},400);
@@ -5044,6 +5190,7 @@ export class SignalingRoom extends DurableObject {
           const page=await this.ctx.storage.list({limit:100,...(plan.cursor?{startAfter:plan.cursor}:{})});
           for(const [key,value] of page){
             if(key.startsWith("post:")){await this.ctx.storage.delete(key);plan.completed++;}
+            else if(key==="olderCount"||key.startsWith("olderPosts:"))await this.ctx.storage.delete(key);
             else if(key==="postIds" || key.startsWith("saved:"))await this.ctx.storage.put(key,[]);
             else if(key.startsWith("notifications:"))await this.ctx.storage.put(key,(value||[]).filter(n=>!n.postId));
             else if(key==="reports")await this.ctx.storage.put(key,(value||[]).filter(r=>r.targetType!=="post"));
@@ -5376,7 +5523,9 @@ export class SignalingRoom extends DurableObject {
       return new Response("WebSocket only",{status:426});
     }
 
-    const token=url.searchParams.get("token")||bearerToken(request);
+    const protocols=(request.headers.get("Sec-WebSocket-Protocol")||"").split(",").map(x=>x.trim());
+    const useProtocol=protocols.includes("atta-v1");
+    const token=(useProtocol?protocols.find(p=>p.startsWith("auth."))?.slice(5):"")||url.searchParams.get("token")||bearerToken(request);
     const s=await this.session(token);
     if(!s)return new Response("Unauthorized",{status:401});
 
@@ -5396,10 +5545,31 @@ export class SignalingRoom extends DurableObject {
       });
     });
 
-    return new Response(null,{status:101,webSocket:client});
+    return new Response(null,{status:101,webSocket:client,headers:useProtocol?{"Sec-WebSocket-Protocol":"atta-v1"}:{}});
   }
 
 
+  // Maintain a bounded hot index. Older blocks are read only by paged clients.
+  async savePostIds(ids){
+    while(ids.length>500){
+      const n=Number(await this.ctx.storage.get("olderCount")||0)+1;
+      await this.ctx.storage.put("olderPosts:"+n,ids.splice(0,100));
+      await this.ctx.storage.put("olderCount",n);
+    }
+    await this.ctx.storage.put("postIds",ids);
+  }
+  async saveMessages(key,items){
+    const storage=this.ctx.storage;
+    if(items.length>300){
+      let seq=Number(await storage.get("historySeq:"+key)||0);
+      for(const item of items.splice(0,items.length-300)){
+        if(item.mediaType==="call-signal"||item.deletedForEveryone)continue;
+        await storage.put("history:"+key+":"+(++seq),item);
+      }
+      await storage.put("historySeq:"+key,seq);
+    }
+    await storage.put("messages:"+key,items);
+  }
   async visibleChatMessages(messages,viewer,other){
     const view=await this.ctx.storage.get(`chat-view:${viewer}:${other}`);
     const hidden=new Set(view?.hiddenIds||[]);
@@ -5437,7 +5607,7 @@ export class SignalingRoom extends DurableObject {
         }
 
         if(changed){
-          await this.ctx.storage.put(key,listValue.slice(-300));
+          await this.ctx.storage.put(key,listValue);
         }
       }
     }catch(err){
@@ -5451,7 +5621,7 @@ export class SignalingRoom extends DurableObject {
       const username=this.meta(ws).user;
       if(!username)continue;
       const pu=await this.publicUser(username);
-      if(pu && !users.some(x=>x.username===pu.username))users.push(pu);
+      if(pu && pu.isOnline && !users.some(x=>x.username===pu.username))users.push(pu);
     }
 
     for(const ws of this.sockets()){
@@ -5489,7 +5659,7 @@ export class SignalingRoom extends DurableObject {
       record.callStatus='missed';changed=true;
     }
     const finish=async result=>{
-      if(changed)await this.ctx.storage.put(storageKey,messages.slice(-300));
+      if(changed)await this.saveMessages(key,messages);
       return result;
     };
     if(!record){
@@ -5747,7 +5917,7 @@ export class SignalingRoom extends DurableObject {
     if(event.type==="new-post"){
       const recipient=await this.user(to),post=await this.ctx.storage.get(`post:${event.postId}`);
       if(!recipient || recipient.banned || recipient.disabled || !post || post.archived ||
-        post.author!==event.from || !await this.canSeeContent(to,post.author))return;
+        post.author!==event.from || !await this.canSeePost(to,post))return;
     }
     const sender=await this.user(event.from||"");
     const anonymous=!!sender?.accountHidden && ["like","reaction","comment","comment-reply","mention"].includes(event.type);
@@ -5889,7 +6059,7 @@ export class SignalingRoom extends DurableObject {
       const key=[from,to].sort().join(":");
       const list=await this.ctx.storage.get(`messages:${key}`)||[];
       list.push(payload);
-      await this.ctx.storage.put(`messages:${key}`,list.slice(-300));
+      await this.saveMessages(key,list);
       if(payload.mediaType!=="call-signal")this.scheduleUserPush(to,{
         type:"chat",from,eventId:payload.id,createdAt:payload.ts
       });
@@ -5922,12 +6092,18 @@ export class SignalingRoom extends DurableObject {
     }
 
     if(msg.type==="read"){
+      if((await this.user(from))?.disableReads)return;
       const other=String(msg.with||"").trim().toLowerCase();
       if(!await this.canCommunicate(from,other))return;
       const key=[from,other].sort().join(":");
       const list=await this.ctx.storage.get(`messages:${key}`)||[];
       const now=Date.now();
-      for(const m of list)if(m.to===from){m.read=true;if(!(Number(m.readAt)>0))m.readAt=now;}
+      let updated=false;
+      for(const m of await this.visibleChatMessages(list,from,other)){
+        if(m.to!==from||m.mediaType==="call-signal"||m.read)continue;
+        updated=true;m.read=true;m.readAt=now;
+      }
+      if(!updated)return;
       await this.ctx.storage.put(`messages:${key}`,list);
       const target=this.findUser(other);if(target)this.send(target,{type:"read",from});return;
     }

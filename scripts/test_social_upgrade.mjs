@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const read=p=>fs.readFileSync(new URL("../"+p,import.meta.url),"utf8");
+const worker=read("cloudflare-site/src/worker.js").replace('import { DurableObject } from "cloudflare:workers";','class DurableObject {}');
+const {SignalingRoom}=await import('data:text/javascript;charset=utf-8,'+encodeURIComponent(worker));
+const records=new Map();
+const storage={
+ async get(key){return structuredClone(records.get(key))},
+ async put(key,v){records.set(key,structuredClone(v))},
+ async delete(key){records.delete(key)},
+ async list({prefix="",limit=100,startAfter=""}){return new Map([...records].filter(([k])=>k.startsWith(prefix)&&k>startAfter).sort(([a],[b])=>a<b?-1:1).slice(0,limit))}
+};
+const room=new SignalingRoom({storage,getWebSockets:()=>[]},{});
+const tokens={};
+for(const name of ["alice","bob","carol"]){
+ records.set("user:"+name,{username:name,fullName:name,email:name+"@example.test",emailVerified:true});
+ tokens[name]=await room.createSession(name);
+}
+records.set("friends:alice",["bob"]);records.set("friends:bob",["alice"]);
+async function call(path,body,user="alice"){
+ const r=await room.api(new Request("https://unit.test/api/"+path,{headers:{Authorization:"Bearer "+tokens[user],"content-type":"application/json"},...(body?{method:"POST",body:JSON.stringify(body)}:{})}));
+ return {status:r.status,...await r.json()};
+}
+const items=Array.from({length:351},(_,i)=>({id:"message-"+i,from:"alice",to:"bob",text:String(i),mediaType:"text",ts:Date.now()}));
+await room.saveMessages("alice:bob",items);
+const page=await call("conversation?with=bob");
+let before=page.before,history=page.messages;
+while(before){
+ const r=await call("history?with=bob&before="+before);
+ assert.equal(r.status,200);history=r.messages.concat(history);before=r.before;
+}
+assert.deepEqual(history.map(m=>Number(m.text)),Array.from({length:351},(_,i)=>i));
+assert.equal((await call("history?with=bob&before=h:1",null,"carol")).status,403);
+assert.equal((await call("message-edit",{with:"alice",id:"message-350",text:"bad"},"bob")).status,403);
+assert.equal((await call("message-edit",{with:"bob",id:"message-350",text:"good"})).status,200);
+assert.equal((await call("conversation?with=alice",null,"bob")).messages.at(-1).text,"good");
+await call("conversation-delete",{with:"bob"});
+assert.equal((await call("history?with=bob&before=h:50")).messages.length,0);
+const ids=Array.from({length:612},(_,i)=>"post"+i);
+for(const id of ids)records.set("post:"+id,{id,author:"alice",text:id,comments:[],likes:[]});
+await room.savePostIds([...ids]);
+const collected=[];let cursor="";
+do{
+ const r=await call("posts?page=1&limit=20&before="+cursor);
+ assert.equal(r.status,200);
+ collected.push(...r.posts.map(p=>p.id));cursor=r.nextCursor;
+}while(cursor);
+assert.deepEqual(collected,ids.reverse());
+for(const [audience,viewer,allowed] of [["friends","bob",true],["friends","carol",false],["onlyMe","bob",false],["onlyMe","alice",true]]){
+ const post=await room.visiblePost({author:"alice",id:"a",text:"sample",audience},viewer);
+ assert.equal(!!post,allowed);
+}
+const old=await room.createSession("alice");
+const sessions=await call("my-security",{});
+assert.equal(sessions.devices.length,2);assert(!JSON.stringify(sessions).includes(old));
+await call("my-security",{action:"revoke",id:"others"});
+assert.equal(await room.session(old),null);assert(await room.session(tokens.alice));
+const alice=records.get("user:alice");alice.twoStep=true;
+let code;room.sendVerificationEmail=async(_,c)=>{code=c;return true};
+const proof=await (await room.loginResult(alice,new Request("https://unit.test"))).json();
+assert(!proof.token);assert(proof.challenge);
+assert.equal((await call("login-confirm",{...proof,code:String((Number(code)+1)%1000000).padStart(6,"0")})).status,401);
+assert((await call("login-confirm",{...proof,code})).token);
+assert.equal((await call("login-confirm",{...proof,code})).status,401);
+console.log("PASS timeline, chat history, deletion, editing, audience, sessions and one-time login");

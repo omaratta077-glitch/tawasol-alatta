@@ -639,6 +639,7 @@ html.atta-dark body #appView #messagesPage #newGroupBtn{background:rgba(45,136,2
           <img id="homeAvatar" class="reference-composer-avatar" alt="">
           <div class="reference-composer-main">
             <div class="reference-composer-name" id="composerUserName">حسابي</div>
+            <select id="postAudience" aria-label="جمهور المنشور" style="border:0;border-radius:12px;padding:7px;background:#e7f3ff;color:#125bb6"><option value="public">حسب خصوصية الحساب</option><option value="friends">الأصدقاء فقط</option><option value="onlyMe">أنا فقط</option></select>
             <textarea id="postText" placeholder="بم تفكر؟"></textarea>
           </div>
           <label class="composer-photo-btn" aria-label="إضافة صورة" title="إضافة صورة">
@@ -703,7 +704,7 @@ html.atta-dark body #appView #messagesPage #newGroupBtn{background:rgba(45,136,2
           <div class="reference-side-empty">لا توجد اقتراحات الآن</div>
         </div>
       </section>
-      <div id="postsFeed"></div>
+      <div id="postsFeed"></div><button type="button" class="native-button" id="homeMore" hidden>عرض المزيد</button>
     </section>
 
     <section id="friendsPage" class="page">
@@ -1033,7 +1034,7 @@ html.atta-dark body #appView #messagesPage #newGroupBtn{background:rgba(45,136,2
 
         <section id="profilePostsSection" class="profile-posts-section">
           <div class="section-bar"><h3>المنشورات</h3><span id="profilePostsCount" class="gold-badge">0</span></div>
-          <div id="profilePostsList" class="profile-posts-list"></div>
+          <div id="profilePostsList" class="profile-posts-list"></div><button type="button" class="native-button" id="profileMore" hidden>عرض المزيد</button>
         </section>
 
         <div id="privateInfoCard" class="private-info-card hidden">
@@ -1045,6 +1046,19 @@ html.atta-dark body #appView #messagesPage #newGroupBtn{background:rgba(45,136,2
 
         <div id="ownAccountActions" class="own-account-actions hidden">
  <details class="native-card"><summary>تغيير كلمة السر</summary><form id="webPasswordForm"><div class="native-toolbar"><input id="webOldPassword" type="password" autocomplete="current-password" aria-label="كلمة المرور الحالية" placeholder="كلمة المرور الحالية" required></div><div class="native-toolbar"><input id="webNewPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" aria-label="كلمة المرور الجديدة" placeholder="كلمة المرور الجديدة" required></div><div class="native-toolbar"><input id="webConfirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" aria-label="تأكيد كلمة المرور" placeholder="تأكيد كلمة المرور" required></div><button class="native-button" type="submit">حفظ وتسجيل الدخول مجددًا</button><p id="webPasswordStatus" role="status"></p></form></details>
+          <button id="securityPanelBtn" type="button" class="native-button">الخصوصية وأمان الحساب والأجهزة</button>
+          <dialog id="securityDialog" dir="rtl" style="margin:auto;border:0;border-radius:18px;padding:22px;width:min(420px,92vw);max-height:85vh;overflow:auto;color:#15263c;background:white;line-height:2">
+            <form method="dialog"><button class="native-button">إغلاق</button></form>
+            <h3>الخصوصية وأمان الحساب</h3>
+            <label><input type="checkbox" id="hidePresence"> إخفاء الظهور وآخر نشاط</label><br>
+            <label><input type="checkbox" id="disableReads"> إيقاف إرسال إيصالات القراءة</label><br>
+            <button id="savePresence" class="native-button">حفظ الخصوصية</button>
+            <h4>التحقق بخطوتين</h4>
+            <input id="securityPassword" type="password" autocomplete="current-password" placeholder="كلمة المرور الحالية">
+            <button id="twoStepBtn" class="native-button"></button>
+            <h4>الجلسات المسجلة</h4><ul id="myDeviceList" style="overflow-wrap:anywhere;font-size:13px"></ul>
+            <button id="endOthers" class="native-button">إنهاء الجلسات الأخرى</button>
+          </dialog>
           <button id="profileLogoutBtn" class="profile-logout-btn" type="button">
             <span data-atta-icon="log-out"></span>
             <span>تسجيل الخروج من الحساب</span>
@@ -1231,7 +1245,7 @@ html.atta-dark body #appView #messagesPage #newGroupBtn{background:rgba(45,136,2
 <script src="config.js?v=14.47"></script>
 <script src="icons.js?v=14.16"></script>
 <script src="i18n.js?v=1"></script>
-<script src="app.js?v=14.67"></script>
+<script src="app.js?v=14.68"></script>
 <script src="sports-browser-player.js?v=14.20" defer></script>
 <script src="ytv-web-launch.js?v=14.21" defer></script>
 <script src="web-modules.js?v=14.23" defer></script>

@@ -1171,6 +1171,8 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
     var reportReason by remember { mutableStateOf("") }
     var token by remember { mutableStateOf(SessionStore.read(ctx)) }
     var username by remember { mutableStateOf("") }
+    var loginChallenge by remember { mutableStateOf<JSONObject?>(null) }
+    var signInCode by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var authMode by remember { mutableStateOf("login") }
     var unregisteredEmailOffer by remember { mutableStateOf("") }
@@ -1501,6 +1503,13 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
         }
     }
     fun applySession(result: JSONObject, fallbackName: String) {
+        if (result.optString("challenge").isNotBlank()) {
+            loginChallenge = result
+            signInCode = ""
+            return
+        }
+        loginChallenge = null
+        signInCode = ""
         token = result.getString("token")
         val u = result.optJSONObject("user") ?: JSONObject()
         displayName = u.name().ifBlank { fallbackName }
@@ -3247,7 +3256,22 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                             fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                         AttaLanguageSwitcher()
                         Spacer(Modifier.height(8.dp))
-                        if (authMode == "login") {
+                        val challenge = loginChallenge
+                        if (challenge != null) {
+                            Text("أدخل رمز البريد خلال خمس دقائق")
+                            PremiumAuthTextField(signInCode, { signInCode = it.filter { c -> c in '0'..'9' }.take(6) }, "رمز الدخول")
+                            PremiumAuthPrimaryButton("تأكيد الدخول", !busy && signInCode.length == 6) {
+                                task {
+                                    val result = withContext(Dispatchers.IO) {
+                                        api("/api/login-confirm", JSONObject()
+                                            .put("username", challenge.getString("username"))
+                                            .put("challenge", challenge.getString("challenge")).put("code", signInCode))
+                                    }
+                                    applySession(result, challenge.getString("username"))
+                                }
+                            }
+                            TextButton(onClick = { loginChallenge = null; signInCode = ""; authMode = "login" }, enabled = !busy) { Text("رجوع") }
+                        } else if (authMode == "login") {
                             PremiumAuthTextField(username, { username = it }, "الهاتف أو البريد أو اسم المستخدم")
                             PremiumAuthTextField(password, { password = it }, "كلمة السر", password = true)
                             PremiumAuthPrimaryButton("تسجيل الدخول", !busy && username.isNotBlank() && password.isNotBlank()) {

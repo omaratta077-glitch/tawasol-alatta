@@ -36,6 +36,11 @@ jobs:
           else
             echo 'true' > "$RUNNER_TEMP/alatta-deploy-ready"
           fi
+      - name: Verify worker before deployment
+        run: |
+          node --check cloudflare-site/src/worker.js
+          node --check cloudflare-site/public/app.js
+          for check in scripts/test_*.mjs; do node "$check"; done
       - name: Deploy existing worker and public assets
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
