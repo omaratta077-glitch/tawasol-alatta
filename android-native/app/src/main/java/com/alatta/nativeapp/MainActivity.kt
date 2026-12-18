@@ -2254,10 +2254,17 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
         }
     }
     LaunchedEffect(token) {
-        if (token.isNotBlank()) try {
-            post("/api/legal-consent", JSONObject().put("version", AttaPrivacy.VERSION).put("accepted", true))
-        } catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { /* The local choice still applies when the server is temporarily unavailable. */ }
+        if (token.isNotBlank()) {
+            // احفظ الموافقة محليًا أيضًا: canNotify() تشترطها قبل تسجيل
+            // الإشعارات، وبدون الحفظ المحلي يعود register() بصمت ولا يصل
+            // توكن الجهاز إلى الخادم أبدًا.
+            AttaPrivacy.accept(ctx)
+            AttaPush.register(ctx.applicationContext, token, myUsername)
+            try {
+                post("/api/legal-consent", JSONObject().put("version", AttaPrivacy.VERSION).put("accepted", true))
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { /* The local choice still applies when the server is temporarily unavailable. */ }
+        }
     }
 
     // بديل الواجهة الأمامية: استطلاع دعوات المكالمات الصغيرة كل ثلاث ثوانٍ فقط.
@@ -4640,7 +4647,24 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                 })
                                 add(Triple("فحص إشعارات الخلفية", "إشعارات push") {
                                     PremiumMenuEntry("check", "فحص إشعارات الخلفية") { task {
+                                        val canNotifyNow = AttaPush.canNotify(ctx)
+                                        val blockReason = when {
+                                            canNotifyNow -> ""
+                                            !AttaPrivacy.accepted(ctx) -> "موافقة الخصوصية غير محفوظة على الهاتف"
+                                            !AttaPrivacy.notifications(ctx) -> "الإشعارات موقوفة من إعدادات التطبيق"
+                                            else -> "إذن التنبيهات غير ممنوح من الهاتف"
+                                        }
+                                        // انتظر اكتمال التسجيل قبل قراءة حالة الخادم
+                                        // حتى لا يقرأ الفحص صفرًا سباقيًا.
+                                        val registeredBefore = prefs.getLong("push_registered_at", 0L)
                                         AttaPush.register(ctx.applicationContext, token, myUsername)
+                                        if (canNotifyNow) {
+                                            var waitedMs = 0L
+                                            while (waitedMs < 8000L &&
+                                                prefs.getLong("push_registered_at", 0L) <= registeredBefore) {
+                                                delay(250L); waitedMs += 250L
+                                            }
+                                        }
                                         val provider = AttaPush.provider(ctx)
                                         val providerName = when (provider) { "hms" -> "Huawei Push Kit"; "fcm" -> "Firebase"; else -> "خدمة غير متاحة على هذا الهاتف" }
                                         val status = get("/api/push/status?provider=$provider")
@@ -4661,6 +4685,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                             "خادم Cloudflare: ${if (serverOk) "جاهز" else "يحتاج ضبط/نشر"}\n" +
                                             "الأجهزة المسجلة: $saved\n" +
                                             "تسجيل هذا الهاتف: ${if (registeredHere) "مؤكد محليًا" else "لم يتأكد بعد"}\n" +
+                                            "حالة التسجيل المحلي: ${if (canNotifyNow) "مسموح" else "ممنوع — $blockReason"}\n" +
                                             "إذن التنبيهات: ${if (permissionOk && channelOk) "مسموح" else "ممنوع"}\n" +
                                             "$callResult\n" +
                                             "قبول مزود الإشعارات لا يعني ضمان العرض على شاشة القفل."

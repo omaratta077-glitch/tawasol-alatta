@@ -116,7 +116,12 @@ html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}
    حتى لا يتداخل الشريط السفلي مع أسفل الفيديو الأطول. */
 body.stretch #stage{inset:auto;left:0;top:50%;width:100%;height:56.25vw;transform-origin:center center}
 #tap{position:absolute;inset:0;z-index:3;background:transparent}
-#controls{display:none;position:absolute;left:12px;right:12px;bottom:14px;z-index:4;direction:ltr;align-items:center;gap:8px;padding:6px 10px;border-radius:12px;background:rgba(0,0,0,.45);color:#fff;font:12px system-ui,sans-serif}
+/* بطلب عمر 2026-12-18: شريط التقديم والتأخير أسفل الفيديو لا فوقه:
+   عند ظهور التحكم يُحجز 56px تحت منطقة الفيديو للشريط وحده، فلا
+   يغطي الشريط أسفل الصورة، ومنطقة اللمس تنتهي فوق الشريط. */
+body.controls:not(.stretch) #stage{bottom:56px}
+body.controls #tap{bottom:56px}
+#controls{display:none;position:absolute;left:12px;right:12px;bottom:6px;height:44px;box-sizing:border-box;z-index:4;direction:ltr;align-items:center;gap:8px;padding:6px 10px;border-radius:12px;background:rgba(0,0,0,.45);color:#fff;font:12px system-ui,sans-serif}
 /* شريط التحكم السفلي يظهر في شاشة السحب طوليًا وأفقيًا معًا حتى
    يبقى زر التدوير ظاهرًا في العرض للرجوع للطولي؛ لا يظهر في
    المصغّر/PiP/منشورات الموجز. */
@@ -610,10 +615,18 @@ internal fun AttaFreshYouTubePlayer(
     BoxWithConstraints(if(portrait || stretchToFill)Modifier.fillMaxSize() else Modifier.fillMaxWidth()){
         // مشغّل السحب الطولي: سطح بملء الشاشة والفيديو ممدَّد رأسيًا
         // داخل HTML ليغطي 85% من الارتفاع بعرض كامل دون قصّ الجوانب.
+        // بطلب عمر 2026-12-18: الشريط أسفل الفيديو والشاشة أكبر حاجة
+        // بسيطة: سطح أطول بـ66dp عند ظهور التحكم (56dp محجوزة للشريط
+        // تحت الفيديو + 10dp تكبير بسيط لمنطقة العرض)، بلا قصّ ولا
+        // تمديد؛ إن ضاق الارتفاع المتاح (أفقي) تُقلَّص الزيادة حتى لا
+        // يخرج الشريط عن الشاشة.
+        val controlsExtra = if (showControls) {
+            minOf(66.dp, (maxHeight - maxWidth * 9f / 16f).coerceAtLeast(0.dp))
+        } else 0.dp
         val surface = when {
             stretchToFill -> Modifier.fillMaxSize()
             portrait -> Modifier.fillMaxSize()
-            autoPlay -> Modifier.fillMaxWidth().height(maxWidth * 9f/16f)
+            autoPlay -> Modifier.fillMaxWidth().height(maxWidth * 9f/16f + controlsExtra)
             else -> Modifier.fillMaxWidth().height(if(compact)200.dp else (maxWidth * 9f/16f).coerceAtLeast(200.dp))
         }
         Box(surface.background(Color.Black),contentAlignment=Alignment.Center){
