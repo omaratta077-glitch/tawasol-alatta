@@ -101,10 +101,11 @@ class PrayerCalculationTest {
         }
     }
 
-    @Test fun morningAndEveningHaveOneGeneralSalawatAtPositionThirty() {
+    @Test fun morningAndEveningHaveOneGeneralSalawatAtPositionTwentyThree() {
         for (id in listOf("morning", "evening")) {
             val entries = dhikrGroups.first { it.id == id }.entries
-            assertEquals(listOf("fatiha", "kursi", "baqarah-ending"), entries.take(3).map { it.id })
+            assertEquals(listOf("kursi", "baqarah-ending", "ikhlas"), entries.take(3).map { it.id })
+            assertEquals("salawat-daily", entries[22].id)
             val salawat = entries.single { it.id == "salawat-daily" }
             assertEquals(10, salawat.target)
             assertTrue(salawat.text.contains("صَلِّ وَسَلِّمْ"))
