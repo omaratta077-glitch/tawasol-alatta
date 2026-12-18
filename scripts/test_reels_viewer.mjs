@@ -43,7 +43,7 @@ check('author avatar+name bottom meta, caption المزيد only when long',
 check('visible top close/mute/pip', app.includes('post-media-close') && app.includes('post-media-mute') && app.includes('post-media-pip'));
 check('rail is on the physical left (RTL Facebook)', /\.post-media-rail\{[^}]*left:/.test(style));
 check('meta width avoids the rail', style.includes('width:min(74%,calc(100% - 88px))'));
-check('rail raised to top-left, vertical (Omar)', /\.post-media-rail\{[^}]*top:calc\(64px/.test(style) && style.includes('flex-direction:column'));
+check('rail lowered below header, vertical (Omar)', /\.post-media-rail\{[^}]*top:calc\(116px/.test(style) && style.includes('flex-direction:column'));
 check('seek bar raised above bottom (Omar)', style.includes('bottom:calc(24px + env(safe-area-inset-bottom));height:24px'));
 check('bottom shade gradient', style.includes('post-media-shade-bottom') && style.includes('linear-gradient(to top'));
 check('thin progress stuck to bottom with time bubble',
@@ -82,17 +82,17 @@ check('comments/people panels kept',
   app.includes('openPostPanel(currentMediaPost().id,"reactions")'));
 check('image pinch zoom kept', app.includes('postMediaUI.zoom') && app.includes('image.ondblclick'));
 
-// عمر: 85% لكل فيديوهات المنشورات ويوتيوب في عارض المنشور (موقع + تطبيق)، والريلز ملء الشاشة
-check('website post video stage is 85% height full width',
-  style.includes('.post-media-stage>video{position:absolute;left:0;top:7.5%;width:100%;height:85%'));
-check('website post youtube stage is 85% height',
-  style.includes('.post-media-youtube{position:absolute;left:0;right:0;top:7.5%;height:85%'));
+// عمر: فيديو المنشور 85%+10px، ويوتيوب بنسبة طبيعية 16/9 بلا تمديد، والريلز ملء الشاشة
+check('website post video stage is 85%+10px height full width',
+  style.includes('.post-media-stage>video{position:absolute;left:0;top:calc(7.5% - 5px);width:100%;height:calc(85% + 10px)'));
+check('website post youtube stage is natural 16/9 centered, no stretch',
+  style.includes('.post-media-youtube{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);width:100%;aspect-ratio:16/9'));
 const reelsKt = read('android-native/app/src/main/java/com/alatta/nativeapp/AttaFreshReelsViewer.kt');
 const mainKt = read('android-native/app/src/main/java/com/alatta/nativeapp/MainActivity.kt');
 const expandableKt = read('android-native/app/src/main/java/com/alatta/nativeapp/AttaExpandableVideo.kt');
 check('app post viewer 85% param defaults off (reels fullscreen)',
   reelsKt.includes('postVideo85: Boolean = false') &&
-  (reelsKt.match(/fillMaxHeight\(\.85f\)/g) || []).length >= 3);
+  (reelsKt.match(/fillMaxHeight\(\.8625f\)/g) || []).length >= 3);
 check('app feed post and attachment open at 85%',
   mainKt.includes('postVideo85 = true') && expandableKt.includes('postVideo85 = true'));
 // رأس فيسبوك في التطبيق: عنوان ريلز يمينًا (وضع الريلز فقط)، أزرار
@@ -115,7 +115,7 @@ check('app author avatar bottom-right, caption المزيد, share label fallbac
 check('app rail stays vertical left raised, FB 32dp icons, seek raised draggable',
   reelsKt.includes('Modifier.size(AttaSizes.reelsRailButton)') &&
   reelsKt.includes('size=AttaSizes.iconReelsRail') &&
-  reelsKt.includes('.absolutePadding(left=12.dp,top=64.dp)') &&
+  reelsKt.includes('.absolutePadding(left=12.dp,top=116.dp)') &&
   reelsKt.includes('detectHorizontalDragGestures') &&
   reelsKt.includes('padding(bottom=28.dp)'));
 

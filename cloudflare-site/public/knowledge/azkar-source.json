@@ -1,6 +1,6 @@
 {
   "source": "android-native/app/src/main/java/com/alatta/nativeapp/AzkarCatalog.kt",
-  "sha256": "98b5436f34915118756da0c6237ad1059958a7edfb7edcfa78c0ff86bc876374",
-  "export": "Reference hashes for the native and web Azkar catalogs. Both use the 30-item order followed by extras. Web includes a separate tawhid-day entry in the morning.",
-  "webSha256": "2f16200c7786372a99d94bdaaec66382b34c9f9be48c36f435ca487d9dc0d1b7"
+  "sha256": "ed5c4579e9d864b157d9f21a185611bfec87837308f7ef2520c999ad35d27290",
+  "export": "Reference hashes for the native and web Azkar catalogs. Both start with Al-Fatiha, then the 30-item order, followed by extras. Web includes a separate tawhid-day entry in the morning.",
+  "webSha256": "26d09c00bb3ac94fdd6a6fa1b7c3dc84a83aff6150d10e1857c38578941d0b77"
 }

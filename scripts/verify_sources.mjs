@@ -7,7 +7,7 @@ assert.equal((native.match(/fun YouTubePlayer\(/g)||[]).length,1,'one canonical 
 assert.equal((native.match(/YouTubePlayer\(youtubeId,\s*onMiniDrag = onMiniDrag,/g)||[]).length,1,'screen calls canonical player with its mini-drag callback');
 assert.ok(!native.includes('AlattaFixedYouTubePlayer') && !native.includes('attaYouTubeHtml'),'no duplicate native player');
 assert.ok(native.includes('YouTubePlayer(activeYoutubePostVideoId, portrait = landscapePost,') &&
-  native.includes('autoPlay = true,\n                            stretchToFill = !landscapePost && !youtubePipMode,') &&
+  native.includes('autoPlay = true,\n                            stretchToFill = false,') &&
   native.includes('showControls = !youtubePipMode,') &&
   native.includes('onRotateRequest = {') &&
   native.includes('var activeYoutubePostVideoId by remember') &&
@@ -209,9 +209,9 @@ for (const groupId of ['morning', 'evening']) {
   const groupBlock=azkarCatalog.slice(groupStart, nextGroup < 0 ? undefined : nextGroup);
   assert.ok(groupBlock.includes('dailyAdhkar('), `${groupId} uses the daily catalog`);
 }
-assert.ok(azkarCatalog.includes('ayatKursi, baqarahEnding, ikhlas, falaq, nas') &&
+assert.ok(azkarCatalog.includes('fatiha, ayatKursi, baqarahEnding, ikhlas, falaq, nas') &&
   azkarCatalog.includes('return main + extraDailyAdhkar(evening)') &&
-  azkarCatalog.includes('extraDailyAdhkar(evening: Boolean) = listOf(\n    fatiha,') &&
+  azkarCatalog.includes('extraDailyAdhkar(evening: Boolean) = listOf(\n    Dhikr("all-good"') &&
   azkarCatalog.includes('Dhikr("salawat-daily"') &&
   azkarCatalog.includes('سَيِّدِنَا مُحَمَّدٍ", 10,') &&
   azkarCatalog.includes('Dhikr("worry-debt"') &&
@@ -246,7 +246,7 @@ assert.ok(azkarScreen.includes('onShareImagePost(selectedGroup, selectedEntry)')
   native.includes('pickedMime = "image/png"') &&
   filePathsXml.includes('<cache-path name="dhikr_gold_cards" path="share_cards/" />'),
   'Dhikr card is an actual PNG attached to the AL-ATTA post composer, never a system external share');
-assert.ok(azkarScreen.includes('AzkarHeaderPlaque(Modifier.weight(1f))') &&
+assert.ok(azkarScreen.includes('AzkarHeaderPlaque(Modifier.fillMaxWidth())') &&
   azkarScreen.includes('val blueStyle = true') &&
   azkarScreen.includes('azkar_prayer_backdrop') &&
   azkarScreen.includes('page = category.id') &&

@@ -74,9 +74,9 @@ postFixtures=[];
 const azkar=JSON.parse(read('knowledge/azkar.json'));assert.equal(azkar.find(g=>g.id==='morning').entries.length,39);assert.equal(azkar.find(g=>g.id==='evening').entries.length,37);
 for(const id of ['morning','evening']){
  const entries=azkar.find(g=>g.id===id).entries;
- assert.deepEqual(entries.slice(0,6).map(e=>e.id),['kursi','baqarah-ending','ikhlas','falaq','nas','kingdom']);
- assert.deepEqual(entries.slice(27,31).map(e=>e.id),['tawhid','trust-refuge-abu-darda','tasbih','fatiha']);
- assert.deepEqual(entries.slice(30).map(e=>e.id),['fatiha','all-good','lasting-blessing',...(id==='morning'?['knowledge']:[]),'hawqala','four-phrases','beloved-words','repent-day',...(id==='morning'?['tawhid-day']:[])]);
+ assert.deepEqual(entries.slice(0,7).map(e=>e.id),['fatiha','kursi','baqarah-ending','ikhlas','falaq','nas','kingdom']);
+ assert.deepEqual(entries.slice(28,32).map(e=>e.id),['tawhid','trust-refuge-abu-darda','tasbih','all-good']);
+ assert.deepEqual(entries.slice(31).map(e=>e.id),['all-good','lasting-blessing',...(id==='morning'?['knowledge']:[]),'hawqala','four-phrases','beloved-words','repent-day',...(id==='morning'?['tawhid-day']:[])]);
  assert.deepEqual(['hawqala','four-phrases','beloved-words','salawat-daily','tawhid','tasbih','repent-day'].map(key=>entries.find(e=>e.id===key).target),[10,10,10,10,100,100,100]);
  assert.equal(entries.find(e=>e.id==='worry-debt').target,3);
  assert.ok(entries.find(e=>e.id==='worry-debt').text.includes('قَهْرِ الرِّجَالِ'));
@@ -87,7 +87,7 @@ for(const id of ['morning','evening']){
  assert.equal(entries.filter(e=>e.id==='salawat-daily').length,1);
  assert.equal(entries.filter(e=>e.id==='repent-day').length,1);
  assert.equal(new Set(entries.map(e=>e.id)).size,entries.length);
- assert.equal(entries[22].id,'salawat-daily');
+ assert.equal(entries[23].id,'salawat-daily');
  assert.ok(entries.every(e=>e.target>=1));
  assert.ok(entries.find(e=>e.id==='trust-refuge-abu-darda').source.includes('ضعيف'));
 }
