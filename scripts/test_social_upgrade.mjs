@@ -82,6 +82,11 @@ const story=(await call("stories",{text:"hi"})).story;
 await call("story-view",{id:story.id},"bob");
 assert.deepEqual((await call("story-view",{id:story.id})).viewers,["bob"]);
 assert(!("viewers" in (await call("stories",null,"carol")).stories[0]));
+await Promise.all(["bob","carol","bob"].map(name=>call("story-view",{id:story.id},name)));
+assert.deepEqual((await call("story-view",{id:story.id})).viewers.sort(),["bob","carol"]);
+const published=await Promise.all(Array.from({length:21},(_,i)=>call("stories",{text:String(i)})));
+assert.equal(published.filter(r=>r.ok).length,19);
+assert.equal((await call("stories",null)).stories.length,20);
 console.log("PASS page ownership, group membership, approvals and story viewers");
 const sockets=["alice","bob","carol"].map(user=>{
  let attachment={user,token:tokens[user]};

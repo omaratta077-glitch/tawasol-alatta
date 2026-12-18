@@ -4436,24 +4436,26 @@ export class SignalingRoom extends DurableObject {
       const media=validMediaValue(rawMedia,700000,mediaType||"image");
       if(media===null)return j({ok:false,error:"وسائط الحالة غير آمنة أو كبيرة جدًا"},400);
       if(!text && !media)return j({ok:false,error:"أضف نصًا أو صورة للحالة"},400);
-      // Cap active (unexpired) stories per author; prune expired ids here.
-      const now=Date.now(),ids=await this.ctx.storage.get("storyIds")||[];
-      const liveIds=[];let mine=0;
-      for(const id of ids){
-        const st=await this.ctx.storage.get(`story:${id}`);if(!st)continue;
-        if(Number(st.expiresAt||0)<=now){await this.ctx.storage.delete(`story:${id}`);continue;}
+      return this.serializeWrite("storyIds",async()=>{
+        // Cap active (unexpired) stories per author; prune expired ids here.
+        const now=Date.now(),ids=await this.ctx.storage.get("storyIds")||[];
+        const liveIds=[];let mine=0;
+        for(const id of ids){
+          const st=await this.ctx.storage.get(`story:${id}`);if(!st)continue;
+          if(Number(st.expiresAt||0)<=now){await this.ctx.storage.delete(`story:${id}`);continue;}
+          liveIds.push(id);
+          if(st.author===s.username)mine++;
+        }
+        if(mine>=20)
+          return j({ok:false,error:"وصلت إلى حد الحالات النشطة الأقصى (20 حالة). احذف حالة أو انتظر انتهاءها"},400);
+        const id=crypto.randomUUID();
+        const music=["spark","calm"].includes(body.music)?body.music:"";
+        const story={id,author:s.username,text,media,mediaType,music,createdAt:now,expiresAt:now+86400000};
+        await this.ctx.storage.put(`story:${id}`,story);
         liveIds.push(id);
-        if(st.author===s.username)mine++;
-      }
-      if(mine>=20)
-        return j({ok:false,error:"وصلت إلى حد الحالات النشطة الأقصى (20 حالة). احذف حالة أو انتظر انتهاءها"},400);
-      const id=crypto.randomUUID();
-      const music=["spark","calm"].includes(body.music)?body.music:"";
-      const story={id,author:s.username,text,media,mediaType,music,createdAt:now,expiresAt:now+86400000};
-      await this.ctx.storage.put(`story:${id}`,story);
-      liveIds.push(id);
-      await this.ctx.storage.put("storyIds",liveIds.slice(-500));
-      return j({ok:true,story});
+        await this.ctx.storage.put("storyIds",liveIds.slice(-500));
+        return j({ok:true,story});
+      });
     }
 
     if(url.pathname==="/api/story-view"&&request.method==="POST"){
@@ -4468,8 +4470,12 @@ export class SignalingRoom extends DurableObject {
       }
       const u=await this.user(s.username);
       if(!u.disableReads&&!u.accountHidden&&!(story.viewers||[]).includes(s.username)){
-        const current=await this.ctx.storage.get(key);
-        if(current){current.viewers=[...new Set([...(current.viewers||[]),s.username])];await this.ctx.storage.put(key,current);}
+        await this.serializeWrite(key,async()=>{
+          const current=await this.ctx.storage.get(key);
+          if(!current||current.expiresAt<=Date.now())return;
+          current.viewers=[...new Set([...(current.viewers||[]),s.username])];
+          await this.ctx.storage.put(key,current);
+        });
       }
       return j({ok:true});
     }
@@ -4495,14 +4501,16 @@ export class SignalingRoom extends DurableObject {
       if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
       const id=String(body.id||body.storyId||"");
       if(!id)return j({ok:false,error:"الحالة غير محددة"},400);
-      const story=await this.ctx.storage.get(`story:${id}`);
-      if(!story)return j({ok:false,error:"الحالة غير موجودة"},404);
-      if(story.author!==s.username)
-        return j({ok:false,error:"لا يمكنك حذف حالة شخص آخر"},403);
-      await this.ctx.storage.delete(`story:${id}`);
-      const ids=await this.ctx.storage.get("storyIds")||[];
-      await this.ctx.storage.put("storyIds",ids.filter(x=>x!==id));
-      return j({ok:true,id,deleted:true});
+      return this.serializeWrite("storyIds",async()=>{
+        const story=await this.ctx.storage.get(`story:${id}`);
+        if(!story)return j({ok:false,error:"الحالة غير موجودة"},404);
+        if(story.author!==s.username)
+          return j({ok:false,error:"لا يمكنك حذف حالة شخص آخر"},403);
+        await this.serializeWrite("story:"+id,()=>this.ctx.storage.delete(`story:${id}`));
+        const ids=await this.ctx.storage.get("storyIds")||[];
+        await this.ctx.storage.put("storyIds",ids.filter(x=>x!==id));
+        return j({ok:true,id,deleted:true});
+      });
     }
 
 

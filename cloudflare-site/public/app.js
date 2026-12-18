@@ -4761,14 +4761,13 @@ function openStoryViewer(index){
   playStoryMusic(story.music);
   $("storyViewerText").textContent=story.text||"";
   const views=$("storyViews");
-  views.textContent="";
+  views.onclick=null;views.textContent="";
   api("/api/story-view",{method:"POST",body:JSON.stringify({token,id:story.id})}).then(r=>{
     if(storiesList[storyIndex]?.id===story.id&&r.viewers){
       views.textContent="المشاهدات المسجّلة · "+r.viewers.length;
       views.onclick=()=>alert(r.viewers.join("، ")||"لم تُسجّل مشاهدات");
     }
   }).catch(()=>{});
-  views.onclick=null;
   const img=$("storyViewerImage"),video=$("storyViewerVideo");
   const isVideo=storyIsVideo(story);
   img.classList.toggle("hidden",!story.media||isVideo);
@@ -4790,7 +4789,7 @@ function openStoryViewer(index){
   if(isVideo)video.onended=()=>openStoryViewer(storyIndex+1);
 }
 $("addStoryBtn").onclick=()=>$("storyModal").classList.remove("hidden");
-$("closeStoryModalBtn").onclick=()=>{clearStoryMedia();$("storyMediaInput").value="";$("storyModal").classList.add("hidden");};
+$("closeStoryModalBtn").onclick=()=>{$("storyPlace").value="";clearStoryMedia();$("storyMediaInput").value="";$("storyModal").classList.add("hidden");};
 $("closeStoryViewer").onclick=closeStoryViewer;
 $("storyPrevBtn").onclick=()=>openStoryViewer(storyIndex-1);
 $("storyNextBtn").onclick=()=>openStoryViewer(storyIndex+1);
@@ -4833,7 +4832,9 @@ function clearStoryMedia(){
   storyMediaData=null;
 }
 $("publishStoryBtn").onclick=async()=>{
-  const text=$("storyTextInput").value.trim();
+  const place=$("storyPlace").value.trim();
+  const text=[$("storyTextInput").value.trim(),place?"📍 "+place:""].filter(Boolean).join("\n");
+  if(text.length>500)return alert("النص واسم المكان معًا بحد أقصى 500 حرف");
   if(!text&&!storyMediaData)return alert("اكتب قصة أو أضف صورة أو فيديو");
   const btn=$("publishStoryBtn");btn.disabled=true;
   try{
@@ -4851,7 +4852,7 @@ $("publishStoryBtn").onclick=async()=>{
     if(session!==token||file!==storyMediaData)return;
     await api("/api/stories",{method:"POST",body:JSON.stringify({token,text,media,mediaType,music:$("storyMusic").value})});
     clearStoryMedia();
-    $("storyTextInput").value="";$("storyMusic").value="";storyMediaData="";
+    $("storyPlace").value="";$("storyTextInput").value="";$("storyMusic").value="";storyMediaData="";
     $("storyMediaInput").value="";
     $("storyModal").classList.add("hidden");
     $("storyPreview").classList.add("hidden");
