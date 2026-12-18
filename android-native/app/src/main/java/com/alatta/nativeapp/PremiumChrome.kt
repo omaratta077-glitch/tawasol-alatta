@@ -121,7 +121,7 @@ internal fun SiteIcon(
 }
 
 // هيدر الرئيسية بشكل فيسبوك بلقطة عمر: AL-ATTA بالأزرق (لا facebook)
-// بجانب الشعار، وزر دائري رمادي واحد فقط: بحث (إنشاء المنشور مرة
+// من غير أيقونة شعار بجانبه (طلب عمر 2026-12-18)، وزر دائري رمادي واحد فقط: بحث (إنشاء المنشور مرة
 // واحدة في كبسولة «بم تفكر؟»). القائمة
 // والأصدقاء والرسائل والإشعارات في شريط التبويبات تحت الهيدر بشاراتها؛
 // كل وظيفة مرة واحدة في الشاشة، بلا تكرار بين الهيدر والتبويبات.
@@ -141,9 +141,6 @@ internal fun PremiumHeader(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.clickable { onNavigate("الرئيسية") }
             ) {
-                AttaBlueLogo(
-                    Modifier.size(AttaSizes.circleButton).clip(RoundedCornerShape(9.dp))
-                )
                 Text(
                     "AL-ATTA", color = PremiumGold, fontWeight = FontWeight.Bold,
                     fontSize = AttaSizes.brandFontSize, lineHeight = 30.sp, letterSpacing = (-0.5).sp,
