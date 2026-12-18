@@ -1275,6 +1275,7 @@ export class SignalingRoom extends DurableObject {
     this.postEditRates=new Map();
     this.scheduledPublishPromise=null;
     this.watchLock=Promise.resolve();
+    this.writes=new Map();
   }
 
   trackOperation(fn){
@@ -1562,8 +1563,7 @@ export class SignalingRoom extends DurableObject {
           const post={...stored,createdAt:now};
           delete post.publishAt;delete post.scheduled;
           await this.ctx.storage.put(`post:${entry.id}`,post);
-          const ids=await this.ctx.storage.get("postIds")||[];
-          if(!ids.includes(entry.id)){ids.push(entry.id);await this.savePostIds(ids);}
+          await this.updateIndex([entry.id]);
           await this.enqueuePostNotifications(post);
           if(cleanMentions(post.mentions).length)
             await this.notifyMentions({from:post.author,
@@ -3404,9 +3404,7 @@ export class SignalingRoom extends DurableObject {
         comments:[]
       };
       await this.ctx.storage.put(`post:${id}`,post);
-      const ids=await this.ctx.storage.get("postIds")||[];
-      ids.push(id);
-      await this.savePostIds(ids);
+      await this.updateIndex([id]);
       await this.enqueuePostNotifications(post);
 
       return j({ok:true,user:await this.publicUser(u.username),postId:id,post:await this.visiblePost(post,u.username)});
@@ -3453,16 +3451,14 @@ export class SignalingRoom extends DurableObject {
       if(coverChanged)mediaPosts.push({text:"قام بتحديث صورة الغلاف.",image:u.cover,kind:"profile_cover"});
       const createdProfilePostIds=[];
       if(mediaPosts.length){
-        const ids=await this.ctx.storage.get("postIds")||[];
         for(const item of mediaPosts){
           const id=crypto.randomUUID();
           const post={id,author:u.username,text:item.text,image:item.image,profileMediaKind:item.kind,createdAt:Date.now(),likes:[],comments:[]};
           await this.ctx.storage.put(`post:${id}`,post);
-          ids.push(id);
           createdProfilePostIds.push(id);
           await this.enqueuePostNotifications(post);
         }
-        await this.savePostIds(ids);
+        await this.updateIndex(createdProfilePostIds);
       }
 
       return j({ok:true,user:await this.publicUser(u.username),createdProfilePosts:mediaPosts.length,createdProfilePostIds});
@@ -3860,9 +3856,7 @@ export class SignalingRoom extends DurableObject {
 
       await this.ctx.storage.put(`post:${id}`,post);
 
-      const ids=await this.ctx.storage.get("postIds")||[];
-      ids.push(id);
-      await this.savePostIds(ids);
+      await this.updateIndex([id]);
       await this.enqueuePostNotifications(post);
 
       return j({ok:true,post:await this.visiblePost(post,s.username)});
@@ -3908,7 +3902,7 @@ export class SignalingRoom extends DurableObject {
       await this.ctx.storage.delete(`post:${id}`);
       await this.clearPinnedIf(post.author,id);
       const ids=await this.ctx.storage.get("postIds")||[];
-      await this.ctx.storage.put("postIds",ids.filter(x=>x!==id));
+      await this.updateIndex([],id);
       return j({ok:true});
     }
 
@@ -4564,49 +4558,51 @@ export class SignalingRoom extends DurableObject {
       };
 
       const key=[s.username,to].sort().join(":");
-      const list=await this.ctx.storage.get(`messages:${key}`)||[];
-      const existing=list.find(m=>m.id===payload.id);
-      if(existing)return j({ok:true,message:existing,delivered:!!target,stored:true,duplicate:true});
+      return this.serializeWrite("messages:"+key,async()=>{
+        const list=await this.ctx.storage.get(`messages:${key}`)||[];
+        const existing=list.find(m=>m.id===payload.id);
+        if(existing)return j({ok:true,message:existing,delivered:!!target,stored:true,duplicate:true});
 
-      // State signals take effect only when applied (see /api/call-signal).
-      // A non-applied state signal is not stored or relayed either, so a
-      // forged hangup/accept cannot reach the peer through stored-signal
-      // polling. A duplicate request while ringing is stored/relayed as a
-      // fallback copy but does not queue, push or log again.
-      let result=null;
-      if(callEvent&&CALL_STATE_TYPES.has(callEvent.type)){
-        result=await this.recordCallEvent(s.username,to,callEvent);
-        if(!result.applied&&!result.duplicate){
-          return j({ok:true,message:payload,delivered:false,stored:false,applied:false});
+        // State signals take effect only when applied (see /api/call-signal).
+        // A non-applied state signal is not stored or relayed either, so a
+        // forged hangup/accept cannot reach the peer through stored-signal
+        // polling. A duplicate request while ringing is stored/relayed as a
+        // fallback copy but does not queue, push or log again.
+        let result=null;
+        if(callEvent&&CALL_STATE_TYPES.has(callEvent.type)){
+          result=await this.recordCallEvent(s.username,to,callEvent,true);
+          if(!result.applied&&!result.duplicate){
+            return j({ok:true,message:payload,delivered:false,stored:false,applied:false});
+          }
         }
-      }
 
-      // recordCallEvent may have written the call-event record meanwhile.
-      const fresh=callEvent?await this.ctx.storage.get(`messages:${key}`)||[]:list;
-      fresh.push(payload);
-      await this.saveMessages(key,fresh);
-      if(payload.mediaType!=="call-signal")this.scheduleUserPush(to,{
-        type:"chat",from:s.username,eventId:payload.id,createdAt:payload.ts
-      });
+        // recordCallEvent may have written the call-event record meanwhile.
+        const fresh=callEvent?await this.ctx.storage.get(`messages:${key}`)||[]:list;
+        fresh.push(payload);
+        await this.saveMessages(key,fresh);
+        if(payload.mediaType!=="call-signal")this.scheduleUserPush(to,{
+          type:"chat",from:s.username,eventId:payload.id,createdAt:payload.ts
+        });
 
-      if(callEvent&&(!result||result.applied)){
-        await this.queuePhoneCallEvent(to,callEvent);
-        this.scheduleCallPush(to,callEvent);
-      }
-      let delivered=!!target;
-      if(callEvent){
-        delivered=this.sendToUser(to,payload);
-        if(delivered)payload.deliveredAt=Date.now();
-      }else if(target){
-        this.send(target,payload);
-      }
+        if(callEvent&&(!result||result.applied)){
+          await this.queuePhoneCallEvent(to,callEvent);
+          this.scheduleCallPush(to,callEvent);
+        }
+        let delivered=!!target;
+        if(callEvent){
+          delivered=this.sendToUser(to,payload);
+          if(delivered)payload.deliveredAt=Date.now();
+        }else if(target){
+          this.send(target,payload);
+        }
 
-      return j({
-        ok:true,
-        message:payload,
-        delivered,
-        stored:true,
-        ...(result?{applied:result.applied,...(result.duplicate?{duplicate:true}:{})}:{})
+        return j({
+          ok:true,
+          message:payload,
+          delivered,
+          stored:true,
+          ...(result?{applied:result.applied,...(result.duplicate?{duplicate:true}:{})}:{})
+        });
       });
     }
 
@@ -4642,56 +4638,61 @@ export class SignalingRoom extends DurableObject {
       if(!text||text.length>6000)return j({ok:false,error:"نص الرسالة غير صالح"},400);
       if(!await this.canCommunicate(s.username,other))return j({ok:false},403);
       const key="messages:"+[s.username,other].sort().join(":");
-      const list=await this.ctx.storage.get(key)||[];
-      const item=list.find(m=>m.id===body.id&&m.from===s.username&&m.to===other&&
-        !m.deletedForEveryone&&m.mediaType==="text"&&!m.media);
-      if(!item||Date.now()-item.ts>900000)return j({ok:false,error:"يمكن تعديل رسائلك النصية خلال 15 دقيقة"},403);
-      item.text=text;item.editedAt=Date.now();
-      await this.ctx.storage.put(key,list);
-      this.sendToUser(other,{type:"chat-updated",peer:s.username});
-      return j({ok:true});
+      return this.serializeWrite(key,async()=>{
+        const list=await this.ctx.storage.get(key)||[];
+        const item=list.find(m=>m.id===body.id&&m.from===s.username&&m.to===other&&
+          !m.deletedForEveryone&&m.mediaType==="text"&&!m.media);
+        if(!item||Date.now()-item.ts>900000)return j({ok:false,error:"يمكن تعديل رسائلك النصية خلال 15 دقيقة"},403);
+        item.text=text;item.editedAt=Date.now();
+        await this.ctx.storage.put(key,list);
+        this.sendToUser(other,{type:"chat-updated",peer:s.username});
+        return j({ok:true});
+      });
     }
     if(["/api/conversation-delete","/api/message-delete"].includes(url.pathname) && request.method==="POST"){
       const s=await this.session(String(body.token||""));
       if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
       const other=String(body.with||"").trim().toLowerCase();
       if(!/^[a-z0-9_.-]{1,64}$/.test(other) || other===s.username || !await this.user(other))return j({ok:false,error:"محادثة غير صالحة"},400);
-      const key="messages:"+[s.username,other].sort().join(":"), messages=await this.ctx.storage.get(key)||[];
-      const viewKey=`chat-view:${s.username}:${other}`, view=await this.ctx.storage.get(viewKey)||{hiddenIds:[]};
-      const hidden=new Set(view.hiddenIds||[]), whole=url.pathname==="/api/conversation-delete";
-      const scope=whole?"me":String(body.scope||"");
-      if(!["me","everyone"].includes(scope))return j({ok:false,error:"خيار حذف غير صالح"},400);
-      let removed=[];
-      if(whole){
-        removed=messages.filter(m=>m.mediaType!=="call-signal" && !m.deletedForEveryone).map(m=>m.id);
-        for(const id of removed)hidden.add(id);
-        view.hideEmpty=true;
-        view.historyFloor=Number(await this.ctx.storage.get("historySeq:"+key.slice(9))||0);
-      }else{
-        const id=String(body.messageId||"");
-        if(!id || id.length>200)return j({ok:false,error:"رسالة غير صالحة"},400);
-        const index=messages.findIndex(m=>m.id===id && m.mediaType!=="call-signal" &&
-          ((m.from===s.username && m.to===other)||(m.from===other && m.to===s.username)));
-        if(index<0)return j({ok:false,error:"الرسالة غير موجودة"},404);
-        const m=messages[index];
-        if(scope==="everyone"){
-          if(m.from!==s.username)return j({ok:false,error:"يمكن للمرسل فقط الحذف لدى الطرفين"},403);
-          // احتفظ بعلامة حذف فقط؛ فلا تعيد أحداث المكالمات المتأخرة إنشاء السجل المحذوف.
-          messages[index]={id:m.id,from:m.from,to:m.to,ts:m.ts,mediaType:m.mediaType,callId:m.callId,deletedForEveryone:true};
-          await this.ctx.storage.put(key,messages);
-        }else hidden.add(id);
-        removed=[id];
-      }
-      view.hiddenIds=[...hidden];
-      await this.ctx.storage.put(viewKey,view);
-      const recipients=scope==="everyone"?[s.username,other]:[s.username];
-      for(const recipient of recipients){
-        const peer=recipient===s.username?other:s.username;
-        for(const ws of this.sockets())if(this.meta(ws).user===recipient)
-          this.send(ws,{type:"chat-deleted",peer,messageId:whole?"":removed[0],scope});
-        for(const id of (whole?[]:removed))this.ctx.waitUntil(this.trackOperation(()=>this.sendDevicePush(recipient,{type:"chat-deleted",to:recipient,messageId:id},"86400s")));
-      }
-      return j({ok:true,removed});
+      const key="messages:"+[s.username,other].sort().join(":");
+      return this.serializeWrite(key,async()=>{
+        const messages=await this.ctx.storage.get(key)||[];
+        const viewKey=`chat-view:${s.username}:${other}`, view=await this.ctx.storage.get(viewKey)||{hiddenIds:[]};
+        const hidden=new Set(view.hiddenIds||[]), whole=url.pathname==="/api/conversation-delete";
+        const scope=whole?"me":String(body.scope||"");
+        if(!["me","everyone"].includes(scope))return j({ok:false,error:"خيار حذف غير صالح"},400);
+        let removed=[];
+        if(whole){
+          removed=messages.filter(m=>m.mediaType!=="call-signal" && !m.deletedForEveryone).map(m=>m.id);
+          for(const id of removed)hidden.add(id);
+          view.hideEmpty=true;
+          view.historyFloor=Number(await this.ctx.storage.get("historySeq:"+key.slice(9))||0);
+        }else{
+          const id=String(body.messageId||"");
+          if(!id || id.length>200)return j({ok:false,error:"رسالة غير صالحة"},400);
+          const index=messages.findIndex(m=>m.id===id && m.mediaType!=="call-signal" &&
+            ((m.from===s.username && m.to===other)||(m.from===other && m.to===s.username)));
+          if(index<0)return j({ok:false,error:"الرسالة غير موجودة"},404);
+          const m=messages[index];
+          if(scope==="everyone"){
+            if(m.from!==s.username)return j({ok:false,error:"يمكن للمرسل فقط الحذف لدى الطرفين"},403);
+            // احتفظ بعلامة حذف فقط؛ فلا تعيد أحداث المكالمات المتأخرة إنشاء السجل المحذوف.
+            messages[index]={id:m.id,from:m.from,to:m.to,ts:m.ts,mediaType:m.mediaType,callId:m.callId,deletedForEveryone:true};
+            await this.ctx.storage.put(key,messages);
+          }else hidden.add(id);
+          removed=[id];
+        }
+        view.hiddenIds=[...hidden];
+        await this.ctx.storage.put(viewKey,view);
+        const recipients=scope==="everyone"?[s.username,other]:[s.username];
+        for(const recipient of recipients){
+          const peer=recipient===s.username?other:s.username;
+          for(const ws of this.sockets())if(this.meta(ws).user===recipient)
+            this.send(ws,{type:"chat-deleted",peer,messageId:whole?"":removed[0],scope});
+          for(const id of (whole?[]:removed))this.ctx.waitUntil(this.trackOperation(()=>this.sendDevicePush(recipient,{type:"chat-deleted",to:recipient,messageId:id},"86400s")));
+        }
+        return j({ok:true,removed});
+      });
     }
 
     // استجابة شبكة واحدة لصندوق الوارد؛ لا ترسل 200 رسالة لكل جهة اتصال.
@@ -4764,47 +4765,49 @@ export class SignalingRoom extends DurableObject {
       const other=String(url.searchParams.get("with")||"").trim().toLowerCase();
       if(!await this.canCommunicate(s.username,other))return j({ok:false,error:"المحادثات متاحة للأصدقاء فقط"},403);
       const key=[s.username,other].sort().join(":");
-      const messages=await this.ctx.storage.get(`messages:${key}`)||[];
+      return this.serializeWrite("messages:"+key,async()=>{
+        const messages=await this.ctx.storage.get(`messages:${key}`)||[];
 
-      let changed=this.finishExpiredCallEvents(messages);
-      for(const m of messages){
-        if(m.to===s.username && !m.deliveredAt){
-          m.deliveredAt=Date.now();
-          changed=true;
+        let changed=this.finishExpiredCallEvents(messages);
+        for(const m of messages){
+          if(m.to===s.username && !m.deliveredAt){
+            m.deliveredAt=Date.now();
+            changed=true;
+          }
         }
-      }
 
-      const visible=await this.visibleChatMessages(messages,s.username,other);
-      // تعليم القراءة صريح فقط (markRead=1 عند فتح المحادثة فعليًا): الجلب
-      // العادي لا يعلّم شيئًا، لأن الموقع يجلب المحادثات دوريًا في الخلفية
-      // لالتقاط إشارات المكالمات، ولو علّم الجلبُ القراءةَ لصُفّر عدّاد غير
-      // المقروء وأُرسلت إيصالات قراءة دون فتح أي محادثة. تُعلَّم الرسائل
-      // المرئية الواردة من الطرف الآخر فقط، فلا تُحتسب المخفية/المحذوفة
-      // مقروءة ولا تتأثر رسائلي أنا.
-      let newlyRead=false;
-      if(url.searchParams.get("markRead")==="1"&&!(await this.user(s.username))?.disableReads){
-        const now=Date.now();
-        for(const m of visible){
-          if(m.from!==other || m.to!==s.username || m.mediaType==="call-signal")continue;
-          if(m.read&&Number(m.readAt)>0)continue;
-          newlyRead=true;
-          m.read=true;
-          if(!(Number(m.readAt)>0))m.readAt=now;
-          changed=true;
+        const visible=await this.visibleChatMessages(messages,s.username,other);
+        // تعليم القراءة صريح فقط (markRead=1 عند فتح المحادثة فعليًا): الجلب
+        // العادي لا يعلّم شيئًا، لأن الموقع يجلب المحادثات دوريًا في الخلفية
+        // لالتقاط إشارات المكالمات، ولو علّم الجلبُ القراءةَ لصُفّر عدّاد غير
+        // المقروء وأُرسلت إيصالات قراءة دون فتح أي محادثة. تُعلَّم الرسائل
+        // المرئية الواردة من الطرف الآخر فقط، فلا تُحتسب المخفية/المحذوفة
+        // مقروءة ولا تتأثر رسائلي أنا.
+        let newlyRead=false;
+        if(url.searchParams.get("markRead")==="1"&&!(await this.user(s.username))?.disableReads){
+          const now=Date.now();
+          for(const m of visible){
+            if(m.from!==other || m.to!==s.username || m.mediaType==="call-signal")continue;
+            if(m.read&&Number(m.readAt)>0)continue;
+            newlyRead=true;
+            m.read=true;
+            if(!(Number(m.readAt)>0))m.readAt=now;
+            changed=true;
+          }
         }
-      }
 
-      if(changed){
-        await this.saveMessages(key,messages);
-      }
-      if(newlyRead){
-        const target=this.findUser(other);if(target)this.send(target,{type:"read",from:s.username});
-      }
+        if(changed){
+          await this.saveMessages(key,messages);
+        }
+        if(newlyRead){
+          const target=this.findUser(other);if(target)this.send(target,{type:"read",from:s.username});
+        }
 
-      const page=visible.slice(-200);
-      const first=page.find(m=>m.mediaType!=="call-signal");
-      const history=visible.length>200||!!await this.ctx.storage.get("historySeq:"+key);
-      return j({ok:true,messages:page,before:history&&first?first.id:null});
+        const page=visible.slice(-200);
+        const first=page.find(m=>m.mediaType!=="call-signal");
+        const history=visible.length>200||!!await this.ctx.storage.get("historySeq:"+key);
+        return j({ok:true,messages:page,before:history&&first?first.id:null});
+      });
     }
 
     
@@ -4993,9 +4996,7 @@ export class SignalingRoom extends DurableObject {
       };
 
       await this.ctx.storage.put(`post:${id}`,post);
-      const ids=await this.ctx.storage.get("postIds")||[];
-      ids.push(id);
-      await this.savePostIds(ids);
+      await this.updateIndex([id]);
       await this.enqueuePostNotifications(post);
 
       if(source.author!==s.username){
@@ -5476,7 +5477,7 @@ export class SignalingRoom extends DurableObject {
         if(!id)return j({ok:false,error:"المنشور غير محدد"},400);
         await this.ctx.storage.delete(`post:${id}`);
         const ids=await this.ctx.storage.get("postIds")||[];
-        await this.ctx.storage.put("postIds",ids.filter(x=>x!==id));
+        await this.updateIndex([],id);
         return j({ok:true});
       }
 
@@ -5716,6 +5717,21 @@ export class SignalingRoom extends DurableObject {
     return await this.ctx.storage.get("olderPosts:"+n)||[];
   }
   // Maintain a bounded hot index. Older blocks are read only by paged clients.
+  async serializeWrite(key,operation){
+    const previous=this.writes.get(key)||Promise.resolve();
+    const current=previous.catch(()=>{}).then(operation);
+    this.writes.set(key,current);
+    try{return await current;}
+    finally{if(this.writes.get(key)===current)this.writes.delete(key);}
+  }
+  updateIndex(add=[],remove=null){
+    return this.serializeWrite("postIds",async()=>{
+      const latest=await this.ctx.storage.get("postIds")||[];
+      const ids=latest.filter(id=>id!==remove);
+      for(const id of add)if(!ids.includes(id))ids.push(id);
+      await this.savePostIds(ids);
+    });
+  }
   async savePostIds(ids){
     while(ids.length>500){
       const n=Number(await this.ctx.storage.get("olderCount")||0)+1;
@@ -5744,16 +5760,11 @@ export class SignalingRoom extends DurableObject {
 
   async deliverPendingMessages(username, ws){
     try{
-      const entries=[];
       for(const peer of await this.friends(username)){
         const key="messages:"+[peer,username].sort().join(":");
-        const list=await this.ctx.storage.get(key);
-        if(list)entries.push([key,list]);
-      }
-
-      for(const [key,listValue] of entries){
-        if(!Array.isArray(listValue))continue;
-
+        await this.serializeWrite(key,async()=>{
+        const listValue=await this.ctx.storage.get(key);
+        if(!Array.isArray(listValue))return;
         let changed=false;
 
         for(const m of listValue){
@@ -5780,6 +5791,7 @@ export class SignalingRoom extends DurableObject {
         if(changed){
           await this.ctx.storage.put(key,listValue);
         }
+        });
       }
     }catch(err){
       console.warn("deliverPendingMessages failed",err);
@@ -5813,7 +5825,8 @@ export class SignalingRoom extends DurableObject {
   //   duplicate (no change); after a terminal state, while answered, or in
   //   the opposite direction it is not applied.
   // Media signals and call-ringing are not enforced here.
-  async recordCallEvent(from,to,event){
+  async recordCallEvent(from,to,event,locked=false){
+    if(!locked)return this.serializeWrite("messages:"+[from,to].sort().join(":"),()=>this.recordCallEvent(from,to,event,true));
     const id=String(event.callId||'').trim();
     if(!/^[A-Za-z0-9_-]{8,128}$/.test(id))return {applied:false,record:null};
     const type=String(event.type||'');
@@ -6278,42 +6291,44 @@ export class SignalingRoom extends DurableObject {
         deliveredAt:target?Date.now():0
       };
 
-      let result=null;
-      if(callEvent&&CALL_STATE_TYPES.has(callEvent.type)){
-        result=await this.recordCallEvent(from,to,callEvent);
-        if(!result.applied&&!result.duplicate){
-          this.send(ws,{...payload,stored:false,delivered:false,applied:false});
-          return;
+      return this.serializeWrite("messages:"+[from,to].sort().join(":"),async()=>{
+        let result=null;
+        if(callEvent&&CALL_STATE_TYPES.has(callEvent.type)){
+          result=await this.recordCallEvent(from,to,callEvent,true);
+          if(!result.applied&&!result.duplicate){
+            this.send(ws,{...payload,stored:false,delivered:false,applied:false});
+            return;
+          }
         }
-      }
 
-      const key=[from,to].sort().join(":");
-      const list=await this.ctx.storage.get(`messages:${key}`)||[];
-      list.push(payload);
-      await this.saveMessages(key,list);
-      if(payload.mediaType!=="call-signal")this.scheduleUserPush(to,{
-        type:"chat",from,eventId:payload.id,createdAt:payload.ts
+        const key=[from,to].sort().join(":");
+        const list=await this.ctx.storage.get(`messages:${key}`)||[];
+        list.push(payload);
+        await this.saveMessages(key,list);
+        if(payload.mediaType!=="call-signal")this.scheduleUserPush(to,{
+          type:"chat",from,eventId:payload.id,createdAt:payload.ts
+        });
+        if(callEvent&&(!result||result.applied)){
+          await this.queuePhoneCallEvent(to,callEvent);
+          this.scheduleCallPush(to,callEvent);
+        }
+
+        let delivered=!!target;
+        if(callEvent){
+          delivered=this.sendToUser(to,payload);
+        }else if(target){
+          this.send(target,payload);
+        }
+
+        // أكّد للمرسل دائمًا أن الرسالة حُفظت، حتى إن كان المستلم غير متصل.
+        this.send(ws,{
+          ...payload,
+          stored:true,
+          delivered,
+          ...(result?{applied:result.applied,...(result.duplicate?{duplicate:true}:{})}:{})
+        });
+        return;
       });
-      if(callEvent&&(!result||result.applied)){
-        await this.queuePhoneCallEvent(to,callEvent);
-        this.scheduleCallPush(to,callEvent);
-      }
-
-      let delivered=!!target;
-      if(callEvent){
-        delivered=this.sendToUser(to,payload);
-      }else if(target){
-        this.send(target,payload);
-      }
-
-      // أكّد للمرسل دائمًا أن الرسالة حُفظت، حتى إن كان المستلم غير متصل.
-      this.send(ws,{
-        ...payload,
-        stored:true,
-        delivered,
-        ...(result?{applied:result.applied,...(result.duplicate?{duplicate:true}:{})}:{})
-      });
-      return;
     }
 
     if(msg.type==="typing"){
@@ -6327,16 +6342,18 @@ export class SignalingRoom extends DurableObject {
       const other=String(msg.with||"").trim().toLowerCase();
       if(!await this.canCommunicate(from,other))return;
       const key=[from,other].sort().join(":");
-      const list=await this.ctx.storage.get(`messages:${key}`)||[];
-      const now=Date.now();
-      let updated=false;
-      for(const m of await this.visibleChatMessages(list,from,other)){
-        if(m.to!==from||m.mediaType==="call-signal"||m.read)continue;
-        updated=true;m.read=true;m.readAt=now;
-      }
-      if(!updated)return;
-      await this.ctx.storage.put(`messages:${key}`,list);
-      const target=this.findUser(other);if(target)this.send(target,{type:"read",from});return;
+      return this.serializeWrite("messages:"+key,async()=>{
+        const list=await this.ctx.storage.get(`messages:${key}`)||[];
+        const now=Date.now();
+        let updated=false;
+        for(const m of await this.visibleChatMessages(list,from,other)){
+          if(m.to!==from||m.mediaType==="call-signal"||m.read)continue;
+          updated=true;m.read=true;m.readAt=now;
+        }
+        if(!updated)return;
+        await this.ctx.storage.put(`messages:${key}`,list);
+        const target=this.findUser(other);if(target)this.send(target,{type:"read",from});return;
+      });
     }
 
     if(msg.type==="group-chat"){
