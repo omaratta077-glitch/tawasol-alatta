@@ -4597,9 +4597,9 @@ body.post-media-open{overflow:hidden!important}
 .post-media-stage{position:absolute;inset:0;overflow:hidden;touch-action:none;background:#000}
 .post-media-stage>img{width:100%;height:100%;display:block;object-fit:contain;user-select:none;-webkit-user-drag:none}
 /* عمر: 85% لكل فيديوهات المنشورات ويوتيوب في عارض المنشور، عرض كامل متمركز والتحكم مرفوع فوقه بلا تداخل */
-.post-media-stage>video{position:absolute;left:0;top:7.5%;width:100%;height:85%;display:block;object-fit:contain;user-select:none;-webkit-user-drag:none}
+.post-media-stage>video{position:absolute;left:0;top:calc(7.5% - 5px);width:100%;height:calc(85% + 10px);display:block;object-fit:contain;user-select:none;-webkit-user-drag:none}
 .post-media-stage>video.is-vertical{object-fit:cover}
-.post-media-youtube{position:absolute;left:0;right:0;top:7.5%;height:85%;background:#000}
+.post-media-youtube{position:absolute;left:0;right:0;top:calc(7.5% - 5px);height:calc(85% + 10px);background:#000}
 .post-media-youtube iframe{display:block;width:100%;height:100%;border:0}
 .post-media-viewer button{font:inherit;color:#fff;background:transparent;border:0;cursor:pointer}
 .post-media-viewer button:focus-visible,.post-media-progress:focus-visible{outline:2px solid #1877F2;outline-offset:2px}
@@ -4636,7 +4636,7 @@ body.post-media-open{overflow:hidden!important}
 .post-media-caption.expanded{-webkit-line-clamp:12}
 .post-media-caption-more{pointer-events:auto;padding:2px 0;font-size:13px;font-weight:700;color:rgba(255,255,255,.9);text-shadow:0 1px 6px rgba(0,0,0,.75)}
 .post-media-caption{margin:4px 0 0;font-size:13.5px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.post-media-rail{position:absolute;z-index:5;left:max(12px,env(safe-area-inset-left));top:calc(64px + env(safe-area-inset-top));display:flex;flex-direction:column;align-items:center;gap:11px}
+.post-media-rail{position:absolute;z-index:5;left:max(12px,env(safe-area-inset-left));top:calc(116px + env(safe-area-inset-top));display:flex;flex-direction:column;align-items:center;gap:11px}
 .post-media-rail-item{display:flex;flex-direction:column;align-items:center;gap:2px;padding:0}
 .post-media-rail-circle{width:42px;height:42px;display:grid;place-items:center;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;backdrop-filter:blur(4px);transition:background .15s,transform .15s}
 .post-media-rail-btn:active .post-media-rail-circle{transform:scale(.92)}
@@ -4860,3 +4860,18 @@ html[lang="en"] .atta-switch:checked::after{transform:translateX(20px)}
 .atta-notif-prefs-actions span{color:var(--atta-muted);font-size:13.5px}
 /* زر الوضع الليلي */
 .atta-theme-toggle .atta-theme-glyph{font-size:19px;line-height:1;color:var(--atta-text)}
+
+/* دفعة إصلاحات 2026-12-18: تمرير الرئيسية فوق الفيديو، منع التجاوز
+   الأفقي، وأدوات الريلز في عمود واحد (X فوق صورة البروفايل ثم
+   أدوات التفاعل أسفلها). */
+.atta-youtube-post-media,.atta-youtube-post-play,.post-video-preview{touch-action:pan-y}
+.atta-youtube-post-media img,.post-video-preview img,.post-video-preview video{-webkit-user-drag:none;user-select:none}
+html,body{overflow-x:clip!important;max-width:100vw}
+#appView{max-width:100vw;overflow-x:clip}
+body #appView .reference-composer,body #appView .reference-composer-bottom,body #appView .reference-composer-tools{max-width:100%;min-width:0;box-sizing:border-box}
+body #appView .reference-composer-tools{flex-wrap:wrap!important}
+body #appView .reference-composer-tools>*{min-width:0}
+.post-media-top .post-media-close{position:absolute;top:calc(12px + env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left))}
+.post-media-top .post-media-my-profile{position:absolute;top:calc(60px + env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left))}
+.post-media-top{padding-left:calc(64px + env(safe-area-inset-left))}
+@media(max-height:520px){.post-media-rail{top:calc(108px + env(safe-area-inset-top))}}

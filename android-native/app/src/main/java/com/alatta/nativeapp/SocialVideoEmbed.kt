@@ -85,6 +85,7 @@ internal fun SocialVideoPostEmbed(link: SocialVideoLink, modifier: Modifier = Mo
             }
             val gestureHost = remember(view) {
                 MiniPlayerTouchHost(context).apply {
+                    feedScrollThrough = onSwipe == null
                     addView(view, android.widget.FrameLayout.LayoutParams(
                         android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
                         android.widget.FrameLayout.LayoutParams.MATCH_PARENT))

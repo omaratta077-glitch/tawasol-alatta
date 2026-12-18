@@ -81,6 +81,9 @@ internal fun FloatingVideoContainer(
 internal class MiniPlayerTouchHost(context: Context) : FrameLayout(context) {
     // الريلز تتنقل رأسيًا فقط؛ سحب شريط تقدم يوتيوب أفقيًا يجب أن يصل لـ WebView.
     var verticalOnlyDrag: Boolean = false
+    // في بطاقة الموجز: لا نسمح لـWebView بمنع القائمة من اعتراض
+    // السحب العمودي، فيمر تمرير الرئيسية فوق الفيديو ويبقى النقر.
+    var feedScrollThrough: Boolean = false
     var onDrag: ((Float, Float) -> Unit)? = null
         set(value) {
             if (value == null && field != null) reset()
@@ -103,6 +106,7 @@ internal class MiniPlayerTouchHost(context: Context) : FrameLayout(context) {
     override fun requestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
         // قد تستحوذ WebView على الإيماءة عند DOWN. واصل الرصد حتى تجاوز حد السحب،
         // ثم يرسل Android إشارة CANCEL إلى العنصر الفرعي قبل تحريك النافذة.
+        if (feedScrollThrough && disallowIntercept) return
         if (onDrag == null || !tracking || !disallowIntercept)
             super.requestDisallowInterceptTouchEvent(disallowIntercept)
     }

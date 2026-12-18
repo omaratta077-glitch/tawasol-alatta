@@ -74,16 +74,9 @@ function fitPostThumbnail(event){
   }
 }
 document.addEventListener('load',fitPostThumbnail,true);document.addEventListener('error',fitPostThumbnail,true);
-document.addEventListener('click',event=>{
-  const button=event.target.closest?.('[data-youtube-post-play]');
-  if(!button)return;
-  const id=button.dataset.youtubeId;
-  if(!/^[A-Za-z0-9_-]{11}$/.test(id)||!window.AttaYouTubeEmbed)return;
-  document.querySelectorAll('.atta-youtube-post-media iframe').forEach(frame=>frame.remove());
-  if(typeof pauseFeedVideos==="function")pauseFeedVideos();
-  const media=button.closest('.atta-youtube-post-media');
-  media.classList.add('is-playing');media.replaceChildren(window.AttaYouTubeEmbed.create(id,'فيديو المنشور'));
-});
+// لا نزرع إطار يوتيوب داخل بطاقة الموجز: الإطار يبتلع سحب التمرير
+// العمودي فيقف تمرير الرئيسية عند الفيديو. النقر يفتح العارض دائمًا
+// عبر bindPostMedia.
 
 
 let token="",me=null,ws=null,reconnectTimer=null,syncTimer=null,lastConversationSignature="";

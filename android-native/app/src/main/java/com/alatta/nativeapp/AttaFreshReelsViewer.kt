@@ -481,7 +481,7 @@ internal fun AttaFreshReelsViewer(
                 when{
                     isUploaded && player!=null -> {
                         BoxWithConstraints(
-                            if(postVideo85)Modifier.fillMaxWidth().fillMaxHeight(.85f)
+                            if(postVideo85)Modifier.fillMaxWidth().fillMaxHeight(.8625f)
                                 .align(Alignment.Center)
                             else Modifier.fillMaxSize(),
                             contentAlignment=Alignment.Center){
@@ -505,7 +505,7 @@ internal fun AttaFreshReelsViewer(
                     }
                     youtubeId!=null && youtubeShortContent!=null -> {
                         BoxWithConstraints(
-                            if(postVideo85)Modifier.fillMaxWidth().fillMaxHeight(.85f)
+                            if(postVideo85)Modifier.fillMaxWidth().fillMaxHeight(.8625f)
                                 .align(Alignment.Center)
                             else Modifier.fillMaxSize(),
                             contentAlignment=Alignment.Center){
@@ -522,7 +522,7 @@ internal fun AttaFreshReelsViewer(
                     }
                     social!=null -> key(reel.key){
                         SocialVideoPostEmbed(social,
-                            if(postVideo85)Modifier.fillMaxWidth().fillMaxHeight(.85f)
+                            if(postVideo85)Modifier.fillMaxWidth().fillMaxHeight(.8625f)
                                 .align(Alignment.Center)
                             else Modifier.fillMaxSize(),
                             portrait=true,onSwipe=onWebDrag)
@@ -649,7 +649,7 @@ internal fun AttaFreshReelsViewer(
                 // request («خلي الشريط فوق على اليسار»): AbsoluteAlignment
                 // so RTL never flips it, below the close button.
                 Column(Modifier.align(AbsoluteAlignment.TopLeft)
-                    .absolutePadding(left=12.dp,top=64.dp),
+                    .absolutePadding(left=12.dp,top=116.dp),
                     verticalArrangement=Arrangement.spacedBy(11.dp),
                     horizontalAlignment=Alignment.CenterHorizontally){
                     if(sendReaction!=null)ReelRailAction(
@@ -673,7 +673,7 @@ internal fun AttaFreshReelsViewer(
                 // مع بقاء الإغلاق والكتم وPiP ظاهرة كما طلب سابقًا.
                 // العنوان يظهر في وضع الريلز فقط؛ عارض منشور 85% بلا عنوان.
                 Row(Modifier.align(AbsoluteAlignment.TopLeft)
-                    .absolutePadding(left=12.dp,top=12.dp),
+                    .absolutePadding(left=64.dp,top=12.dp),
                     horizontalArrangement=Arrangement.spacedBy(6.dp),
                     verticalAlignment=Alignment.CenterVertically){
                     // صف RTL: أول عنصر في أقصى اليمين من الصف، فالترتيب
@@ -691,6 +691,18 @@ internal fun AttaFreshReelsViewer(
                         SiteIcon("camera",size=AttaSizes.iconReelsTop,tint=Color.White,
                             contentDescription="إنشاء منشور أو ريلز")
                     }
+                }
+                // عمود واحد على اليسار بطلب عمر: X فوق صورة البروفايل،
+                // وفي نفس محاذاة عمود أدوات التفاعل أسفلها.
+                Column(Modifier.align(AbsoluteAlignment.TopLeft)
+                    .absolutePadding(left=12.dp,top=12.dp),
+                    verticalArrangement=Arrangement.spacedBy(8.dp),
+                    horizontalAlignment=Alignment.CenterHorizontally){
+                    IconButton(onClick=dismiss,
+                        modifier=Modifier.size(AttaSizes.circleButton).background(Color(0x66000000),CircleShape)){
+                        SiteIcon("x",size=AttaSizes.iconReelsTop,tint=Color.White,
+                            contentDescription="إغلاق")
+                    }
                     if(onMyProfile!=null)Box(
                         Modifier.size(AttaSizes.circleButton).clip(CircleShape)
                             .background(Color(0x66000000))
@@ -703,11 +715,6 @@ internal fun AttaFreshReelsViewer(
                                 profile=true)
                         else SiteIcon("user",size=AttaSizes.iconReelsTop,tint=Color.White,
                             contentDescription="بروفايلي")
-                    }
-                    IconButton(onClick=dismiss,
-                        modifier=Modifier.size(AttaSizes.circleButton).background(Color(0x66000000),CircleShape)){
-                        SiteIcon("x",size=AttaSizes.iconReelsTop,tint=Color.White,
-                            contentDescription="إغلاق")
                     }
                 }
                 Row(Modifier.align(AbsoluteAlignment.TopRight)
