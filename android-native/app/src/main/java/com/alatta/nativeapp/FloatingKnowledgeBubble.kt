@@ -26,7 +26,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,9 +70,9 @@ internal fun FloatingKnowledgeBubble(onNavigate: (String) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val widthPx = with(density) { maxWidth.toPx() }
         val heightPx = with(density) { maxHeight.toPx() }
-        val mainPx = with(density) { 58.dp.toPx() }
-        val itemPx = with(density) { 64.dp.toPx() }
-        val radiusPx = with(density) { 98.dp.toPx() }
+        val mainPx = with(density) { 48.dp.toPx() }
+        val itemPx = with(density) { 54.dp.toPx() }
+        val radiusPx = with(density) { 84.dp.toPx() }
         val marginPx = with(density) { 6.dp.toPx() }
         val x = if (posX < 0f) with(density) { 10.dp.toPx() } else posX
         val y = if (posY < 0f) (heightPx - mainPx) / 2f else posY
@@ -124,7 +124,7 @@ internal fun FloatingKnowledgeBubble(onNavigate: (String) -> Unit) {
                 Column(
                     Modifier
                         .offset { IntOffset(itemX.roundToInt(), itemY.roundToInt()) }
-                        .size(64.dp)
+                        .size(54.dp)
                         .graphicsLayer {
                             scaleX = itemScale
                             scaleY = itemScale
@@ -133,7 +133,7 @@ internal fun FloatingKnowledgeBubble(onNavigate: (String) -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Box(
-                        Modifier.size(52.dp).shadow(10.dp, CircleShape)
+                        Modifier.size(44.dp).shadow(10.dp, CircleShape)
                             .clip(CircleShape).background(Color.White)
                             .border(1.dp, attaBlue.copy(alpha = 0.14f), CircleShape)
                             .clickable(enabled = expanded) {
@@ -141,7 +141,7 @@ internal fun FloatingKnowledgeBubble(onNavigate: (String) -> Unit) {
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        SiteIcon(icon, size = 26.dp, tint = attaBlue,
+                        SiteIcon(icon, size = 22.dp, tint = attaBlue,
                             contentDescription = label)
                     }
                     Text(
@@ -162,7 +162,7 @@ internal fun FloatingKnowledgeBubble(onNavigate: (String) -> Unit) {
         Box(
             Modifier
                 .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
-                .size(58.dp)
+                .size(48.dp)
                 .shadow((8f + 4f * mainProgress).dp, CircleShape)
                 .clip(CircleShape)
                 .background(
@@ -193,7 +193,7 @@ internal fun FloatingKnowledgeBubble(onNavigate: (String) -> Unit) {
             ) {
                 SiteIcon(
                     if (expanded) "x" else "book-open",
-                    size = 28.dp, tint = Color.White,
+                    size = 24.dp, tint = Color.White,
                     contentDescription = if (expanded) "إغلاق" else "الأذكار والأحاديث والقرآن"
                 )
             }

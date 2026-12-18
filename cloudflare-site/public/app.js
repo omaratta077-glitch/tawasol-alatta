@@ -4496,7 +4496,7 @@ $("publishPostBtn").onclick=async()=>{
   if(!text && !postImageData && !postVideoData && !postVideoUrl && !pendingPoll)return alert("اكتب منشورًا أو أضف صورة أو فيديو أو استطلاعًا");
   try{
     const wasScheduled=!!pendingPublishAt;
-    await api("/api/posts",{method:"POST",body:JSON.stringify({token,text,audience:$("postAudience").value,image:postImageData,video:postVideoUrl||postVideoData,...(pendingPoll?{poll:pendingPoll}:{}),...(pendingPublishAt?{publishAt:pendingPublishAt}:{})})});
+    await api("/api/posts",{method:"POST",body:JSON.stringify({token,text,audience:"public",image:postImageData,video:postVideoUrl||postVideoData,...(pendingPoll?{poll:pendingPoll}:{}),...(pendingPublishAt?{publishAt:pendingPublishAt}:{})})});
     $("postText").value="";
     clearPostDraft();
     pendingPoll=null;renderPendingPollPreview();
@@ -6599,7 +6599,7 @@ window.AttaWeb=Object.freeze({
 // زر عائم أزرق على الرئيسية: سحب حر وفتح قوسي مرن متتابع بنفس أرقام التطبيق (طلب عمر 2026-12-18)
 (()=>{const bubble=document.getElementById("attaFloatingBubble"),main=document.getElementById("attaFloatingMain");if(!bubble||!main)return;let startX=0,startY=0,startLeft=0,startTop=0,dragged=false;
 const clampPos=(left,top)=>[Math.min(Math.max(left,6),innerWidth-64),Math.min(Math.max(top,6),innerHeight-64)];
-const placeArc=()=>{const r=bubble.getBoundingClientRect(),cx=r.left+29,cy=r.top+29,base=Math.atan2(innerHeight/2-cy,innerWidth/2-cx);bubble.querySelectorAll(".afb-item").forEach((item,i)=>{const a=base+(i-1)*55*Math.PI/180;let dx=Math.cos(a)*98,dy=Math.sin(a)*98;dx=Math.min(Math.max(cx+dx,38),innerWidth-38)-cx;dy=Math.min(Math.max(cy+dy,38),innerHeight-38)-cy;item.style.setProperty("--afb-x",dx+"px");item.style.setProperty("--afb-y",dy+"px")})};
+const placeArc=()=>{const r=bubble.getBoundingClientRect(),cx=r.left+24,cy=r.top+24,base=Math.atan2(innerHeight/2-cy,innerWidth/2-cx);bubble.querySelectorAll(".afb-item").forEach((item,i)=>{const a=base+(i-1)*55*Math.PI/180;let dx=Math.cos(a)*84,dy=Math.sin(a)*84;dx=Math.min(Math.max(cx+dx,34),innerWidth-34)-cx;dy=Math.min(Math.max(cy+dy,34),innerHeight-34)-cy;item.style.setProperty("--afb-x",dx+"px");item.style.setProperty("--afb-y",dy+"px")})};
 main.addEventListener("pointerdown",e=>{const r=bubble.getBoundingClientRect();startX=e.clientX;startY=e.clientY;startLeft=r.left;startTop=r.top;dragged=false;main.setPointerCapture(e.pointerId)});
 main.addEventListener("pointermove",e=>{if(!e.buttons)return;const dx=e.clientX-startX,dy=e.clientY-startY;if(Math.hypot(dx,dy)>6)dragged=true;if(dragged){bubble.classList.add("afb-dragging");const[left,top]=clampPos(startLeft+dx,startTop+dy);bubble.style.left=left+"px";bubble.style.top=top+"px";bubble.style.transform="none";if(bubble.classList.contains("open"))placeArc()}});
 main.addEventListener("pointerup",()=>bubble.classList.remove("afb-dragging"));
