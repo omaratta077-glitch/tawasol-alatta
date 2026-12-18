@@ -6595,3 +6595,10 @@ window.AttaWeb=Object.freeze({
 
 
 })();
+
+// زر عائم أزرق على طرف الرئيسية: سحب عمودي وفتح متدرج (طلب عمر 2026-12-18)
+(()=>{const bubble=document.getElementById("attaFloatingBubble"),main=document.getElementById("attaFloatingMain");if(!bubble||!main)return;let startY=0,startTop=0,dragged=false;
+main.addEventListener("pointerdown",e=>{startY=e.clientY;startTop=bubble.getBoundingClientRect().top+bubble.offsetHeight/2;dragged=false;main.setPointerCapture(e.pointerId)});
+main.addEventListener("pointermove",e=>{if(!e.buttons)return;const dy=e.clientY-startY;if(Math.abs(dy)>6)dragged=true;if(dragged){const top=Math.min(Math.max(startTop+dy,90),innerHeight-90);bubble.style.top=top+"px"}});
+main.addEventListener("click",()=>{if(dragged){dragged=false;return}const open=bubble.classList.toggle("open");const icon=document.getElementById("attaFloatingIcon");if(icon){icon.dataset.attaIcon=open?"x":"book-open";window.AttaIcons?.hydrate(main)}});
+bubble.querySelectorAll("[data-afb-go]").forEach(btn=>btn.addEventListener("click",()=>{bubble.classList.remove("open");showPage(btn.dataset.afbGo)}));})();
