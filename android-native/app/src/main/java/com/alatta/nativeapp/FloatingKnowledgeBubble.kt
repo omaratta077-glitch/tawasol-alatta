@@ -9,17 +9,19 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -36,9 +38,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -67,6 +72,10 @@ internal fun FloatingKnowledgeBubble(onNavigate: (String) -> Unit) {
         animationSpec = spring(dampingRatio = 0.7f, stiffness = 380f),
         label = "floatingMain"
     )
+    // التطبيق RTL وModifier.offset يعكس الاتجاه الأفقي فيتحرك الزر عكس
+    // الإصبع؛ نثبّت اتجاه هذا الزر LTR ونستخدم absoluteOffset فتطابق
+    // الإحداثيات الفيزيائية حركة الإصبع تمامًا.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val widthPx = with(density) { maxWidth.toPx() }
         val heightPx = with(density) { maxHeight.toPx() }
@@ -78,6 +87,10 @@ internal fun FloatingKnowledgeBubble(onNavigate: (String) -> Unit) {
         val y = if (posY < 0f) (heightPx - mainPx) / 2f else posY
         val curX by rememberUpdatedState(x)
         val curY by rememberUpdatedState(y)
+        LaunchedEffect(widthPx, heightPx) {
+            if (posX >= 0f) posX = posX.coerceIn(marginPx, (widthPx - mainPx - marginPx).coerceAtLeast(marginPx))
+            if (posY >= 0f) posY = posY.coerceIn(marginPx, (heightPx - mainPx - marginPx).coerceAtLeast(marginPx))
+        }
         val cx = x + mainPx / 2f
         val cy = y + mainPx / 2f
         // اتجاه القوس نحو منتصف الشاشة حتى لا تخرج الأيقونات عنها.
@@ -123,7 +136,7 @@ internal fun FloatingKnowledgeBubble(onNavigate: (String) -> Unit) {
                 val labelAlpha = ((p - 0.55f) / 0.45f).coerceIn(0f, 1f)
                 Column(
                     Modifier
-                        .offset { IntOffset(itemX.roundToInt(), itemY.roundToInt()) }
+                        .absoluteOffset { IntOffset(itemX.roundToInt(), itemY.roundToInt()) }
                         .size(54.dp)
                         .graphicsLayer {
                             scaleX = itemScale
@@ -161,7 +174,7 @@ internal fun FloatingKnowledgeBubble(onNavigate: (String) -> Unit) {
         }
         Box(
             Modifier
-                .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
+                .absoluteOffset { IntOffset(x.roundToInt(), y.roundToInt()) }
                 .size(48.dp)
                 .shadow((8f + 4f * mainProgress).dp, CircleShape)
                 .clip(CircleShape)
@@ -171,16 +184,24 @@ internal fun FloatingKnowledgeBubble(onNavigate: (String) -> Unit) {
                     )
                 )
                 .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
-                .pointerInput(widthPx, heightPx) {
-                    detectDragGestures { change, dragAmount ->
-                        change.consume()
-                        posX = (curX + dragAmount.x)
-                            .coerceIn(marginPx, (widthPx - mainPx - marginPx).coerceAtLeast(marginPx))
-                        posY = (curY + dragAmount.y)
-                            .coerceIn(marginPx, (heightPx - mainPx - marginPx).coerceAtLeast(marginPx))
-                    }
+                .pointerInput(Unit) {
+                    detectTapGestures(onTap = { expanded = !expanded })
                 }
-                .clickable { expanded = !expanded },
+                .pointerInput(widthPx, heightPx) {
+                    var startPos = Offset.Zero
+                    var totalDrag = Offset.Zero
+                    detectDragGestures(
+                        onDragStart = { startPos = Offset(curX, curY); totalDrag = Offset.Zero },
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            totalDrag += dragAmount
+                            posX = (startPos.x + totalDrag.x)
+                                .coerceIn(marginPx, (widthPx - mainPx - marginPx).coerceAtLeast(marginPx))
+                            posY = (startPos.y + totalDrag.y)
+                                .coerceIn(marginPx, (heightPx - mainPx - marginPx).coerceAtLeast(marginPx))
+                        }
+                    )
+                },
             contentAlignment = Alignment.Center
         ) {
             Box(
@@ -198,5 +219,6 @@ internal fun FloatingKnowledgeBubble(onNavigate: (String) -> Unit) {
                 )
             }
         }
+    }
     }
 }

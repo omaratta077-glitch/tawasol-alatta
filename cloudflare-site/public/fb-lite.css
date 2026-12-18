@@ -1675,3 +1675,19 @@ html body #appView .fb-lite-shortcuts strong{font-size:16px!important;font-weigh
   body #appView .fb-lite-stories-row{overflow-x:auto!important;overflow-y:hidden!important}
   body #appView img,body #appView video{max-width:100%}
 }
+
+/* الملف الشخصي مثل فيسبوك بالضبط (طلب عمر 2026-12-18): غلاف أزرق
+   متدرج عند غياب صورة، صورة دائرية متداخلة في المنتصف، اسم في
+   المنتصف، أزرار إجراءات بعرض الشاشة، تبويبات بخط سفلي، أصدقاء
+   في شبكة 3 أعمدة، وبطاقات منشورات نظيفة بلا تداخل. */
+body #appView .profile-cover{background:linear-gradient(180deg,#2E8CFF,#1877F2)!important;border-radius:0 0 12px 12px!important}
+body #appView .profile-card-large{background:#fff!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:visible!important}
+body #appView .profile-timeline-tabs{display:flex!important;flex-wrap:nowrap!important;background:#fff!important;border-bottom:1px solid #E4E6EB!important;padding:0 4px!important;overflow-x:auto!important;scrollbar-width:none!important}
+body #appView .profile-timeline-tabs button{flex:1 1 0!important;min-width:0!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;color:#65676B!important;font-size:14px!important;font-weight:600!important;padding:12px 2px!important;white-space:nowrap!important}
+body #appView .profile-timeline-tabs button:first-child{color:#1877F2!important;box-shadow:inset 0 -3px #1877F2!important}
+body #appView .friend-section .people-list{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:12px 9px!important;padding:6px 14px!important}
+body #appView .friend-section .people-list>*{min-width:0!important}
+body #appView .friend-section .people-list img{width:100%!important;aspect-ratio:1!important;object-fit:cover!important;border-radius:10px!important}
+body #appView .profile-post-card{margin:8px 12px!important;border-radius:12px!important;border:1px solid #E4E6EB!important;overflow:hidden!important}
+body #appView .profile-post-text{overflow-wrap:anywhere!important}
+body #appView .profile-post-footer{flex-wrap:wrap!important}

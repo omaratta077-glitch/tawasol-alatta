@@ -4883,7 +4883,7 @@ body #appView .reference-composer-tools>*{min-width:0}
 /* زر عائم أزرق على الرئيسية (طلب عمر 2026-12-18): سحب حر في كل الشاشة،
    والأيقونات تنبثق من مركز الزر في قوس بحركة مرنة متتابعة — نفس أرقام
    التطبيق: تتابع 55ms، تجاوز نابضي خفيف، تكبير وشفافية، تسمية متأخرة. */
-#attaFloatingBubble{position:fixed;left:10px;top:50%;width:58px;height:58px;transform:translateY(-50%);z-index:900;display:none;touch-action:none}
+#attaFloatingBubble{direction:ltr;position:fixed;left:10px;top:50%;width:58px;height:58px;transform:translateY(-50%);z-index:900;display:none;touch-action:none}
 body:has(#appView[data-page="homePage"]:not(.hidden)) #attaFloatingBubble{display:block}
 #attaFloatingBubble .afb-main{width:48px;height:48px;border:1px solid rgba(255,255,255,.35);border-radius:50%;background:linear-gradient(180deg,#2E8CFF,#1877F2);color:#fff;box-shadow:0 4px 14px rgba(24,119,242,.35);cursor:pointer;display:grid;place-items:center;position:relative;z-index:2;transition:box-shadow .35s ease}
 #attaFloatingBubble.open .afb-main{box-shadow:0 8px 22px rgba(24,119,242,.45)}

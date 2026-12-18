@@ -4,7 +4,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -164,26 +163,41 @@ internal fun PublicUserProfile(
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth().background(profilePanel).padding(vertical = 12.dp, horizontal = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // تبويبات بخط سفلي مثل فيسبوك: المختار أزرق وتحته خط.
+                Row(Modifier.fillMaxWidth().background(profilePanel)
+                    .border(0.dp, profileBorder)) {
                     listOf("المنشورات", "حول", "الأصدقاء", "الصور", "الفيديوهات").forEach { option ->
-                        Box(Modifier.clip(RoundedCornerShape(14.dp))
-                            .background(if (filter == option) profileBlue else profileGreyButton)
-                            .clickable { filter = option }.padding(horizontal = 13.dp, vertical = 9.dp)) {
-                            Text(option, fontSize = 12.sp,
-                                color = if (filter == option) Color.White else profileText)
+                        Column(Modifier.weight(1f).clickable { filter = option }
+                            .padding(top = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(option, fontSize = 13.sp,
+                                fontWeight = if (filter == option) FontWeight.Bold else FontWeight.SemiBold,
+                                color = if (filter == option) profileBlue else profileMuted,
+                                maxLines = 1, softWrap = false)
+                            Spacer(Modifier.height(10.dp))
+                            Box(Modifier.fillMaxWidth().height(3.dp)
+                                .background(if (filter == option) profileBlue else Color.Transparent))
                         }
                     }
                 }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(profileBorder))
                 if (friendUsers.isNotEmpty() && filter in listOf("المنشورات", "الأصدقاء")) {
-                    Text(AttaLocale.tr("أصدقاء المستخدم"), color = profileText, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                    Text(AttaLocale.tr("الأصدقاء"), color = profileText, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.fillMaxWidth().background(profilePanel).padding(horizontal = 17.dp, vertical = 6.dp))
-                    LazyRow(Modifier.fillMaxWidth().background(profilePanel).padding(horizontal = 14.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        items(friendUsers.take(30), key = { it.optString("username") }) { friend ->
-                            val friendName = friend.optString("username")
-                            Column(Modifier.width(92.dp).clickable { onOpenFriend(friendName) }) {
-                                ProfileMediaImage(friend.optString("avatar"), "صورة الصديق", Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(12.dp)), profile = true)
-                                Text(friend.optString("fullName").ifBlank { friend.optString("displayName").ifBlank { friendName } }, color = profileText, fontSize = 12.sp, maxLines = 2)
+                    Column(Modifier.fillMaxWidth().background(profilePanel)
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        friendUsers.take(30).chunked(3).forEach { rowFriends ->
+                            Row(Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                rowFriends.forEach { friend ->
+                                    val friendName = friend.optString("username")
+                                    Column(Modifier.weight(1f).clickable { onOpenFriend(friendName) }) {
+                                        ProfileMediaImage(friend.optString("avatar"), "صورة الصديق", Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(10.dp)), profile = true)
+                                        Text(friend.optString("fullName").ifBlank { friend.optString("displayName").ifBlank { friendName } }, color = profileText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                    }
+                                }
+                                repeat(3 - rowFriends.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                     }
@@ -199,7 +213,19 @@ internal fun PublicUserProfile(
                 Column(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 5.dp)
                     .clip(RoundedCornerShape(15.dp)).background(profilePanel)
                     .border(1.dp, profileBorder, RoundedCornerShape(15.dp)).padding(13.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.size(40.dp).clip(CircleShape).background(profileGreyButton),
+                            contentAlignment = Alignment.Center) {
+                            val authorAvatar = media(user.optString("avatar"))
+                            if (authorAvatar.isNotBlank()) ExpandableProfileMedia(authorAvatar, fullName,
+                                Modifier.fillMaxSize(), ContentScale.Crop, profile = true)
+                            else Text(fullName.take(1), color = profileBlue, fontWeight = FontWeight.Bold)
+                        }
+                        Text(fullName, color = profileText, fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         if (postWasEdited(post)) AttaEditedBadge()
                         if (postHiddenByMe(post)) AttaHiddenBadge()
                     }
@@ -211,7 +237,6 @@ internal fun PublicUserProfile(
                         }
                     }
                     MushafPostActions(post.optString("text"))
-                    TextButton(onClick = { onReport("post", post.optString("id")) }) { Text(AttaLocale.tr("إبلاغ عن المنشور أو تعليقاته"), color = profileBlue) }
                     val photo = media(post.optString("image"))
                     val video = media(post.optString("video"))
                     if (photo.isNotBlank()) ExpandableProfileMedia(photo, "صورة المنشور", Modifier.fillMaxWidth()
@@ -223,6 +248,13 @@ internal fun PublicUserProfile(
                         } else TextButton(onClick = { playing = post.optString("id") }) {
                             SiteIcon("play", size = 22.dp, tint = profileBlue)
                             Text(AttaLocale.tr(" تشغيل الفيديو"), color = profileBlue)
+                        }
+                    }
+                    // الإبلاغ أسفل البطاقة صغيرًا، لا فوق المحتوى.
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = { onReport("post", post.optString("id")) }) {
+                            Text(AttaLocale.tr("إبلاغ عن المنشور أو تعليقاته"),
+                                color = profileMuted, fontSize = 12.sp)
                         }
                     }
                 }
@@ -241,7 +273,7 @@ internal fun ProfileTimelineHeader(
     val name = user.optString("fullName").ifBlank { user.optString("displayName").ifBlank { "مستخدم" } }
     val avatar = media(user.optString("avatar")); val cover = media(user.optString("cover"))
     Column(Modifier.fillMaxWidth().background(profilePanel)) {
-        Box(Modifier.fillMaxWidth().height(195.dp).background(profileGreyButton).clip(RoundedCornerShape(0.dp, 0.dp, 14.dp, 14.dp))) {
+        Box(Modifier.fillMaxWidth().height(190.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF2E8CFF), profileBlue))).clip(RoundedCornerShape(0.dp, 0.dp, 14.dp, 14.dp))) {
             if (cover.isNotBlank()) ExpandableProfileMedia(cover, "صورة الغلاف", Modifier.fillMaxSize(), ContentScale.Crop, profile = true)
             onCover?.let { change ->
                 IconButton(onClick = change, modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp).size(36.dp)
@@ -267,6 +299,10 @@ internal fun ProfileTimelineHeader(
             Text(name, color = profileText, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2,
                 overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 modifier = Modifier.fillMaxWidth())
+            if (user.optString("username").isNotBlank()) Text("@" + user.optString("username"),
+                color = profileMuted, fontSize = 13.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 2.dp))
             Text(AttaLocale.tr("$friendCount صديق"), color = profileMuted, fontSize = 13.sp,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))

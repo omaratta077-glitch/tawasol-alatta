@@ -5648,7 +5648,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
             }
             // زر عائم أزرق على طرف الرئيسية: سحب عمودي وفتح متدرج
             // لأيقونات الأذكار والأحاديث والقرآن (طلب عمر 2026-12-18).
-            if (tab == "الرئيسية" && token.isNotBlank() && !youtubePipMode) {
+            if (tab == "الرئيسية" && token.isNotBlank() && !youtubePipMode && profilePeer.isBlank()) {
                 FloatingKnowledgeBubble { destination -> navigate(destination) }
             }
             if (watchRoomActive && token.isNotBlank()) {
