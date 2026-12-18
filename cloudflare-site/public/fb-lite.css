@@ -1627,3 +1627,52 @@ html body #appView .fb-lite-shortcuts .atta-icon,html body #appView .fb-lite-sho
 html body #appView .fb-lite-shortcuts button.fb-menu-card .atta-theme-glyph{
   font-size:32px!important;line-height:1!important}
 html body #appView .fb-lite-shortcuts strong{font-size:16px!important;font-weight:600!important}
+
+/* ---------- إصلاح تخطيط الهاتف (طلب عمر 2026-12-18): لا إزاحة ولا قصّ ----------
+   السبب: قاعدة display:contents قديمة على حاوية المنشئ جعلت قائمة الجمهور
+   وحقل النص عنصرين في صف واحد ففاض الحقل خارج الشاشة، وأدوات المنشئ
+   كانت صفًا قابلًا للتمرير الأفقي فانقصّ آخرها. هذا القسم أخير في آخر
+   ملف محمّل فيحسم التخطيط على الهاتف. */
+@media(max-width:999px){
+  html,body{overflow-x:clip!important;max-width:100%}
+  body #appView{max-width:100vw!important;overflow-x:clip!important;box-sizing:border-box!important}
+  body #appView .premium-header,body #appView .mobile-header,
+  body #appView .reference-header-inner,body #appView .fb-lite-tabs{
+    width:100%!important;max-width:100vw!important;box-sizing:border-box!important}
+  body #appView .fb-lite-tabs{display:flex!important;flex-wrap:nowrap!important}
+  body #appView .fb-lite-tab{flex:1 1 0!important;min-width:0!important}
+  body #appView .reference-composer,body #appView .composer-card,
+  body #appView .reference-post-card,body #appView .post-card{
+    width:auto!important;max-width:100%!important;box-sizing:border-box!important}
+  body #appView .reference-composer-top{
+    display:flex!important;align-items:center!important;gap:10px!important;
+    max-width:100%!important;box-sizing:border-box!important}
+  body #appView .reference-composer-avatar{flex:0 0 40px!important}
+  /* الحاوية عمود حقيقي: الجمهور فوق حقل النص، لا صف يفيض */
+  body #appView .reference-composer-main{
+    display:flex!important;flex-direction:column!important;gap:6px!important;
+    flex:1 1 auto!important;min-width:0!important}
+  body #appView #postAudience{max-width:100%!important;box-sizing:border-box!important}
+  body #appView #postText{width:100%!important;max-width:100%!important;box-sizing:border-box!important}
+  body #appView .composer-photo-btn{flex:0 0 auto!important}
+  body #appView .reference-composer-bottom{
+    display:flex!important;flex-wrap:wrap!important;max-width:100%!important;
+    box-sizing:border-box!important;overflow:visible!important}
+  /* الأدوات الخمس داخل الشاشة دائمًا: شبكة متساوية بلا تمرير ولا قصّ */
+  body #appView .reference-composer-tools{
+    display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;
+    flex:1 1 100%!important;width:100%!important;max-width:100%!important;
+    gap:2px!important;overflow:visible!important;box-sizing:border-box!important}
+  body #appView .reference-tool-btn{
+    min-width:0!important;width:auto!important;padding:8px 1px!important;
+    font-size:12.5px!important;gap:4px!important;white-space:nowrap!important}
+  body #appView .reference-tool-btn span{
+    white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+  body #appView .reference-tool-btn svg,body #appView .reference-tool-btn .atta-icon{
+    width:18px!important;height:18px!important;flex:0 0 18px!important}
+  body #appView .reference-publish-btn{flex:1 1 100%!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important}
+  body #appView .fb-lite-stories,body #appView .fb-lite-stories-row{
+    max-width:100%!important;box-sizing:border-box!important}
+  body #appView .fb-lite-stories-row{overflow-x:auto!important;overflow-y:hidden!important}
+  body #appView img,body #appView video{max-width:100%}
+}
