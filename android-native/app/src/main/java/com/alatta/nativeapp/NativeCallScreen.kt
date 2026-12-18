@@ -57,7 +57,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-private class IncomingCallAlert(private val context: Context) {
+internal class IncomingCallAlert(private val context: Context) {
     private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private var ringtone: Ringtone? = null
     private var vibrator: Vibrator? = null

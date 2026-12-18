@@ -104,6 +104,17 @@ internal object AttaPush {
         if (_endedCallId.value == callId) _endedCallId.value = ""
     }
 
+    /**
+     * تلميح مكالمة واردة والتطبيق مفتوح: الحوار داخل التطبيق هو الواجهة
+     * الوحيدة، فلا يُنشر إشعار نظام heads-up فوقه (ازدواج رآه عمر عند فتح
+     * الشاشة). تراقبه MainActivity وتسلّمه لمسار التحقق/الحوار المعتاد.
+     */
+    private val _incomingHint = MutableStateFlow<PushCall?>(null)
+    val incomingHint: StateFlow<PushCall?> = _incomingHint.asStateFlow()
+    fun clearIncomingHint(callId: String) {
+        if (_incomingHint.value?.callId == callId) _incomingHint.value = null
+    }
+
     // يحمي قراءة/تعديل مجموعات المعرّفات وpending من خيوط Push والواجهة معًا.
     private val callStateLock = Any()
     const val ACTION_OPEN_CALL = "com.alatta.nativeapp.OPEN_CALL"
@@ -112,6 +123,7 @@ internal object AttaPush {
     const val ACTION_VIEW = "view"
     private const val BASE = "https://tawasol-alatta.omaratta077-4fd.workers.dev"
     internal const val CHANNEL = "alatta_incoming_call_v3"
+    internal const val QUIET_CHANNEL = "alatta_incoming_call_quiet_v1"
     private const val CHAT_CHANNEL = "alatta_messages_v1"
     private const val SOCIAL_CHANNEL = "alatta_social_v1"
     const val ACTION_OPEN_NOTIFICATION = "com.alatta.nativeapp.OPEN_NOTIFICATION"
@@ -164,6 +176,15 @@ internal object AttaPush {
             lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
         }
         manager.createNotificationChannel(channel)
+        // قناة حاملة صامتة لخدمة تراكب المكالمة: لا heads-up ولا صوت ولا
+        // اهتزاز ولا ظهور على شاشة القفل؛ البطاقة الكاملة هي الواجهة الوحيدة.
+        manager.createNotificationChannel(NotificationChannel(
+            QUIET_CHANNEL, "مكالمة واردة جارية", NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = "إشعار خدمة صامت أثناء عرض بطاقة المكالمة الواردة"
+            setSound(null, null); enableVibration(false)
+            lockscreenVisibility = android.app.Notification.VISIBILITY_SECRET
+        })
         // تتيح القنوات المخصصة للمستخدم اختيار نغمات منفصلة للرسائل والتنبيهات الاجتماعية.
         manager.createNotificationChannel(NotificationChannel(
             CHAT_CHANNEL, "رسائل AL-ATTA", NotificationManager.IMPORTANCE_HIGH
@@ -586,6 +607,13 @@ internal object AttaPush {
         // الحفظ قبل أي فحص إذن/تفعيل إشعارات: تظهر المكالمة عند فتح التطبيق
         // خلال مهلتها حتى لو الإشعار ممنوع، ولا call-ringing بلا تنبيه فعلي.
         rememberIncoming(context, call)
+        // التطبيق مفتوح: الحوار الداخلي وحده، بلا إشعار نظام فوقه.
+        if (appVisible) {
+            _incomingHint.value = call
+            markCallAlerted(context, call.callId)
+            acknowledgeIncoming(context, call)
+            return true
+        }
         if (!notificationsAllowed(context)) return true
         createChannel(context)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -594,9 +622,14 @@ internal object AttaPush {
         }
         val decision = callAlertDecision(call.callId, alertedCallIds(context), endedCallIds(context), present)
         if (decision == CallAlertDecision.IGNORE || decision == CallAlertDecision.KEEP) return true
-        // Use one incoming-call notification path in the background. Starting a
-        // foreground overlay service also creates a persistent app notification,
-        // duplicates the call UI and may be denied by Android background limits.
+        // واجهة واحدة فقط: مع إذن التراكب تعرض خدمة المقدمة بطاقة المكالمة
+        // الكاملة (ونشاط شاشة القفل عند القفل) وترنّ بنفسها، وإشعارها حامل
+        // صامت منخفض الأولوية لا يظهر heads-up. من غير الإذن يبقى إشعار
+        // النظام وحده هو الواجهة (بأزرار الكرت فقط، بلا إجراءات مكررة).
+        if (decision == CallAlertDecision.RING && CallWindow.enabled(context) && CallWindow.start(context, call)) {
+            markCallAlerted(context, call.callId)
+            return true
+        }
         return postStandardIncoming(context, call, decision)
     }
 

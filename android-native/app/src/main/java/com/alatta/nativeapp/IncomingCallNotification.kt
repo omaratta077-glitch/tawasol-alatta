@@ -10,11 +10,14 @@ import androidx.core.app.NotificationCompat
 /**
  * إشعار مكالمة واردة بهوية الكرت الموحّدة الأسود/الذهبي: حرف المتصل في دائرة
  * بإطار ذهبي (وشعار صغير)، اسم كبير، نوع المكالمة بأيقونة، وزرا رد/رفض
- * متساويان بارتفاع 52dp في التخطيط الموسّع، إضافة إلى إجراءات قياسية
- * addAction رد/رفض ليتعرف عليها النظام وقارئات الشاشة.
+ * متساويان بارتفاع 52dp في التخطيط الموسّع. لا إجراءات addAction إضافية:
+ * كانت تظهر زرارَي رد/رفض ثانيين تحت الكرت في درج الإشعارات (ازدواج رآه عمر).
+ * [quiet] لخدمة التراكب: إشعار حامل صامت منخفض الأولوية لا يظهر heads-up ولا
+ * على شاشة القفل، لأن بطاقة المكالمة الكاملة هي الواجهة الوحيدة والرنين
+ * تشغّله الخدمة نفسها؛ الإشعار لازم تقنيًا فقط لخدمة المقدمة.
  */
 internal fun incomingCallNotification(context: Context, call: PushCall, view: PendingIntent,
-    accept: PendingIntent, reject: PendingIntent, silent: Boolean): Notification {
+    accept: PendingIntent, reject: PendingIntent, silent: Boolean, quiet: Boolean = false): Notification {
     val name = call.displayName.ifBlank { "مستخدم" }
     val kind = if (call.type == "video") "مكالمة فيديو واردة" else "مكالمة صوتية واردة"
     fun layout(resource: Int) = RemoteViews(context.packageName, resource).apply {
@@ -36,6 +39,15 @@ internal fun incomingCallNotification(context: Context, call: PushCall, view: Pe
             setOnClickPendingIntent(R.id.call_reject, reject)
         }
     }
+    if (quiet) return NotificationCompat.Builder(context, AttaPush.QUIET_CHANNEL)
+        .setSmallIcon(R.drawable.atta_notification_icon)
+        .setColor(0xFF1877F2.toInt())
+        .setContentTitle(name).setContentText(kind)
+        .setSilent(true).setOnlyAlertOnce(true).setShowWhen(false)
+        .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+        .setCategory(NotificationCompat.CATEGORY_CALL).setPriority(NotificationCompat.PRIORITY_LOW)
+        .setVisibility(NotificationCompat.VISIBILITY_SECRET).setOngoing(true)
+        .setContentIntent(view).setTimeoutAfter(remainingIncomingCallMillis(call.createdAt).coerceAtLeast(1L)).build()
     return NotificationCompat.Builder(context, AttaPush.CHANNEL)
         .setSmallIcon(R.drawable.atta_notification_icon)
         // تتضمن التخطيطات المخصصة حرف المتصل/الشعار بالفعل؛ لذا ستكرر الأيقونة الكبيرة الشعار.
@@ -47,8 +59,6 @@ internal fun incomingCallNotification(context: Context, call: PushCall, view: Pe
         .setCustomHeadsUpContentView(layout(R.layout.atta_call_expanded))
         .setFullScreenIntent(view, true)
         .setStyle(NotificationCompat.DecoratedCustomViewStyle())
-        .addAction(R.drawable.atta_ic_phone, "رد", accept)
-        .addAction(R.drawable.atta_ic_phone_off, "رفض", reject)
         .setSilent(silent).setOnlyAlertOnce(true).setShowWhen(false)
         .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
         .setCategory(NotificationCompat.CATEGORY_CALL).setPriority(NotificationCompat.PRIORITY_MAX)

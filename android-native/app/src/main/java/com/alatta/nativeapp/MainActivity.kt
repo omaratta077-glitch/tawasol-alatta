@@ -2217,6 +2217,16 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
         }
     }
 
+    // مكالمة واردة والتطبيق مفتوح: تسليم التلميح لمسار الحوار الداخلي
+    // وحده، من غير إشعار نظام heads-up فوق الحوار.
+    LaunchedEffect(Unit) {
+        AttaPush.incomingHint.collect { hint ->
+            if (hint != null) {
+                activity?.let { if (it.incomingPush == null) it.incomingPush = hint }
+                AttaPush.clearIncomingHint(hint.callId)
+            }
+        }
+    }
     DisposableEffect(token, myUsername) {
         val owner = ctx as ComponentActivity
         var overlayAllowed = CallWindow.enabled(ctx)
@@ -2241,18 +2251,9 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
             } else AttaPush.register(ctx.applicationContext, token, myUsername)
         }
     }
-    // أندرويد 14+: إذن الشاشة الكاملة للمكالمات لا يُمنح تلقائيًا، وبدونه
-    // قد يرنّ الإشعار دون ظهور كرت الرد/الرفض على القفل. نبّه مرة واحدة.
-    var fullScreenHintShown by remember { mutableStateOf(false) }
-    LaunchedEffect(token, myUsername) {
-        if (!fullScreenHintShown && token.isNotBlank() && myUsername.isNotBlank() &&
-            android.os.Build.VERSION.SDK_INT >= 34 &&
-            !(ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager)
-                .canUseFullScreenIntent()) {
-            fullScreenHintShown = true
-            featureMessage = "عشان كرت المكالمة يظهر على شاشة القفل ويرن في الخلفية: افتح القائمة ثم «إظهار المكالمات والأذان على شاشة القفل» واسمح لـ AL-ATTA، وخلّي إشعارات التطبيق مسموحة وغير مقيدة بالبطارية."
-        }
-    }
+    // لا تنبيه تلقائي عند فتح التطبيق عن إذن الشاشة الكاملة (طلب عمر:
+    // نافذة «معلومة» كانت تظهر أول ما يفتح الشاشة). خيار القائمة «إظهار
+    // المكالمات والأذان على شاشة القفل» باقٍ ويعمل يدويًا عند الضغط عليه.
     LaunchedEffect(token) {
         if (token.isNotBlank()) {
             // احفظ الموافقة محليًا أيضًا: canNotify() تشترطها قبل تسجيل

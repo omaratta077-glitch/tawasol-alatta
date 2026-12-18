@@ -125,6 +125,7 @@ class IncomingCallOverlayService : Service() {
     private var card: View? = null
     @Volatile private var call: PushCall? = null
     private var lockScreenShown = false
+    private var alert: IncomingCallAlert? = null
     private val refresh = object : Runnable {
         override fun run() {
             val invitation = call ?: return
@@ -176,9 +177,11 @@ class IncomingCallOverlayService : Service() {
         val accept = PendingIntent.getActivity(this, code + 1, AttaPush.intentFor(this, invitation, AttaPush.ACTION_ACCEPT), pendingFlags)
         val reject = PendingIntent.getBroadcast(this, code + 2, AttaPush.intentFor(this, invitation, "reject")
             .setClass(this, AttaCallRejectReceiver::class.java).setAction(AttaPush.ACTION_REJECT), pendingFlags)
-        val notice = incomingCallNotification(this, invitation, view, accept, reject, false).apply {
-            this.flags = this.flags or Notification.FLAG_INSISTENT
-        }
+        // إشعار حامل صامت فقط: البطاقة الكاملة هي الواجهة الوحيدة، فلا
+        // heads-up فوقها ولا أزرار مكررة؛ الرنين تشغّله الخدمة نفسها.
+        AttaPush.createChannel(this)
+        val notice = incomingCallNotification(this, invitation, view, accept, reject,
+            silent = true, quiet = true)
         try {
             if (Build.VERSION.SDK_INT >= 34) startForeground(8162, notice, ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE)
             else startForeground(8162, notice)
@@ -187,6 +190,7 @@ class IncomingCallOverlayService : Service() {
             AttaPush.postStandardIncoming(this, invitation)
             stopSelf(); return START_NOT_STICKY
         }
+        alert?.stop(); alert = IncomingCallAlert(applicationContext).also { it.start() }
         AttaPush.acknowledgeIncoming(this, invitation)
         handler.removeCallbacks(refresh); handler.post(refresh)
         handler.removeCallbacks(expire)
@@ -210,7 +214,7 @@ class IncomingCallOverlayService : Service() {
     }
     private fun removeCard() { card?.let { runCatching { (getSystemService(WINDOW_SERVICE) as WindowManager).removeViewImmediate(it) } }; card = null }
     override fun onTimeout(startId: Int) { call?.let { AttaPush.dismiss(this, it.callId) }; stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
-    override fun onDestroy() { handler.removeCallbacksAndMessages(null); removeCard(); if (current === this) current = null; super.onDestroy() }
+    override fun onDestroy() { handler.removeCallbacksAndMessages(null); alert?.stop(); alert = null; removeCard(); if (current === this) current = null; super.onDestroy() }
 }
 
 /** بطاقة عامة لشاشة القفل؛ ويبدأ الرد مسار المكالمة المعتاد داخل التطبيق المصادق عليه. */
