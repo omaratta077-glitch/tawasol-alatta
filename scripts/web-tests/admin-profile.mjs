@@ -35,8 +35,8 @@ assert.equal(d.getElementById('friendActionBtn').classList.contains('hidden'),tr
 assert.equal(d.getElementById('messageProfileBtn').classList.contains('hidden'),true,'no chat button for nonfriends');
 assert.equal(d.querySelectorAll('.profile-timeline-tabs button').length,5);
 d.querySelector('[data-profile-section="friendsSection"]').click();assert.equal(d.getElementById('friendsSection').dataset.scrolled,'true');
-const promise=w.__ui.adminSecret(),dialog=d.querySelector('dialog');assert.equal(dialog.querySelector('input').type,'password');
-dialog.querySelector('input').value='disposable-test-secret';dialog.querySelector('form').dispatchEvent(new w.Event('submit',{cancelable:true}));assert.equal(await promise,'disposable-test-secret');assert.equal(d.querySelector('dialog'),null);
+const promise=w.__ui.adminSecret(),dialog=d.querySelector('dialog.admin-secret-dialog');assert.equal(dialog.querySelector('input').type,'password');
+dialog.querySelector('input').value='disposable-test-secret';dialog.querySelector('form').dispatchEvent(new w.Event('submit',{cancelable:true}));assert.equal(await promise,'disposable-test-secret');assert.equal(d.querySelector('dialog.admin-secret-dialog'),null);
 w.__ui.setRole('moderator');await w.__ui.loadAdminDashboard();
 assert.ok(d.querySelector('[data-owner-only]').classList.contains('hidden'));assert.ok(!d.getElementById('adminUsersList').innerHTML.includes('delete_user'));
 assert.equal(d.getElementById('adminUsersList').querySelectorAll('img[onerror]').length,0,'account names are escaped');

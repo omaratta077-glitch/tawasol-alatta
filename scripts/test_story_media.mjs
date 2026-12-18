@@ -11,7 +11,7 @@ const token=await room.createSession('alice');
 async function post(body){const response=await room.api(new Request('https://test/api/stories',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}));return {status:response.status,body:await response.json()};}
 assert.equal((await post({text:'unauthorized'})).status,401);
 assert.equal((await post({token})).status,400);
-for(const content of [{text:'text only'},{media:'/media/photo.webp',mediaType:'image'},{media:'/media/movie.webm',mediaType:'video',text:'caption'}]){
+for(const content of [{text:'text only'},{media:'/media/image/photo.webp',mediaType:'image'},{media:'/media/video/movie.webm',mediaType:'video',text:'caption'}]){
  const result=await post({token,...content});assert.equal(result.status,200);
  const stored=data.get('story:'+result.body.story.id);
  assert.equal(stored.author,'alice');assert.equal(stored.media,content.media||'');assert.equal(stored.mediaType,content.mediaType||'');

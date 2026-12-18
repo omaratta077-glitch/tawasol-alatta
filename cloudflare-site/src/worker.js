@@ -1275,6 +1275,7 @@ export class SignalingRoom extends DurableObject {
     this.postEditRates=new Map();
     this.scheduledPublishPromise=null;
     this.watchLock=Promise.resolve();
+    this.writes=new Map();
   }
 
   trackOperation(fn){
@@ -1307,7 +1308,7 @@ export class SignalingRoom extends DurableObject {
       const entry=[...pending][0];if(!entry)return;
       const [key,job]=entry;
       const post=await this.ctx.storage.get(`post:${job.postId}`);
-      if(!post || post.archived || !await this.canSeeContent(post.author,post.author)){
+      if(!post || post.archived || !await this.canSeePost(post.author,post)){
         await this.ctx.storage.delete(key);
       }else{
         // احفظ مؤشرًا: لا ينتظر النشر اكتمال جميع الحسابات أو إشعارات الأجهزة.
@@ -1315,7 +1316,7 @@ export class SignalingRoom extends DurableObject {
         for(const [userKey,user] of page){
           const to=user.username;
           if(!to || to===post.author || user.banned || user.disabled || Number(user.createdAt||0)>post.createdAt ||
-            !await this.canSeeContent(to,post.author))continue;
+            !await this.canSeePost(to,post))continue;
           // الكتم يوقف إشعارات منشورات المكتوم، من دون حجب بروفايله الصريح.
           if((await this.mutedUsers(to)).includes(post.author))continue;
           const id=`new-post:${post.id}:${to}`;
@@ -1451,9 +1452,11 @@ export class SignalingRoom extends DurableObject {
   // anyone in `exclude` (they already get a more specific notification).
   // `alreadyNotified` names stay in the returned list but are not re-notified
   // (post edits). Returns the validated mention usernames for storage/view.
-  async notifyMentions({from,text,postId,commentId=null,postAuthor=null,exclude=[],alreadyNotified=[]}){
+  async notifyMentions({from,text,postId,commentId=null,postAuthor=null,audience=null,exclude=[],alreadyNotified=[]}){
     const mentions=[];
+    const scoped=audience?{author:postAuthor,audience}:await this.ctx.storage.get("post:"+postId);
     for(const name of parseMentions(text)){
+      if(scoped&&!await this.canSeePost(name,scoped))continue;
       if(mentions.length>=5)break;
       if(name===from || exclude.includes(name))continue;
       const target=await this.user(name);
@@ -1499,7 +1502,7 @@ export class SignalingRoom extends DurableObject {
       const collectionId=map[id];
       if(!collectionId || !counts.has(collectionId))continue;
       const post=await this.ctx.storage.get(`post:${id}`);
-      if(!post || post.archived || !await this.canSeeContent(username,post.author))continue;
+      if(!post || post.archived || !await this.canSeePost(username,post))continue;
       counts.set(collectionId,counts.get(collectionId)+1);
     }
     return collections.map(c=>({...c,count:counts.get(c.id)||0}));
@@ -1560,8 +1563,7 @@ export class SignalingRoom extends DurableObject {
           const post={...stored,createdAt:now};
           delete post.publishAt;delete post.scheduled;
           await this.ctx.storage.put(`post:${entry.id}`,post);
-          const ids=await this.ctx.storage.get("postIds")||[];
-          if(!ids.includes(entry.id)){ids.push(entry.id);await this.ctx.storage.put("postIds",ids.slice(-500));}
+          await this.updateIndex([entry.id]);
           await this.enqueuePostNotifications(post);
           if(cleanMentions(post.mentions).length)
             await this.notifyMentions({from:post.author,
@@ -1580,7 +1582,7 @@ export class SignalingRoom extends DurableObject {
   }
 
   async visiblePost(post,viewer,depth=0){
-    if(!post || !await this.canSeeContent(viewer,post.author))return null;
+    if(!post || !await this.canSeePost(viewer,post))return null;
     const out={...post,likes:[],comments:[],reactions:{}};
     // الاستطلاع الداخلي يحمل أسماء المصوتين؛ لا يخرج إلا ملخصه الآمن.
     const summary=this.pollSummary(post,viewer);
@@ -1685,11 +1687,12 @@ export class SignalingRoom extends DurableObject {
       allowFriendRequests:u.allowFriendRequests!==false,
       bio:u.bio||"",
       cover:u.cover||"",
+      verified:!!u.verified,
       accountPrivate:!!u.accountPrivate,
       accountHidden:!!u.accountHidden,
       avatar:u.avatar||"",
-      isOnline:!!this.findUser(username),
-      lastSeen:Number(await this.ctx.storage.get(`lastSeen:${username}`))||0
+      isOnline:!u.hidePresence&&!!this.findUser(username),
+      lastSeen:u.hidePresence?0:Number(await this.ctx.storage.get(`lastSeen:${username}`))||0
     };
   }
 
@@ -1744,6 +1747,90 @@ export class SignalingRoom extends DurableObject {
     return (await this.friends(a)).includes(b) && (await this.friends(b)).includes(a);
   }
 
+  async community(body){
+    const auth=await this.session(body.token);
+    if(!auth)return j({ok:false,error:"الجلسة منتهية"},401);
+    const name=auth.username,me=await this.user(name),store=this.ctx.storage;
+    const denied=()=>j({ok:false,error:"غير مسموح بهذا الإجراء"},403);
+    const action=String(body.action||""),id=String(body.id||"");
+    const text=String(body.text||"").trim().slice(0,1600);
+    const pageIds=await store.get("channelIds")||[];
+    if(action==="page-create"){
+      if(me.accountHidden||!text||text.length>60)return denied();
+      let count=0;
+      for(const key of pageIds)if((await store.get("channel:"+key))?.owner===name)count++;
+      if(count>=5)return j({ok:false,error:"الحد الأقصى خمس صفحات"},400);
+      const uid=crypto.randomUUID();
+      await store.put("channel:"+uid,{id:uid,name:text,owner:name,kind:body.kind==="business"?"business":"personal",followers:[],entries:[]});
+      await store.put("channelIds",[...pageIds,uid]);return j({ok:true,id:uid});
+    }
+    if(action==="directory"){
+      const pages=[],groups=[];
+      for(const key of [...pageIds].reverse()){
+        const p=await store.get("channel:"+key);
+        if(!p||!await this.canSeeContent(name,p.owner))continue;
+        pages.push({id:key,name:p.name,kind:p.kind,owner:p.owner,count:p.followers.length,following:p.followers.includes(name),entries:p.entries.length});
+      }
+      for(const key of await store.get("groupIds")||[]){
+        const g=await store.get("group:"+key);
+        if(!g?.createdBy||!await this.canViewProfile(name,g.createdBy))continue;
+        const member=g.members.includes(name),admin=g.createdBy===name||g.admins?.includes(name);
+        if(!member&&!g.discoverable)continue;
+        groups.push({id:key,name:g.name,member,discoverable:!!g.discoverable,owner:g.createdBy===name,admin:!!admin,
+          pending:!!g.requests?.includes(name),requests:admin?(g.requests||[]):[],members:admin?g.members:[],admins:admin?(g.admins||[]):[]});
+      }
+      return j({ok:true,pages,groups});
+    }
+    if(!/^[a-f0-9-]{36}$/i.test(id))return denied();
+    if(action.startsWith("page-")){
+      const key="channel:"+id,p=await store.get(key);
+      if(!p||!await this.canSeeContent(name,p.owner))return denied();
+      const owner=name===p.owner;
+      if(action==="page-read")return j({ok:true,entries:p.entries});
+      if(action==="page-follow"&&!owner){
+        p.followers=p.followers.filter(x=>x!==name);
+        if(body.follow===true)p.followers.push(name);
+      }else if(action==="page-write"&&owner&&text){
+        p.entries.unshift({id:crypto.randomUUID(),text,at:Date.now()});
+        if(p.entries.length>100)return j({ok:false,error:"احذف منشورًا قبل إضافة المزيد"},409);
+      }else if(action==="page-remove"&&owner)p.entries=p.entries.filter(entry=>entry.id!==body.entry);
+      else if(action==="page-delete"&&owner){
+        await store.delete(key);await store.put("channelIds",pageIds.filter(x=>x!==id));return j({ok:true});
+      }else return denied();
+      await store.put(key,p);return j({ok:true});
+    }
+    const key="group:"+id,g=await store.get(key);
+    if(!g?.createdBy||!await this.canViewProfile(name,g.createdBy))return denied();
+    const target=String(body.target||"");
+    g.admins??=[];g.requests??=[];
+    const owner=name===g.createdBy,admin=owner||g.admins.includes(name);
+    if(action==="discover"&&owner&&!me.accountHidden)g.discoverable=body.enabled===true;
+    else if(action==="join"&&g.discoverable&&!g.members.includes(name)&&!me.accountHidden){
+      if(!g.requests.includes(name)&&g.requests.length<100)g.requests.push(name);
+    }else if(action==="leave"&&!owner){
+      g.members=g.members.filter(x=>x!==name);g.admins=g.admins.filter(x=>x!==name);g.requests=g.requests.filter(x=>x!==name);
+    }else if(action==="role"&&owner&&g.members.includes(target)&&target!==name){
+      g.admins=g.admins.filter(x=>x!==target);if(body.enabled===true)g.admins.push(target);
+    }else if(admin&&["approve","deny"].includes(action)&&g.requests.includes(target)){
+      if(action==="approve"){
+        const u=await this.user(target);
+        if(!u||u.disabled||u.banned||u.accountHidden||g.members.length>=100)return denied();
+        for(const member of g.members){
+          if(await this.isBlockedBetween(target,member)||((await this.user(member))?.accountHidden&&!await this.canCommunicate(target,member)))return denied();
+        }
+        if(!g.members.includes(target))g.members.push(target);
+      }
+      g.requests=g.requests.filter(x=>x!==target);
+    }else return denied();
+    await store.put(key,g);return j({ok:true});
+  }
+  async canSeePost(viewer,post){
+    if(!post||!await this.canSeeContent(viewer,post.author))return false;
+    if(viewer===post.author)return true;
+    if(post.audience==="onlyMe")return false;
+    if(post.audience==="friends")return this.canCommunicate(viewer,post.author);
+    return true;
+  }
   async canSeeContent(viewer,author){
     if(!author)return false;
     if(await this.isBlockedBetween(viewer,author))return false;
@@ -1779,10 +1866,26 @@ export class SignalingRoom extends DurableObject {
     }
   }
 
-  async createSession(username){
+  async loginResult(user,request){
+    if(!user?.twoStep){
+      const token=await this.createSession(user.username,request);
+      return j({ok:true,token,user:await this.publicUser(user.username)});
+    }
+    if(!user.emailVerified||!user.email)return j({ok:false,error:"البريد غير مؤكد"},403);
+    const key="login-code:"+user.username;
+    const previous=await this.ctx.storage.get(key);
+    if(previous?.sent>Date.now()-60000)return j({ok:false,error:"انتظر دقيقة قبل طلب رمز جديد"},429);
+    const challenge=crypto.randomUUID(),code=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,"0");
+    const challengeHash=await hashPassword("login:"+challenge+":"+code);
+    await this.ctx.storage.put(key,{challenge,challengeHash,sent:Date.now(),attempts:0,version:user.authVersion||0,email:user.email});
+    try{await this.sendVerificationEmail(user.email,code);}
+    catch{return j({ok:false,error:"تعذر إرسال رمز الدخول، أعد المحاولة بعد دقيقة"},503);}
+    return j({ok:true,challenge,username:user.username,delivery:this.maskEmail(user.email)});
+  }
+  async createSession(username,request){
     const token=crypto.randomUUID()+crypto.randomUUID();
     const user=await this.user(username);
-    await this.ctx.storage.put(`session:${token}`,{username,createdAt:Date.now(),authVersion:Number(user?.authVersion||0),moderationVersion:Number(user?.moderationVersion||0)});
+    await this.ctx.storage.put(`session:${token}`,{username,id:crypto.randomUUID(),device:String(request?.headers?.get("user-agent")||"").slice(0,120),createdAt:Date.now(),authVersion:Number(user?.authVersion||0),moderationVersion:Number(user?.moderationVersion||0)});
     return token;
   }
 
@@ -2357,10 +2460,12 @@ export class SignalingRoom extends DurableObject {
       if(timestamp>0 && timestamp<=now){const day=byDay.get(dayKey(timestamp));if(day)day[field]++;}
     }
     const enabled=users.filter(u=>!u.banned && !u.disabled);
+    const activity=await this.allRecords("lastSeen:");
+    const seen24h=activity.filter(time=>Number(time)>=now-86400000).length;
     const reports=await this.ctx.storage.get("reports")||[];
     const deletion=await this.ctx.storage.get("admin-delete:job");
     return {timezone:"Asia/Riyadh",generatedAt:now,daily,counts:{
-      users:users.length,posts:posts.length,active:enabled.length,
+      users:users.length,posts:posts.length,active:enabled.length,seen24h,
       banned:users.filter(u=>u.banned).length,disabled:users.filter(u=>u.disabled).length,
       online:enabled.filter(u=>!!this.findUser(u.username)).length,
       archivedPosts:posts.filter(p=>p.archived).length,reports:reports.filter(r=>!r.resolved).length,
@@ -2436,11 +2541,12 @@ export class SignalingRoom extends DurableObject {
           if(key===`user:${target}` || ownPrefixes.some(p=>key===`${p}:${target}`) ||
             key===`verify-email-rate:${job.email}` || key===resetRateKey ||
             key.startsWith("login-fail:") && [target,job.email,job.phone].filter(Boolean).includes(key.slice(11)) ||
-            key.startsWith("session:") && value?.username===target ||
+            key==="login-code:"+target || key.startsWith("session:") && value?.username===target ||
             key.startsWith("google-account:") && value===target || ["fcmOwner:","hmsOwner:"].some(p=>key.startsWith(p)) && value===target ||
             key.startsWith("pending-registration:") && (value?.registration?.username===target || value?.registration?.email===job.email) ||
             key.startsWith("reset:") && value?.username===target ||
             (key.startsWith("messages:") && key.slice(9).split(":").includes(target) ||
+            (["history","historySeq"].includes(key.split(":")[0]) && key.split(":").slice(1,3).includes(target)) ||
             key.startsWith("chat-view:") && key.slice(10).split(":").includes(target))){
             await remove(key);continue;
           }
@@ -2453,9 +2559,15 @@ export class SignalingRoom extends DurableObject {
             next={...value,likes:(value.likes||[]).filter(x=>x!==target),reactions:Object.fromEntries(Object.entries(value.reactions||{}).map(([k,v])=>[k,Array.isArray(v)?v.filter(x=>x!==target):v])),
               comments:(value.comments||[]).filter(c=>c.author!==target).map(c=>({...c,replies:(c.replies||[]).filter(r=>r.author!==target)}))};
             if(posts.has(next.sharedPostId)){delete next.sharedPostId;delete next.sharedFrom;delete next.sharedPost;}
-          }else if(key.startsWith("story:") && value.author===target){await remove(key);continue;}
-          else if(key.startsWith("group:")){
-            next={...value,members:(value.members||[]).filter(x=>x!==target)};
+          }else if(key.startsWith("story:")){
+            if(value.author===target){await remove(key);continue;}
+            if(value.viewers)next={...value,viewers:value.viewers.filter(x=>x!==target)};
+          }
+          else if(key.startsWith("channel:")){
+            if(value.owner===target){await remove(key);continue;}
+            next={...value,followers:value.followers.filter(x=>x!==target)};
+          }else if(key.startsWith("group:")){
+            next={...value,members:(value.members||[]).filter(x=>x!==target),requests:(value.requests||[]).filter(x=>x!==target),admins:(value.admins||[]).filter(x=>x!==target)};
             if(next.createdBy===target)next.createdBy="";
             if(next.owner===target)next.owner="";
           }else if(key.startsWith("messages:"))next=(value||[]).filter(m=>m.from!==target && m.to!==target);
@@ -3103,10 +3215,67 @@ export class SignalingRoom extends DurableObject {
       }
       const googleUser=await this.user(username);
       if(googleUser?.banned || googleUser?.disabled)return j({ok:false,error:"تم إيقاف هذا الحساب بواسطة الإدارة"},403);
-      const token=await this.createSession(username);
-      return j({ok:true,token,user:await this.publicUser(username)});
+      return this.loginResult(googleUser,request);
     }
 
+    if(url.pathname==="/api/login-confirm"&&request.method==="POST"){
+      const username=String(body.username||"").toLowerCase(),code=String(body.code||"");
+      if(!/^[0-9]{6}$/.test(code)||typeof body.challenge!=="string")return j({ok:false,error:"أدخل ستة أرقام"},400);
+      const key="login-code:"+username,hash=await hashPassword("login:"+body.challenge+":"+code);
+      const consume=async store=>{
+        const state=await store.get(key);
+        if(!state||state.challenge!==body.challenge||state.attempts>=5||state.sent<Date.now()-300000)return null;
+        if(hash!==state.challengeHash){state.attempts++;await store.put(key,state);return null;}
+        await store.delete(key);return state;
+      };
+      const store=this.ctx.storage;
+      const proof=store.transaction?await store.transaction(consume):await consume(store);
+      const user=proof?await this.user(username):null;
+      if(!user||!user.twoStep||user.disabled||user.banned||proof.version!==(user.authVersion||0)||proof.email!==user.email)
+        return j({ok:false,error:"الرمز غير صحيح أو انتهت صلاحيته"},401);
+      const token=await this.createSession(username,request);
+      return j({ok:true,token,user:await this.publicUser(username)});
+    }
+    if(url.pathname==="/api/my-security"&&request.method==="POST"){
+      const s=await this.session(body.token);
+      if(!s)return j({ok:false},401);
+      const u=await this.user(s.username),key="user:"+s.username;
+      if(body.action==="twoStep"){
+        if(!u.emailVerified||!u.email||!u.passwordHash||!await passwordMatches(String(body.password||""),u.passwordHash))
+          return j({ok:false,error:"تأكد من كلمة المرور وتوثيق البريد"},403);
+        const latest=await this.ctx.storage.get(key);
+        if(latest.passwordHash!==u.passwordHash||latest.email!==u.email)return j({ok:false},409);
+        latest.twoStep=body.enabled===true;
+        await this.ctx.storage.put(key,latest);await this.ctx.storage.delete("login-code:"+s.username);
+        return j({ok:true});
+      }
+      if(body.action==="privacy"){
+        const latest=await this.ctx.storage.get(key);
+        latest.hidePresence=body.hidePresence===true;
+        latest.disableReads=body.disableReads===true;
+        await this.ctx.storage.put(key,latest);
+        await this.broadcastUsers();return j({ok:true});
+      }
+      const devices=[];
+      let cursor;
+      do{
+        const page=await this.ctx.storage.list({prefix:"session:",limit:100,...(cursor?{startAfter:cursor}:{})});
+        for(const [k,v] of page){
+          if(v.username!==s.username||Date.now()-v.createdAt>2592000000||Number(v.authVersion||0)!==Number(u.authVersion||0)||Number(v.moderationVersion||0)!==Number(u.moderationVersion||0))continue;
+          const current=k==="session:"+body.token;
+          if(body.action==="revoke"&&!current&&(body.id==="others"||v.id&&v.id===body.id)){
+            await this.ctx.storage.delete(k);
+            for(const socket of this.findUsers(s.username))if("session:"+this.meta(socket).token===k){
+              this.send(socket,{type:"account-reset"});try{socket.close(1000,"revoked")}catch{}
+            }
+            continue;
+          }
+          devices.push({id:v.id||"",device:v.device||"جهاز سابق",createdAt:v.createdAt,current});
+        }
+        cursor=page.size===100?[...page.keys()].at(-1):null;
+      }while(cursor);
+      return j({ok:true,devices,twoStep:!!u.twoStep,hidePresence:!!u.hidePresence,disableReads:!!u.disableReads});
+    }
     if(url.pathname==="/api/login" && request.method==="POST"){
       const username=String(body.username||"").trim().toLowerCase();
       const password=String(body.password||"");
@@ -3139,8 +3308,7 @@ export class SignalingRoom extends DurableObject {
         u.passwordHash=await securePassword(password);
         await this.ctx.storage.put(`user:${u.username}`,u);
       }
-      const token=await this.createSession(u.username);
-      return j({ok:true,token,user:await this.publicUser(u.username)});
+      return this.loginResult(u,request);
     }
 
     if(url.pathname==="/api/change-password" && request.method==="POST"){
@@ -3236,9 +3404,7 @@ export class SignalingRoom extends DurableObject {
         comments:[]
       };
       await this.ctx.storage.put(`post:${id}`,post);
-      const ids=await this.ctx.storage.get("postIds")||[];
-      ids.push(id);
-      await this.ctx.storage.put("postIds",ids.slice(-500));
+      await this.updateIndex([id]);
       await this.enqueuePostNotifications(post);
 
       return j({ok:true,user:await this.publicUser(u.username),postId:id,post:await this.visiblePost(post,u.username)});
@@ -3285,21 +3451,20 @@ export class SignalingRoom extends DurableObject {
       if(coverChanged)mediaPosts.push({text:"قام بتحديث صورة الغلاف.",image:u.cover,kind:"profile_cover"});
       const createdProfilePostIds=[];
       if(mediaPosts.length){
-        const ids=await this.ctx.storage.get("postIds")||[];
         for(const item of mediaPosts){
           const id=crypto.randomUUID();
           const post={id,author:u.username,text:item.text,image:item.image,profileMediaKind:item.kind,createdAt:Date.now(),likes:[],comments:[]};
           await this.ctx.storage.put(`post:${id}`,post);
-          ids.push(id);
           createdProfilePostIds.push(id);
           await this.enqueuePostNotifications(post);
         }
-        await this.ctx.storage.put("postIds",ids.slice(-500));
+        await this.updateIndex(createdProfilePostIds);
       }
 
       return j({ok:true,user:await this.publicUser(u.username),createdProfilePosts:mediaPosts.length,createdProfilePostIds});
     }
 
+    if(url.pathname==="/api/community"&&request.method==="POST")return this.community(body);
     if(url.pathname==="/api/groups" && request.method==="POST"){
       const s=await this.session(String(body.token||""));
       if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
@@ -3324,6 +3489,7 @@ export class SignalingRoom extends DurableObject {
         }
       }
       const id=crypto.randomUUID();
+      if(members.length>100)return j({ok:false,error:"الحد الأقصى 100 عضو"},400);
       const group={id,name,members,createdBy:s.username,createdAt:Date.now()};
       await this.ctx.storage.put(`group:${id}`,group);
 
@@ -3348,7 +3514,7 @@ export class SignalingRoom extends DurableObject {
             const u=await this.user(member);
             if(u && (!u.accountHidden || member===s.username || await this.canCommunicate(s.username,member)))visibleMembers.push(member);
           }
-          const visibleGroup={...g,members:visibleMembers};
+          const visibleGroup={...g,members:visibleMembers};delete visibleGroup.requests;delete visibleGroup.admins;
           if(g.createdBy && !await this.canViewProfile(s.username,g.createdBy))delete visibleGroup.createdBy;
           groups.push(visibleGroup);
         }
@@ -3593,6 +3759,17 @@ export class SignalingRoom extends DurableObject {
         }
       }
 
+      if(url.searchParams.get("suggest")==="1"){
+        const friends=new Set(await this.friends(s.username));
+        const people=users.filter(u=>u.username!==s.username&&u.friendState==="none"&&u.allowFriendRequests!==false&&!u.accountPrivate);
+        for(const u of people){
+          const mutual=(await this.friends(u.username)).filter(n=>friends.has(n));
+          u.mutual=0;
+          for(const n of mutual)if(!(await this.user(n))?.accountHidden)u.mutual++;
+        }
+        people.sort((a,b)=>b.mutual-a.mutual);
+        return j({ok:true,users:people.slice(0,12)});
+      }
       return j({ok:true,users:users.slice(0,100)});
     }
 
@@ -3649,7 +3826,9 @@ export class SignalingRoom extends DurableObject {
       const id=crypto.randomUUID();
       // Mentions are validated now (existence/block/limit) and stored;
       // for scheduled posts the notifications wait until publication.
-      const mentions=await this.notifyMentions({from:s.username,text,postId:id,
+      const audience=body.audience??"public";
+      if(!["onlyMe","friends","public"].includes(audience))return j({ok:false,error:"جمهور غير صالح"},400);
+      const mentions=await this.notifyMentions({from:s.username,text,postId:id,audience,
         postAuthor:s.username,alreadyNotified:publishAt?parseMentions(text):[]});
       const post={
         id,
@@ -3660,7 +3839,7 @@ export class SignalingRoom extends DurableObject {
         createdAt:now,
         likes:[],
         comments:[],
-        mentions,
+        mentions,audience,
         ...(poll?{poll}:{})
       };
 
@@ -3677,9 +3856,7 @@ export class SignalingRoom extends DurableObject {
 
       await this.ctx.storage.put(`post:${id}`,post);
 
-      const ids=await this.ctx.storage.get("postIds")||[];
-      ids.push(id);
-      await this.ctx.storage.put("postIds",ids.slice(-500));
+      await this.updateIndex([id]);
       await this.enqueuePostNotifications(post);
 
       return j({ok:true,post:await this.visiblePost(post,s.username)});
@@ -3725,7 +3902,7 @@ export class SignalingRoom extends DurableObject {
       await this.ctx.storage.delete(`post:${id}`);
       await this.clearPinnedIf(post.author,id);
       const ids=await this.ctx.storage.get("postIds")||[];
-      await this.ctx.storage.put("postIds",ids.filter(x=>x!==id));
+      await this.updateIndex([],id);
       return j({ok:true});
     }
 
@@ -3738,7 +3915,7 @@ export class SignalingRoom extends DurableObject {
       recent.push(now);this.pollVoteRates.set(s.username,recent);
       const post=await this.ctx.storage.get(`post:${String(body.postId||"")}`);
       if(!post)return j({ok:false,error:"المنشور غير موجود"},404);
-      if(post.archived || !await this.canSeeContent(s.username,post.author))return j({ok:false,error:"المنشور غير متاح"},403);
+      if(post.archived || !await this.canSeePost(s.username,post))return j({ok:false,error:"المنشور غير متاح"},403);
       if(!this.pollSummary(post,s.username))return j({ok:false,error:"هذا المنشور لا يحتوي على استطلاع"},400);
       if(Number(post.poll.endsAt||0)<=now)return j({ok:false,error:"انتهى هذا الاستطلاع"},400);
       const optionId=String(body.optionId||"");
@@ -3806,7 +3983,7 @@ export class SignalingRoom extends DurableObject {
       if(body.hidden){
         const post=await this.ctx.storage.get(`post:${id}`);
         if(!post)return j({ok:false,error:"المنشور غير موجود"},404);
-        if(post.archived || !await this.canSeeContent(s.username,post.author))
+        if(post.archived || !await this.canSeePost(s.username,post))
           return j({ok:false,error:"المنشور غير متاح"},403);
         if(!list.includes(id) && list.length>=500)
           return j({ok:false,error:"وصلت إلى حد الإخفاء الأقصى (500 منشور)"},400);
@@ -3910,13 +4087,24 @@ export class SignalingRoom extends DurableObject {
       const requestedLimit=Number(url.searchParams.get("limit")||0);
       const limit=paged?Math.max(1,Math.min(20,Math.floor(requestedLimit)||10)):
         Number.isFinite(requestedLimit)&&requestedLimit>0?Math.min(50,Math.floor(requestedLimit)):ids.length;
+      const blocks=paged?Number(await this.ctx.storage.get("olderCount")||0):0;
+      const totalIds=ids.length+blocks*100;
       const ordered=[...ids].reverse();
       const before=String(url.searchParams.get("before")||"");
       const stamp=paged?[...new Uint8Array(await crypto.subtle.digest("SHA-256",encoder.encode(JSON.stringify(ids))))].map(v=>v.toString(16).padStart(2,"0")).join("").slice(0,16):"";
       const marker=before.match(/^([a-f0-9]{16})\.(\d{1,6})$/);
-      if(paged && before && (!marker || marker[1]!==stamp || Number(marker[2])>ordered.length))return j({ok:false,error:"تغيرت قائمة المنشورات. حدّث الصفحة ثم تابع."},409);
+      if(paged && before && (!marker || marker[1]!==stamp || Number(marker[2])>totalIds))return j({ok:false,error:"تغيرت قائمة المنشورات. حدّث الصفحة ثم تابع."},409);
       const offset=before?Number(marker?.[2]||0):0;
       const candidates=paged?ordered.slice(offset,offset+80):ordered.slice(0,limit);
+      if(paged&&offset+80>ids.length){
+        let index=Math.max(0,offset-ids.length);
+        while(candidates.length<80&&index<blocks*100){
+          const chunk=await this.readFeedBlock(blocks-Math.floor(index/100));
+          const slice=chunk.reverse().slice(index%100,index%100+80-candidates.length);
+          if(!slice.length)break;
+          candidates.push(...slice);index+=slice.length;
+        }
+      }
       const saved=await this.ctx.storage.get(`saved:${s.username}`)||[];
       // الكتم يستبعد المكتومين من الموجز العام فقط؛ بروفايلهم الصريح (author=) يبقى متاحًا.
       const muted=author?[]:await this.mutedUsers(s.username);
@@ -3968,7 +4156,12 @@ export class SignalingRoom extends DurableObject {
         if(paged && posts.length-pinnedCount>=limit)break;
       }
 
-      const nextCursor=paged && offset+scanned<ordered.length?`${stamp}.${offset+scanned}`:null;
+      if(!author&&paged&&url.searchParams.get("rank")==="friends"){
+        const friends=new Set(await this.friends(s.username));
+        const score=p=>(friends.has(p.author)?10:0)+Math.log1p(Number(p.reactionCount||0)+Number(p.commentCount||0));
+        posts.sort((a,b)=>score(b)-score(a));
+      }
+      const nextCursor=paged && offset+scanned<totalIds?`${stamp}.${offset+scanned}`:null;
       return j({ok:true,posts,...(paged?{paged:true,nextCursor}:{} )});
     }
 
@@ -4010,7 +4203,7 @@ export class SignalingRoom extends DurableObject {
 
       const post=await this.ctx.storage.get(`post:${body.postId}`);
       if(!post)return j({ok:false,error:"المنشور غير موجود"},404);
-      if(post.archived || !await this.canSeeContent(s.username,post.author))return j({ok:false,error:"المنشور غير متاح"},403);
+      if(post.archived || !await this.canSeePost(s.username,post))return j({ok:false,error:"المنشور غير متاح"},403);
 
       const wasLike=postReactionMembers(post).get(s.username)==="like";
       post.likes=(post.likes||[]).filter(name=>name!==s.username);
@@ -4038,7 +4231,7 @@ export class SignalingRoom extends DurableObject {
 
       const post=await this.ctx.storage.get(`post:${body.postId}`);
       if(!post)return j({ok:false,error:"المنشور غير موجود"},404);
-      if(post.archived || !await this.canSeeContent(s.username,post.author))return j({ok:false,error:"المنشور غير متاح"},403);
+      if(post.archived || !await this.canSeePost(s.username,post))return j({ok:false,error:"المنشور غير متاح"},403);
 
       const text=String(body.text||"").trim().slice(0,1000);
       if(!text)return j({ok:false,error:"اكتب تعليقًا"},400);
@@ -4077,7 +4270,7 @@ export class SignalingRoom extends DurableObject {
       for(const notification of [...list].reverse()){
         if(notification.type==="new-post"){
           const post=await this.ctx.storage.get(`post:${notification.postId}`);
-          if(!post || post.archived || post.author!==notification.from || !await this.canSeeContent(s.username,post.author))continue;
+          if(!post || post.archived || post.author!==notification.from || !await this.canSeePost(s.username,post))continue;
         }
         const sender=notification.from?await this.user(notification.from):null;
         if(sender?.accountHidden && ["like","reaction","comment","comment-reply","mention"].includes(notification.type)){
@@ -4243,25 +4436,49 @@ export class SignalingRoom extends DurableObject {
       const media=validMediaValue(rawMedia,700000,mediaType||"image");
       if(media===null)return j({ok:false,error:"وسائط الحالة غير آمنة أو كبيرة جدًا"},400);
       if(!text && !media)return j({ok:false,error:"أضف نصًا أو صورة للحالة"},400);
-      // Cap active (unexpired) stories per author; prune expired ids here.
-      const now=Date.now(),ids=await this.ctx.storage.get("storyIds")||[];
-      const liveIds=[];let mine=0;
-      for(const id of ids){
-        const st=await this.ctx.storage.get(`story:${id}`);if(!st)continue;
-        if(Number(st.expiresAt||0)<=now){await this.ctx.storage.delete(`story:${id}`);continue;}
+      return this.serializeWrite("storyIds",async()=>{
+        // Cap active (unexpired) stories per author; prune expired ids here.
+        const now=Date.now(),ids=await this.ctx.storage.get("storyIds")||[];
+        const liveIds=[];let mine=0;
+        for(const id of ids){
+          const st=await this.ctx.storage.get(`story:${id}`);if(!st)continue;
+          if(Number(st.expiresAt||0)<=now){await this.ctx.storage.delete(`story:${id}`);continue;}
+          liveIds.push(id);
+          if(st.author===s.username)mine++;
+        }
+        if(mine>=20)
+          return j({ok:false,error:"وصلت إلى حد الحالات النشطة الأقصى (20 حالة). احذف حالة أو انتظر انتهاءها"},400);
+        const id=crypto.randomUUID();
+        const music=["spark","calm"].includes(body.music)?body.music:"";
+        const story={id,author:s.username,text,media,mediaType,music,createdAt:now,expiresAt:now+86400000};
+        await this.ctx.storage.put(`story:${id}`,story);
         liveIds.push(id);
-        if(st.author===s.username)mine++;
-      }
-      if(mine>=20)
-        return j({ok:false,error:"وصلت إلى حد الحالات النشطة الأقصى (20 حالة). احذف حالة أو انتظر انتهاءها"},400);
-      const id=crypto.randomUUID();
-      const story={id,author:s.username,text,media,mediaType,createdAt:now,expiresAt:now+86400000};
-      await this.ctx.storage.put(`story:${id}`,story);
-      liveIds.push(id);
-      await this.ctx.storage.put("storyIds",liveIds.slice(-500));
-      return j({ok:true,story});
+        await this.ctx.storage.put("storyIds",liveIds.slice(-500));
+        return j({ok:true,story});
+      });
     }
 
+    if(url.pathname==="/api/story-view"&&request.method==="POST"){
+      const s=await this.session(body.token);
+      if(!s)return j({ok:false},401);
+      const key="story:"+String(body.id||""),story=await this.ctx.storage.get(key);
+      if(!story||story.expiresAt<=Date.now()||!await this.canSeeContent(s.username,story.author))return j({ok:false},404);
+      if(s.username===story.author){
+        const viewers=[];
+        for(const viewer of story.viewers||[])if(await this.canViewProfile(s.username,viewer))viewers.push(viewer);
+        return j({ok:true,viewers});
+      }
+      const u=await this.user(s.username);
+      if(!u.disableReads&&!u.accountHidden&&!(story.viewers||[]).includes(s.username)){
+        await this.serializeWrite(key,async()=>{
+          const current=await this.ctx.storage.get(key);
+          if(!current||current.expiresAt<=Date.now())return;
+          current.viewers=[...new Set([...(current.viewers||[]),s.username])];
+          await this.ctx.storage.put(key,current);
+        });
+      }
+      return j({ok:true});
+    }
     if(url.pathname==="/api/stories" && request.method==="GET"){
       const s=await this.session(url.searchParams.get("token")||"");
       if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
@@ -4274,7 +4491,7 @@ export class SignalingRoom extends DurableObject {
         // (own stories always show).
         if(st.author!==s.username && muted.includes(st.author))continue;
         if(!await this.canSeeContent(s.username,st.author))continue;
-        stories.push({...st,authorInfo:await this.publicUser(st.author)});
+        const {viewers,...safe}=st;stories.push({...safe,authorInfo:await this.publicUser(st.author)});
       }
       return j({ok:true,stories});
     }
@@ -4284,14 +4501,16 @@ export class SignalingRoom extends DurableObject {
       if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
       const id=String(body.id||body.storyId||"");
       if(!id)return j({ok:false,error:"الحالة غير محددة"},400);
-      const story=await this.ctx.storage.get(`story:${id}`);
-      if(!story)return j({ok:false,error:"الحالة غير موجودة"},404);
-      if(story.author!==s.username)
-        return j({ok:false,error:"لا يمكنك حذف حالة شخص آخر"},403);
-      await this.ctx.storage.delete(`story:${id}`);
-      const ids=await this.ctx.storage.get("storyIds")||[];
-      await this.ctx.storage.put("storyIds",ids.filter(x=>x!==id));
-      return j({ok:true,id,deleted:true});
+      return this.serializeWrite("storyIds",async()=>{
+        const story=await this.ctx.storage.get(`story:${id}`);
+        if(!story)return j({ok:false,error:"الحالة غير موجودة"},404);
+        if(story.author!==s.username)
+          return j({ok:false,error:"لا يمكنك حذف حالة شخص آخر"},403);
+        await this.serializeWrite("story:"+id,()=>this.ctx.storage.delete(`story:${id}`));
+        const ids=await this.ctx.storage.get("storyIds")||[];
+        await this.ctx.storage.put("storyIds",ids.filter(x=>x!==id));
+        return j({ok:true,id,deleted:true});
+      });
     }
 
 
@@ -4347,49 +4566,51 @@ export class SignalingRoom extends DurableObject {
       };
 
       const key=[s.username,to].sort().join(":");
-      const list=await this.ctx.storage.get(`messages:${key}`)||[];
-      const existing=list.find(m=>m.id===payload.id);
-      if(existing)return j({ok:true,message:existing,delivered:!!target,stored:true,duplicate:true});
+      return this.serializeWrite("messages:"+key,async()=>{
+        const list=await this.ctx.storage.get(`messages:${key}`)||[];
+        const existing=list.find(m=>m.id===payload.id);
+        if(existing)return j({ok:true,message:existing,delivered:!!target,stored:true,duplicate:true});
 
-      // State signals take effect only when applied (see /api/call-signal).
-      // A non-applied state signal is not stored or relayed either, so a
-      // forged hangup/accept cannot reach the peer through stored-signal
-      // polling. A duplicate request while ringing is stored/relayed as a
-      // fallback copy but does not queue, push or log again.
-      let result=null;
-      if(callEvent&&CALL_STATE_TYPES.has(callEvent.type)){
-        result=await this.recordCallEvent(s.username,to,callEvent);
-        if(!result.applied&&!result.duplicate){
-          return j({ok:true,message:payload,delivered:false,stored:false,applied:false});
+        // State signals take effect only when applied (see /api/call-signal).
+        // A non-applied state signal is not stored or relayed either, so a
+        // forged hangup/accept cannot reach the peer through stored-signal
+        // polling. A duplicate request while ringing is stored/relayed as a
+        // fallback copy but does not queue, push or log again.
+        let result=null;
+        if(callEvent&&CALL_STATE_TYPES.has(callEvent.type)){
+          result=await this.recordCallEvent(s.username,to,callEvent,true);
+          if(!result.applied&&!result.duplicate){
+            return j({ok:true,message:payload,delivered:false,stored:false,applied:false});
+          }
         }
-      }
 
-      // recordCallEvent may have written the call-event record meanwhile.
-      const fresh=callEvent?await this.ctx.storage.get(`messages:${key}`)||[]:list;
-      fresh.push(payload);
-      await this.ctx.storage.put(`messages:${key}`,fresh.slice(-300));
-      if(payload.mediaType!=="call-signal")this.scheduleUserPush(to,{
-        type:"chat",from:s.username,eventId:payload.id,createdAt:payload.ts
-      });
+        // recordCallEvent may have written the call-event record meanwhile.
+        const fresh=callEvent?await this.ctx.storage.get(`messages:${key}`)||[]:list;
+        fresh.push(payload);
+        await this.saveMessages(key,fresh);
+        if(payload.mediaType!=="call-signal")this.scheduleUserPush(to,{
+          type:"chat",from:s.username,eventId:payload.id,createdAt:payload.ts
+        });
 
-      if(callEvent&&(!result||result.applied)){
-        await this.queuePhoneCallEvent(to,callEvent);
-        this.scheduleCallPush(to,callEvent);
-      }
-      let delivered=!!target;
-      if(callEvent){
-        delivered=this.sendToUser(to,payload);
-        if(delivered)payload.deliveredAt=Date.now();
-      }else if(target){
-        this.send(target,payload);
-      }
+        if(callEvent&&(!result||result.applied)){
+          await this.queuePhoneCallEvent(to,callEvent);
+          this.scheduleCallPush(to,callEvent);
+        }
+        let delivered=!!target;
+        if(callEvent){
+          delivered=this.sendToUser(to,payload);
+          if(delivered)payload.deliveredAt=Date.now();
+        }else if(target){
+          this.send(target,payload);
+        }
 
-      return j({
-        ok:true,
-        message:payload,
-        delivered,
-        stored:true,
-        ...(result?{applied:result.applied,...(result.duplicate?{duplicate:true}:{})}:{})
+        return j({
+          ok:true,
+          message:payload,
+          delivered,
+          stored:true,
+          ...(result?{applied:result.applied,...(result.duplicate?{duplicate:true}:{})}:{})
+        });
       });
     }
 
@@ -4418,46 +4639,68 @@ export class SignalingRoom extends DurableObject {
       const response=j({ok:true,signals});response.headers.set("cache-control","no-store");return response;
     }
 
+    if(url.pathname==="/api/message-edit"&&request.method==="POST"){
+      const s=await this.session(body.token);
+      if(!s)return j({ok:false},401);
+      const other=String(body.with||""),text=String(body.text||"").trim();
+      if(!text||text.length>6000)return j({ok:false,error:"نص الرسالة غير صالح"},400);
+      if(!await this.canCommunicate(s.username,other))return j({ok:false},403);
+      const key="messages:"+[s.username,other].sort().join(":");
+      return this.serializeWrite(key,async()=>{
+        const list=await this.ctx.storage.get(key)||[];
+        const item=list.find(m=>m.id===body.id&&m.from===s.username&&m.to===other&&
+          !m.deletedForEveryone&&m.mediaType==="text"&&!m.media);
+        if(!item||Date.now()-item.ts>900000)return j({ok:false,error:"يمكن تعديل رسائلك النصية خلال 15 دقيقة"},403);
+        item.text=text;item.editedAt=Date.now();
+        await this.ctx.storage.put(key,list);
+        this.sendToUser(other,{type:"chat-updated",peer:s.username});
+        return j({ok:true});
+      });
+    }
     if(["/api/conversation-delete","/api/message-delete"].includes(url.pathname) && request.method==="POST"){
       const s=await this.session(String(body.token||""));
       if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
       const other=String(body.with||"").trim().toLowerCase();
       if(!/^[a-z0-9_.-]{1,64}$/.test(other) || other===s.username || !await this.user(other))return j({ok:false,error:"محادثة غير صالحة"},400);
-      const key="messages:"+[s.username,other].sort().join(":"), messages=await this.ctx.storage.get(key)||[];
-      const viewKey=`chat-view:${s.username}:${other}`, view=await this.ctx.storage.get(viewKey)||{hiddenIds:[]};
-      const hidden=new Set(view.hiddenIds||[]), whole=url.pathname==="/api/conversation-delete";
-      const scope=whole?"me":String(body.scope||"");
-      if(!["me","everyone"].includes(scope))return j({ok:false,error:"خيار حذف غير صالح"},400);
-      let removed=[];
-      if(whole){
-        removed=messages.filter(m=>m.mediaType!=="call-signal" && !m.deletedForEveryone).map(m=>m.id);
-        for(const id of removed)hidden.add(id);
-        view.hideEmpty=true;
-      }else{
-        const id=String(body.messageId||"");
-        if(!id || id.length>200)return j({ok:false,error:"رسالة غير صالحة"},400);
-        const index=messages.findIndex(m=>m.id===id && m.mediaType!=="call-signal" &&
-          ((m.from===s.username && m.to===other)||(m.from===other && m.to===s.username)));
-        if(index<0)return j({ok:false,error:"الرسالة غير موجودة"},404);
-        const m=messages[index];
-        if(scope==="everyone"){
-          if(m.from!==s.username)return j({ok:false,error:"يمكن للمرسل فقط الحذف لدى الطرفين"},403);
-          // احتفظ بعلامة حذف فقط؛ فلا تعيد أحداث المكالمات المتأخرة إنشاء السجل المحذوف.
-          messages[index]={id:m.id,from:m.from,to:m.to,ts:m.ts,mediaType:m.mediaType,callId:m.callId,deletedForEveryone:true};
-          await this.ctx.storage.put(key,messages);
-        }else hidden.add(id);
-        removed=[id];
-      }
-      view.hiddenIds=messages.filter(m=>hidden.has(m.id)).map(m=>m.id);
-      await this.ctx.storage.put(viewKey,view);
-      const recipients=scope==="everyone"?[s.username,other]:[s.username];
-      for(const recipient of recipients){
-        const peer=recipient===s.username?other:s.username;
-        for(const ws of this.sockets())if(this.meta(ws).user===recipient)
-          this.send(ws,{type:"chat-deleted",peer,messageId:whole?"":removed[0],scope});
-        for(const id of (whole?[]:removed))this.ctx.waitUntil(this.trackOperation(()=>this.sendDevicePush(recipient,{type:"chat-deleted",to:recipient,messageId:id},"86400s")));
-      }
-      return j({ok:true,removed});
+      const key="messages:"+[s.username,other].sort().join(":");
+      return this.serializeWrite(key,async()=>{
+        const messages=await this.ctx.storage.get(key)||[];
+        const viewKey=`chat-view:${s.username}:${other}`, view=await this.ctx.storage.get(viewKey)||{hiddenIds:[]};
+        const hidden=new Set(view.hiddenIds||[]), whole=url.pathname==="/api/conversation-delete";
+        const scope=whole?"me":String(body.scope||"");
+        if(!["me","everyone"].includes(scope))return j({ok:false,error:"خيار حذف غير صالح"},400);
+        let removed=[];
+        if(whole){
+          removed=messages.filter(m=>m.mediaType!=="call-signal" && !m.deletedForEveryone).map(m=>m.id);
+          for(const id of removed)hidden.add(id);
+          view.hideEmpty=true;
+          view.historyFloor=Number(await this.ctx.storage.get("historySeq:"+key.slice(9))||0);
+        }else{
+          const id=String(body.messageId||"");
+          if(!id || id.length>200)return j({ok:false,error:"رسالة غير صالحة"},400);
+          const index=messages.findIndex(m=>m.id===id && m.mediaType!=="call-signal" &&
+            ((m.from===s.username && m.to===other)||(m.from===other && m.to===s.username)));
+          if(index<0)return j({ok:false,error:"الرسالة غير موجودة"},404);
+          const m=messages[index];
+          if(scope==="everyone"){
+            if(m.from!==s.username)return j({ok:false,error:"يمكن للمرسل فقط الحذف لدى الطرفين"},403);
+            // احتفظ بعلامة حذف فقط؛ فلا تعيد أحداث المكالمات المتأخرة إنشاء السجل المحذوف.
+            messages[index]={id:m.id,from:m.from,to:m.to,ts:m.ts,mediaType:m.mediaType,callId:m.callId,deletedForEveryone:true};
+            await this.ctx.storage.put(key,messages);
+          }else hidden.add(id);
+          removed=[id];
+        }
+        view.hiddenIds=[...hidden];
+        await this.ctx.storage.put(viewKey,view);
+        const recipients=scope==="everyone"?[s.username,other]:[s.username];
+        for(const recipient of recipients){
+          const peer=recipient===s.username?other:s.username;
+          for(const ws of this.sockets())if(this.meta(ws).user===recipient)
+            this.send(ws,{type:"chat-deleted",peer,messageId:whole?"":removed[0],scope});
+          for(const id of (whole?[]:removed))this.ctx.waitUntil(this.trackOperation(()=>this.sendDevicePush(recipient,{type:"chat-deleted",to:recipient,messageId:id},"86400s")));
+        }
+        return j({ok:true,removed});
+      });
     }
 
     // استجابة شبكة واحدة لصندوق الوارد؛ لا ترسل 200 رسالة لكل جهة اتصال.
@@ -4493,6 +4736,36 @@ export class SignalingRoom extends DurableObject {
       return j({ok:true,summaries,hiddenPeers});
     }
 
+    if(url.pathname==="/api/history" && request.method==="GET"){
+      const s=await this.session(url.searchParams.get("token"));
+      if(!s)return j({ok:false},401);
+      const peer=url.searchParams.get("with");
+      if(!await this.canCommunicate(s.username,peer))return j({ok:false},403);
+      const key=[s.username,peer].sort().join(":"),store=this.ctx.storage;
+      const view=await store.get("chat-view:"+s.username+":"+peer)||{};
+      const floor=Number(view.historyFloor||0);
+      const last=Number(await store.get("historySeq:"+key)||0);
+      const recent=await store.get("messages:"+key)||[];
+      const all=(await this.visibleChatMessages(recent,s.username,peer)).filter(m=>m.mediaType!=="call-signal");
+      const before=url.searchParams.get("before");
+      let seq=last,items=[];
+      if(before?.startsWith("h:")){
+        seq=Number(before.slice(2));
+        if(!Number.isSafeInteger(seq)||seq<0||seq>last)return j({ok:false},400);
+      }else{
+        const end=all.findIndex(m=>m.id===before);
+        if(end<0)return j({ok:false,error:"حدّث المحادثة"},409);
+        items=all.slice(Math.max(0,end-30),end);
+        if(end>30)return j({ok:true,messages:items,before:items[0].id});
+      }
+      const hidden=new Set(view.hiddenIds||[]);
+      let bytes=0;
+      for(let n=0;seq>floor&&items.length<30&&n<60&&bytes<1000000;n++){
+        const m=await store.get("history:"+key+":"+seq--);
+        if(m&&!hidden.has(m.id)&&!m.deletedForEveryone){items.unshift(m);bytes+=m.media?.length||0;}
+      }
+      return j({ok:true,messages:items,before:seq>floor?"h:"+seq:null});
+    }
     if(url.pathname==="/api/conversation" && request.method==="GET"){
       const s=await this.session(url.searchParams.get("token")||"");
       if(!s)return j({ok:false,error:"الجلسة منتهية"},401);
@@ -4500,43 +4773,49 @@ export class SignalingRoom extends DurableObject {
       const other=String(url.searchParams.get("with")||"").trim().toLowerCase();
       if(!await this.canCommunicate(s.username,other))return j({ok:false,error:"المحادثات متاحة للأصدقاء فقط"},403);
       const key=[s.username,other].sort().join(":");
-      const messages=await this.ctx.storage.get(`messages:${key}`)||[];
+      return this.serializeWrite("messages:"+key,async()=>{
+        const messages=await this.ctx.storage.get(`messages:${key}`)||[];
 
-      let changed=this.finishExpiredCallEvents(messages);
-      for(const m of messages){
-        if(m.to===s.username && !m.deliveredAt){
-          m.deliveredAt=Date.now();
-          changed=true;
+        let changed=this.finishExpiredCallEvents(messages);
+        for(const m of messages){
+          if(m.to===s.username && !m.deliveredAt){
+            m.deliveredAt=Date.now();
+            changed=true;
+          }
         }
-      }
 
-      const visible=await this.visibleChatMessages(messages,s.username,other);
-      // تعليم القراءة صريح فقط (markRead=1 عند فتح المحادثة فعليًا): الجلب
-      // العادي لا يعلّم شيئًا، لأن الموقع يجلب المحادثات دوريًا في الخلفية
-      // لالتقاط إشارات المكالمات، ولو علّم الجلبُ القراءةَ لصُفّر عدّاد غير
-      // المقروء وأُرسلت إيصالات قراءة دون فتح أي محادثة. تُعلَّم الرسائل
-      // المرئية الواردة من الطرف الآخر فقط، فلا تُحتسب المخفية/المحذوفة
-      // مقروءة ولا تتأثر رسائلي أنا.
-      let newlyRead=false;
-      if(url.searchParams.get("markRead")==="1"){
-        const now=Date.now();
-        for(const m of visible){
-          if(m.from!==other || m.to!==s.username || m.mediaType==="call-signal")continue;
-          if(!m.read || !(Number(m.readAt)>0))newlyRead=true;
-          m.read=true;
-          if(!(Number(m.readAt)>0))m.readAt=now;
-          changed=true;
+        const visible=await this.visibleChatMessages(messages,s.username,other);
+        // تعليم القراءة صريح فقط (markRead=1 عند فتح المحادثة فعليًا): الجلب
+        // العادي لا يعلّم شيئًا، لأن الموقع يجلب المحادثات دوريًا في الخلفية
+        // لالتقاط إشارات المكالمات، ولو علّم الجلبُ القراءةَ لصُفّر عدّاد غير
+        // المقروء وأُرسلت إيصالات قراءة دون فتح أي محادثة. تُعلَّم الرسائل
+        // المرئية الواردة من الطرف الآخر فقط، فلا تُحتسب المخفية/المحذوفة
+        // مقروءة ولا تتأثر رسائلي أنا.
+        let newlyRead=false;
+        if(url.searchParams.get("markRead")==="1"&&!(await this.user(s.username))?.disableReads){
+          const now=Date.now();
+          for(const m of visible){
+            if(m.from!==other || m.to!==s.username || m.mediaType==="call-signal")continue;
+            if(m.read&&Number(m.readAt)>0)continue;
+            newlyRead=true;
+            m.read=true;
+            if(!(Number(m.readAt)>0))m.readAt=now;
+            changed=true;
+          }
         }
-      }
 
-      if(changed){
-        await this.ctx.storage.put(`messages:${key}`,messages.slice(-300));
-      }
-      if(newlyRead){
-        const target=this.findUser(other);if(target)this.send(target,{type:"read",from:s.username});
-      }
+        if(changed){
+          await this.saveMessages(key,messages);
+        }
+        if(newlyRead){
+          const target=this.findUser(other);if(target)this.send(target,{type:"read",from:s.username});
+        }
 
-      return j({ok:true,messages:visible.slice(-200)});
+        const page=visible.slice(-200);
+        const first=page.find(m=>m.mediaType!=="call-signal");
+        const history=visible.length>200||!!await this.ctx.storage.get("historySeq:"+key);
+        return j({ok:true,messages:page,before:history&&first?first.id:null});
+      });
     }
 
     
@@ -4546,7 +4825,7 @@ export class SignalingRoom extends DurableObject {
 
       const post=await this.ctx.storage.get(`post:${body.postId}`);
       if(!post)return j({ok:false,error:"المنشور غير موجود"},404);
-      if(post.archived || !await this.canSeeContent(s.username,post.author))return j({ok:false,error:"المنشور غير متاح"},403);
+      if(post.archived || !await this.canSeePost(s.username,post))return j({ok:false,error:"المنشور غير متاح"},403);
 
       const allowed=["like","love","haha","wow","sad","angry","dislike"];
       const reaction=String(body.reaction||"like");
@@ -4583,7 +4862,7 @@ export class SignalingRoom extends DurableObject {
 
       const post=await this.ctx.storage.get(`post:${body.postId}`);
       if(!post)return j({ok:false,error:"المنشور غير موجود"},404);
-      if(post.archived || !await this.canSeeContent(s.username,post.author))return j({ok:false,error:"المنشور غير متاح"},403);
+      if(post.archived || !await this.canSeePost(s.username,post))return j({ok:false,error:"المنشور غير متاح"},403);
 
       let saved=await this.ctx.storage.get(`saved:${s.username}`)||[];
       const exists=saved.includes(post.id);
@@ -4612,7 +4891,7 @@ export class SignalingRoom extends DurableObject {
 
       for(const id of [...ids].reverse()){
         const p=await this.ctx.storage.get(`post:${id}`);
-        if(!p || p.archived || !await this.canSeeContent(s.username,p.author))continue;
+        if(!p || p.archived || !await this.canSeePost(s.username,p))continue;
         const visible=await this.visiblePost(p,s.username);
         if(visible)posts.push({...visible,authorInfo:await this.publicUser(p.author),
           savedByMe:true,
@@ -4665,7 +4944,7 @@ export class SignalingRoom extends DurableObject {
         return j({ok:false,error:"المجموعة غير موجودة"},404);
       const post=await this.ctx.storage.get(`post:${postId}`);
       if(!post)return j({ok:false,error:"المنشور غير موجود"},404);
-      if(post.archived || !await this.canSeeContent(s.username,post.author))
+      if(post.archived || !await this.canSeePost(s.username,post))
         return j({ok:false,error:"المنشور غير متاح"},403);
       let saved=await this.ctx.storage.get(`saved:${s.username}`)||[];
       if(!saved.includes(postId)){
@@ -4703,10 +4982,11 @@ export class SignalingRoom extends DurableObject {
 
       const source=await this.ctx.storage.get(`post:${body.postId}`);
       if(!source)return j({ok:false,error:"المنشور غير موجود"},404);
-      if(source.archived || !await this.canSeeContent(s.username,source.author))return j({ok:false,error:"المنشور غير متاح"},403);
+      if(source.archived || !await this.canSeePost(s.username,source))return j({ok:false,error:"المنشور غير متاح"},403);
       if(!await this.canRevealInteraction(s.username,source.author))return j({ok:false,error:"الحساب المخفي لا يشارك منشور غير صديق"},403);
 
       const id=crypto.randomUUID();
+      if(source.audience&&source.audience!=="public")return j({ok:false,error:"لا يمكن مشاركة منشور محدود الجمهور"},403);
       const shareText=String(body.text||"").trim().slice(0,1000);
       const post={
         id,
@@ -4724,9 +5004,7 @@ export class SignalingRoom extends DurableObject {
       };
 
       await this.ctx.storage.put(`post:${id}`,post);
-      const ids=await this.ctx.storage.get("postIds")||[];
-      ids.push(id);
-      await this.ctx.storage.put("postIds",ids.slice(-500));
+      await this.updateIndex([id]);
       await this.enqueuePostNotifications(post);
 
       if(source.author!==s.username){
@@ -4744,7 +5022,7 @@ export class SignalingRoom extends DurableObject {
 
       const post=await this.ctx.storage.get(`post:${body.postId}`);
       if(!post)return j({ok:false,error:"المنشور غير موجود"},404);
-      if(post.archived || !await this.canSeeContent(s.username,post.author))return j({ok:false,error:"المنشور غير متاح"},403);
+      if(post.archived || !await this.canSeePost(s.username,post))return j({ok:false,error:"المنشور غير متاح"},403);
 
       const text=String(body.text||"").trim().slice(0,1000);
       if(!text)return j({ok:false,error:"اكتب ردًا"},400);
@@ -4826,7 +5104,7 @@ export class SignalingRoom extends DurableObject {
             /(?:youtube\.com\/(?:watch|shorts\/|live\/|embed\/)|youtu\.be\/)/i.test(String(raw.text||""));
           if(type==="videos" && !isVideo)continue;
           if(type==="photos" && !raw.image)continue;
-          if(!await this.canSeeContent(s.username,raw.author))continue;
+          if(!await this.canSeePost(s.username,raw))continue;
           const authorInfo=await authorInfoOf(raw.author);
           const haystack=[raw.text||"",raw.author||"",
             authorInfo?.fullName||"",authorInfo?.displayName||"",
@@ -4939,7 +5217,7 @@ export class SignalingRoom extends DurableObject {
       let targetUsername=targetId;
       if(targetType==='post'){
         const target=await this.ctx.storage.get(`post:${targetId}`);
-        if(!target || target.archived || !await this.canSeeContent(s.username,target.author))return j({ok:false,error:"المحتوى غير متاح"},404);
+        if(!target || target.archived || !await this.canSeePost(s.username,target))return j({ok:false,error:"المحتوى غير متاح"},404);
         targetUsername=target.author;
       }else if(!await this.canViewProfile(s.username,targetId))return j({ok:false,error:"الحساب غير متاح"},404);
       if(targetUsername===s.username)return j({ok:false,error:"لا يمكنك الإبلاغ عن نفسك"},400);
@@ -5044,6 +5322,11 @@ export class SignalingRoom extends DurableObject {
           const page=await this.ctx.storage.list({limit:100,...(plan.cursor?{startAfter:plan.cursor}:{})});
           for(const [key,value] of page){
             if(key.startsWith("post:")){await this.ctx.storage.delete(key);plan.completed++;}
+            else if(key==="feedCopy"){
+              if(this.env.FEED_DB)await this.env.FEED_DB.prepare("DELETE FROM feed_blocks WHERE generation=?").bind(value.generation).run();
+              await this.ctx.storage.delete(key);
+            }
+            else if(key==="olderCount"||key.startsWith("olderPosts:"))await this.ctx.storage.delete(key);
             else if(key==="postIds" || key.startsWith("saved:"))await this.ctx.storage.put(key,[]);
             else if(key.startsWith("notifications:"))await this.ctx.storage.put(key,(value||[]).filter(n=>!n.postId));
             else if(key==="reports")await this.ctx.storage.put(key,(value||[]).filter(r=>r.targetType!=="post"));
@@ -5107,7 +5390,7 @@ export class SignalingRoom extends DurableObject {
       const list=[];
       for(const u of await this.allRecords("user:")){
         if(query && !`${u.username} ${u.displayName||""} ${u.fullName||""}`.toLowerCase().includes(query))continue;
-        list.push({username:u.username,displayName:u.displayName||u.fullName||u.username,avatar:u.avatar||"",banned:!!u.banned,disabled:!!u.disabled,role:await this.roleFor(u.username),createdAt:u.createdAt||0});
+        list.push({username:u.username,verified:!!u.verified,displayName:u.displayName||u.fullName||u.username,avatar:u.avatar||"",banned:!!u.banned,disabled:!!u.disabled,role:await this.roleFor(u.username),createdAt:u.createdAt||0});
       }
       list.sort((a,b)=>b.createdAt-a.createdAt || a.username.localeCompare(b.username));
       const offset=Math.max(0,Number(url.searchParams.get("offset"))||0);
@@ -5148,6 +5431,13 @@ export class SignalingRoom extends DurableObject {
       const sensitive=["delete_post","update_post","update_user","make_moderator","remove_moderator"].includes(action);
       if(sensitive){
         if(auth.role!=="super_admin")return j({ok:false,error:"الحذف وتعديل البيانات والصلاحيات للمدير الرئيسي فقط"},403);
+      }
+      if(action==="verify"||action==="unverify"){
+        if(auth.role!=="super_admin")return j({ok:false,error:"للمالك فقط"},403);
+        const key="user:"+target,user=await this.ctx.storage.get(key);
+        if(!user)return j({ok:false},404);
+        user.verified=action==="verify";
+        await this.ctx.storage.put(key,user);return j({ok:true});
       }
       if(action==="update_post"){
         const id=String(body.postId||""),post=await this.ctx.storage.get(`post:${id}`);
@@ -5195,7 +5485,7 @@ export class SignalingRoom extends DurableObject {
         if(!id)return j({ok:false,error:"المنشور غير محدد"},400);
         await this.ctx.storage.delete(`post:${id}`);
         const ids=await this.ctx.storage.get("postIds")||[];
-        await this.ctx.storage.put("postIds",ids.filter(x=>x!==id));
+        await this.updateIndex([],id);
         return j({ok:true});
       }
 
@@ -5376,7 +5666,9 @@ export class SignalingRoom extends DurableObject {
       return new Response("WebSocket only",{status:426});
     }
 
-    const token=url.searchParams.get("token")||bearerToken(request);
+    const protocols=(request.headers.get("Sec-WebSocket-Protocol")||"").split(",").map(x=>x.trim());
+    const useProtocol=protocols.includes("atta-v1");
+    const token=(useProtocol?protocols.find(p=>p.startsWith("auth."))?.slice(5):"")||url.searchParams.get("token")||bearerToken(request);
     const s=await this.session(token);
     if(!s)return new Response("Unauthorized",{status:401});
 
@@ -5396,10 +5688,78 @@ export class SignalingRoom extends DurableObject {
       });
     });
 
-    return new Response(null,{status:101,webSocket:client});
+    return new Response(null,{status:101,webSocket:client,headers:useProtocol?{"Sec-WebSocket-Protocol":"atta-v1"}:{}});
   }
 
 
+  // Copy closed blocks only. A failed or interrupted copy never changes local availability.
+  async syncFeedIndex(){
+    const db=this.env.FEED_DB,store=this.ctx.storage;
+    if(!db||await this.resetActive())return;
+    const count=Number(await store.get("olderCount")||0);
+    let state=await store.get("feedCopy");
+    if(!state)state={generation:crypto.randomUUID(),copied:0};
+    if(state.copied>=count)return;
+    const end=Math.min(state.copied+20,count);
+    for(let n=state.copied+1;n<=end;n++){
+      const ids=await store.get("olderPosts:"+n);
+      if(!Array.isArray(ids)||ids.length!==100)return;
+      const serialized=JSON.stringify(ids);
+      await db.prepare("INSERT OR REPLACE INTO feed_blocks(generation,block_no,ids) VALUES (?,?,?)").bind(state.generation,n,serialized).run();
+      const row=await db.prepare("SELECT ids FROM feed_blocks WHERE generation=? AND block_no=?").bind(state.generation,n).first();
+      if(row?.ids!==serialized||await this.resetActive())return;
+      await store.put("feedCopy",{generation:state.generation,copied:n});
+    }
+  }
+  async readFeedBlock(n){
+    if(this.env.FEED_DB){
+      const state=await this.ctx.storage.get("feedCopy");
+      if(state&&n<=state.copied){
+        try{
+          const row=await this.env.FEED_DB.prepare("SELECT ids FROM feed_blocks WHERE generation=? AND block_no=?").bind(state.generation,n).first();
+          const ids=JSON.parse(row?.ids);
+          if(Array.isArray(ids)&&ids.length===100&&ids.every(id=>typeof id==="string"))return ids;
+        }catch{ /* Fall back to the original copy during D1 outages. */ }
+      }
+    }
+    return await this.ctx.storage.get("olderPosts:"+n)||[];
+  }
+  // Maintain a bounded hot index. Older blocks are read only by paged clients.
+  async serializeWrite(key,operation){
+    const previous=this.writes.get(key)||Promise.resolve();
+    const current=previous.catch(()=>{}).then(operation);
+    this.writes.set(key,current);
+    try{return await current;}
+    finally{if(this.writes.get(key)===current)this.writes.delete(key);}
+  }
+  updateIndex(add=[],remove=null){
+    return this.serializeWrite("postIds",async()=>{
+      const latest=await this.ctx.storage.get("postIds")||[];
+      const ids=latest.filter(id=>id!==remove);
+      for(const id of add)if(!ids.includes(id))ids.push(id);
+      await this.savePostIds(ids);
+    });
+  }
+  async savePostIds(ids){
+    while(ids.length>500){
+      const n=Number(await this.ctx.storage.get("olderCount")||0)+1;
+      await this.ctx.storage.put("olderPosts:"+n,ids.splice(0,100));
+      await this.ctx.storage.put("olderCount",n);
+    }
+    await this.ctx.storage.put("postIds",ids);
+  }
+  async saveMessages(key,items){
+    const storage=this.ctx.storage;
+    if(items.length>300){
+      let seq=Number(await storage.get("historySeq:"+key)||0);
+      for(const item of items.splice(0,items.length-300)){
+        if(item.mediaType==="call-signal"||item.deletedForEveryone)continue;
+        await storage.put("history:"+key+":"+(++seq),item);
+      }
+      await storage.put("historySeq:"+key,seq);
+    }
+    await storage.put("messages:"+key,items);
+  }
   async visibleChatMessages(messages,viewer,other){
     const view=await this.ctx.storage.get(`chat-view:${viewer}:${other}`);
     const hidden=new Set(view?.hiddenIds||[]);
@@ -5408,11 +5768,11 @@ export class SignalingRoom extends DurableObject {
 
   async deliverPendingMessages(username, ws){
     try{
-      const entries=await this.ctx.storage.list({prefix:"messages:"});
-
-      for(const [key,listValue] of entries){
-        if(!Array.isArray(listValue))continue;
-
+      for(const peer of await this.friends(username)){
+        const key="messages:"+[peer,username].sort().join(":");
+        await this.serializeWrite(key,async()=>{
+        const listValue=await this.ctx.storage.get(key);
+        if(!Array.isArray(listValue))return;
         let changed=false;
 
         for(const m of listValue){
@@ -5437,8 +5797,9 @@ export class SignalingRoom extends DurableObject {
         }
 
         if(changed){
-          await this.ctx.storage.put(key,listValue.slice(-300));
+          await this.ctx.storage.put(key,listValue);
         }
+        });
       }
     }catch(err){
       console.warn("deliverPendingMessages failed",err);
@@ -5451,7 +5812,7 @@ export class SignalingRoom extends DurableObject {
       const username=this.meta(ws).user;
       if(!username)continue;
       const pu=await this.publicUser(username);
-      if(pu && !users.some(x=>x.username===pu.username))users.push(pu);
+      if(pu && pu.isOnline && !users.some(x=>x.username===pu.username))users.push(pu);
     }
 
     for(const ws of this.sockets()){
@@ -5472,7 +5833,8 @@ export class SignalingRoom extends DurableObject {
   //   duplicate (no change); after a terminal state, while answered, or in
   //   the opposite direction it is not applied.
   // Media signals and call-ringing are not enforced here.
-  async recordCallEvent(from,to,event){
+  async recordCallEvent(from,to,event,locked=false){
+    if(!locked)return this.serializeWrite("messages:"+[from,to].sort().join(":"),()=>this.recordCallEvent(from,to,event,true));
     const id=String(event.callId||'').trim();
     if(!/^[A-Za-z0-9_-]{8,128}$/.test(id))return {applied:false,record:null};
     const type=String(event.type||'');
@@ -5489,7 +5851,7 @@ export class SignalingRoom extends DurableObject {
       record.callStatus='missed';changed=true;
     }
     const finish=async result=>{
-      if(changed)await this.ctx.storage.put(storageKey,messages.slice(-300));
+      if(changed)await this.saveMessages(key,messages);
       return result;
     };
     if(!record){
@@ -5747,7 +6109,7 @@ export class SignalingRoom extends DurableObject {
     if(event.type==="new-post"){
       const recipient=await this.user(to),post=await this.ctx.storage.get(`post:${event.postId}`);
       if(!recipient || recipient.banned || recipient.disabled || !post || post.archived ||
-        post.author!==event.from || !await this.canSeeContent(to,post.author))return;
+        post.author!==event.from || !await this.canSeePost(to,post))return;
     }
     const sender=await this.user(event.from||"");
     const anonymous=!!sender?.accountHidden && ["like","reaction","comment","comment-reply","mention"].includes(event.type);
@@ -5801,6 +6163,65 @@ export class SignalingRoom extends DurableObject {
     }
   }
 
+  // Membership is attached to authenticated sockets and disappears on disconnect.
+  leaveMeet(ws){
+    const meta=this.meta(ws),room=meta.meet;
+    if(!room)return;
+    this.setMeta(ws,{...meta,meet:null});
+    for(const peer of this.sockets()){
+      const attachment=this.meta(peer);
+      if(peer===ws||attachment.meet?.id!==room.id)continue;
+      const ended=room.owner===meta.user;
+      if(ended)this.setMeta(peer,{...attachment,meet:null});
+      this.send(peer,{type:"meet",action:ended?"ended":"left",id:room.id,from:meta.user});
+    }
+  }
+  async meetPacket(ws,msg){
+    const meta=this.meta(ws),from=meta.user,action=msg.action;
+    const fail=message=>this.send(ws,{type:"meet",action:"error",message});
+    if(action==="leave"){this.leaveMeet(ws);return;}
+    if(action==="open"){
+      if(meta.meet)return fail("غادر الغرفة الحالية أولاً");
+      const mode=msg.mode==="live"?"live":"call",id=crypto.randomUUID();
+      const invited=[...new Set(Array.isArray(msg.invited)?msg.invited:[])].slice(0,mode==="live"?8:3);
+      if(!invited.length)return fail("اختر أصدقاء لدعوتهم");
+      for(const target of invited)if(typeof target!=="string"||!await this.canCommunicate(from,target))return fail("الدعوات متاحة للأصدقاء فقط");
+      if(this.meta(ws).meet)return;
+      const meet={owner:from,mode,id,invited};
+      this.setMeta(ws,{...meta,meet});
+      this.send(ws,{type:"meet",action:"ready",id,mode,owner:from,peers:[]});
+      for(const target of invited)this.sendToUser(target,{type:"meet",action:"invite",id,mode,owner:from});
+      return;
+    }
+    const sockets=()=>this.sockets().filter(p=>this.meta(p).meet?.id===msg.id);
+    if(typeof msg.id!=="string"||msg.id.length!==36)return;
+    if(action==="join"){
+      const host=sockets().find(p=>this.meta(p).user===this.meta(p).meet.owner);
+      const room=host&&this.meta(host).meet;
+      if(meta.meet||!room?.invited.includes(from)||!await this.canCommunicate(from,room.owner))return fail("انتهت الدعوة");
+      for(const peer of sockets())if(await this.isBlockedBetween(from,this.meta(peer).user))return fail("تعذر الانضمام");
+      const members=sockets();
+      if(!members.includes(host)||this.meta(ws).meet||members.some(p=>this.meta(p).user===from))return fail("الغرفة غير متاحة");
+      this.setMeta(ws,{...meta,meet:{id:room.id,owner:room.owner,mode:room.mode}});
+      this.send(ws,{type:"meet",action:"ready",id:room.id,mode:room.mode,owner:room.owner,peers:members.map(p=>this.meta(p).user)});
+      for(const p of members)this.send(p,{type:"meet",action:"joined",id:room.id,from});
+      return;
+    }
+    const room=meta.meet;
+    if(!room||room.id!==msg.id)return;
+    if(action==="comment"){
+      const text=String(msg.text||"").trim().slice(0,280);
+      if(!text||Date.now()-Number(meta.lastComment||0)<600)return;
+      this.setMeta(ws,{...meta,lastComment:Date.now()});
+      for(const p of sockets())this.send(p,{type:"meet",action,id:room.id,from,text});
+      return;
+    }
+    if(!["offer","answer","ice"].includes(action)||typeof msg.value!=="string"||msg.value.length>48000)return;
+    const target=sockets().find(p=>this.meta(p).user===msg.to);
+    if(!target||target===ws||room.mode==="live"&&from!==room.owner&&msg.to!==room.owner)return;
+    if(room.mode==="live"&&((action==="offer"&&from!==room.owner)||(action==="answer"&&from===room.owner)))return;
+    this.send(target,{type:"meet",action,id:room.id,from,value:msg.value});
+  }
   async webSocketMessage(ws,message){
     if(await this.resetActive()){try{ws.close(1012,"Application reset");}catch{}return;}
     return this.trackOperation(()=>this.handleSocketMessage(ws,message));
@@ -5827,6 +6248,7 @@ export class SignalingRoom extends DurableObject {
       return;
     }
 
+    if(msg.type==="meet")return this.meetPacket(ws,msg);
     if(msg.type==="chat"){
       const to=String(msg.to||"").trim().toLowerCase();
       if(!to || to===from){
@@ -5877,42 +6299,44 @@ export class SignalingRoom extends DurableObject {
         deliveredAt:target?Date.now():0
       };
 
-      let result=null;
-      if(callEvent&&CALL_STATE_TYPES.has(callEvent.type)){
-        result=await this.recordCallEvent(from,to,callEvent);
-        if(!result.applied&&!result.duplicate){
-          this.send(ws,{...payload,stored:false,delivered:false,applied:false});
-          return;
+      return this.serializeWrite("messages:"+[from,to].sort().join(":"),async()=>{
+        let result=null;
+        if(callEvent&&CALL_STATE_TYPES.has(callEvent.type)){
+          result=await this.recordCallEvent(from,to,callEvent,true);
+          if(!result.applied&&!result.duplicate){
+            this.send(ws,{...payload,stored:false,delivered:false,applied:false});
+            return;
+          }
         }
-      }
 
-      const key=[from,to].sort().join(":");
-      const list=await this.ctx.storage.get(`messages:${key}`)||[];
-      list.push(payload);
-      await this.ctx.storage.put(`messages:${key}`,list.slice(-300));
-      if(payload.mediaType!=="call-signal")this.scheduleUserPush(to,{
-        type:"chat",from,eventId:payload.id,createdAt:payload.ts
+        const key=[from,to].sort().join(":");
+        const list=await this.ctx.storage.get(`messages:${key}`)||[];
+        list.push(payload);
+        await this.saveMessages(key,list);
+        if(payload.mediaType!=="call-signal")this.scheduleUserPush(to,{
+          type:"chat",from,eventId:payload.id,createdAt:payload.ts
+        });
+        if(callEvent&&(!result||result.applied)){
+          await this.queuePhoneCallEvent(to,callEvent);
+          this.scheduleCallPush(to,callEvent);
+        }
+
+        let delivered=!!target;
+        if(callEvent){
+          delivered=this.sendToUser(to,payload);
+        }else if(target){
+          this.send(target,payload);
+        }
+
+        // أكّد للمرسل دائمًا أن الرسالة حُفظت، حتى إن كان المستلم غير متصل.
+        this.send(ws,{
+          ...payload,
+          stored:true,
+          delivered,
+          ...(result?{applied:result.applied,...(result.duplicate?{duplicate:true}:{})}:{})
+        });
+        return;
       });
-      if(callEvent&&(!result||result.applied)){
-        await this.queuePhoneCallEvent(to,callEvent);
-        this.scheduleCallPush(to,callEvent);
-      }
-
-      let delivered=!!target;
-      if(callEvent){
-        delivered=this.sendToUser(to,payload);
-      }else if(target){
-        this.send(target,payload);
-      }
-
-      // أكّد للمرسل دائمًا أن الرسالة حُفظت، حتى إن كان المستلم غير متصل.
-      this.send(ws,{
-        ...payload,
-        stored:true,
-        delivered,
-        ...(result?{applied:result.applied,...(result.duplicate?{duplicate:true}:{})}:{})
-      });
-      return;
     }
 
     if(msg.type==="typing"){
@@ -5922,14 +6346,22 @@ export class SignalingRoom extends DurableObject {
     }
 
     if(msg.type==="read"){
+      if((await this.user(from))?.disableReads)return;
       const other=String(msg.with||"").trim().toLowerCase();
       if(!await this.canCommunicate(from,other))return;
       const key=[from,other].sort().join(":");
-      const list=await this.ctx.storage.get(`messages:${key}`)||[];
-      const now=Date.now();
-      for(const m of list)if(m.to===from){m.read=true;if(!(Number(m.readAt)>0))m.readAt=now;}
-      await this.ctx.storage.put(`messages:${key}`,list);
-      const target=this.findUser(other);if(target)this.send(target,{type:"read",from});return;
+      return this.serializeWrite("messages:"+key,async()=>{
+        const list=await this.ctx.storage.get(`messages:${key}`)||[];
+        const now=Date.now();
+        let updated=false;
+        for(const m of await this.visibleChatMessages(list,from,other)){
+          if(m.to!==from||m.mediaType==="call-signal"||m.read)continue;
+          updated=true;m.read=true;m.readAt=now;
+        }
+        if(!updated)return;
+        await this.ctx.storage.put(`messages:${key}`,list);
+        const target=this.findUser(other);if(target)this.send(target,{type:"read",from});return;
+      });
     }
 
     if(msg.type==="group-chat"){
@@ -5995,6 +6427,7 @@ export class SignalingRoom extends DurableObject {
     return this.trackOperation(()=>this.handleSocketClose(ws));
   }
   async handleSocketClose(ws){
+    this.leaveMeet(ws);
     const user=this.meta(ws).user;
     if(user && await this.session(this.meta(ws).token))await this.ctx.storage.put(`lastSeen:${user}`,Date.now());
     await this.broadcastUsers();
@@ -6016,6 +6449,7 @@ export default {
     ctx.waitUntil((async()=>{
       const roomId=env.SIGNALING.idFromName("global-room");
       await env.SIGNALING.get(roomId).publishDueScheduledPosts();
+      if(env.FEED_DB)await env.SIGNALING.get(roomId).syncFeedIndex();
     })().catch(err=>console.error("Scheduled posts publish failed",err)));
     if(env.CLOUD_CATALOG_AUTO_ENABLED!=='yes')return;
     if(typeof env.PROBE_KEY!=='string'||env.PROBE_KEY.length<24)return;

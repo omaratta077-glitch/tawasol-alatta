@@ -32,16 +32,18 @@ class AdhanAudioIntegrityTest {
     @Test fun morningAndEveningHaveTheExpandedCollectionAndKeepExistingIds() {
         val morning = dhikrGroups.first { it.id == "morning" }.entries
         val evening = dhikrGroups.first { it.id == "evening" }.entries
-        assertTrue(morning.size >= 30); assertTrue(evening.size >= 30)
+        assertEquals(38, morning.size)
+        assertEquals(37, evening.size)
         for ((id, entries) in listOf("morning" to morning, "evening" to evening)) {
             assertTrue(entries.map { it.id }.containsAll(listOf("kursi", "ikhlas", "falaq", "nas", "sayyid", "protection", id, "tasbih")))
+            assertEquals(3, entries.single { it.id == "praise-three" }.target)
             assertEquals(4, entries.first { it.id == "witness" }.target)
             assertEquals(3, entries.first { it.id == "health" }.target)
             assertEquals(7, entries.first { it.id == "reliance" }.target)
         }
         assertTrue(morning.first { it.id == "kingdom" }.text.contains("هَذَا الْيَوْمِ"))
         assertTrue(evening.first { it.id == "kingdom" }.text.contains("هَذِهِ اللَّيْلَةِ"))
-        assertFalse(evening.any { it.id == "knowledge" || it.id == "praise-three" })
+        assertFalse(evening.any { it.id == "knowledge" })
         assertEquals(3, evening.first { it.id == "refuge" }.target)
     }
 
@@ -56,9 +58,10 @@ class AdhanAudioIntegrityTest {
             val existing = group.entries.filterNot { it.id in additions }.map { canonical(it.text) }.toSet()
             assertTrue(newEntries.none { canonical(it.text) in existing })
             assertTrue(newEntries.all { it.target > 0 })
-            // يظهر ذكر التوحيد الصحيح في نهاية القائمة مرة واحدة فقط.
+            // يظهر ذكر التوحيد الصحيح ضمن الثلاثين الأولى مرة واحدة فقط.
             assertEquals(1, group.entries.count { it.id == "tawhid" })
-            assertEquals("tawhid", group.entries.last().id)
+            assertEquals(listOf("tawhid", "trust-refuge-abu-darda", "tasbih", "fatiha"), group.entries.slice(27..30).map { it.id })
+            assertEquals("repent-day", group.entries.last().id)
             val weak = group.entries.single { it.id == "trust-refuge-abu-darda" }
             assertEquals(1, weak.target)
             assertTrue(weak.source.contains("ضعيف"))

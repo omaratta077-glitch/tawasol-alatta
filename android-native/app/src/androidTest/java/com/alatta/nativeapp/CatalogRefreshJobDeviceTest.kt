@@ -19,7 +19,7 @@ class CatalogRefreshJobDeviceTest {
         val scheduler = context.getSystemService(JobScheduler::class.java)
         assertEquals(CatalogRefreshJob.JOB_ID, job.id)
         assertTrue(job.isPeriodic); assertTrue(job.isPersisted)
-        assertEquals(15 * 60_000L, job.intervalMillis)
+        assertEquals(30 * 60_000L, job.intervalMillis)
         assertEquals(JobInfo.NETWORK_TYPE_ANY, job.networkType)
         assertEquals(setOf("owner"), job.extras.keySet())
         val info = context.packageManager.getServiceInfo(ComponentName(context, CatalogRefreshJob::class.java), 0)

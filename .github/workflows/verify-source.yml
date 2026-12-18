@@ -24,6 +24,16 @@ jobs:
       - name: Backend and YouTube source tests
         run: |
           node scripts/test_backend.mjs
+          node scripts/test_social_upgrade.mjs
+          node scripts/test_call_security.mjs
+          node scripts/test_call_verify.mjs
+          node scripts/test_features3.mjs
+          node scripts/test_post_features.mjs
+          node scripts/test_post_features2.mjs
+          node scripts/test_profile_image_xss.mjs
+          node scripts/test_reels_viewer.mjs
+          node scripts/test_story_media.mjs
+          node scripts/test_google_signup_pbkdf_cap.mjs
           node scripts/test_google_apps_email.mjs
           node scripts/test_admin_email_delivery.mjs
           node scripts/test_adhan_voices.mjs
@@ -80,3 +90,17 @@ jobs:
           node scripts/web-tests/calls.mjs
           node scripts/web-tests/notifications.mjs
           node scripts/web-tests/post-reader.mjs
+  web-rtc:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.51.0
+      - name: Three Chrome clients with simulated microphones and cameras
+        run: python scripts/web-tests/meet.py

@@ -33,7 +33,7 @@ class CallNotificationStyleTest {
         assertEquals(android.app.Notification.CATEGORY_CALL, notification.category)
         assertEquals(R.drawable.atta_notification_icon, notification.smallIcon.resId)
         assertNull("Keep the app logo only inside the call card; do not reserve a second thumbnail slot", notification.getLargeIcon())
-        assertEquals(0xFFE6B94E.toInt(), notification.color)
+        assertEquals(0xFF1877F2.toInt(), notification.color)
         val compact = notification.contentView.apply(context, FrameLayout(context))
         val headsUp = notification.headsUpContentView.apply(context, FrameLayout(context))
         assertEquals(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_DIP, 64f, context.resources.displayMetrics).toInt(), compact.layoutParams.height)

@@ -39,5 +39,6 @@ test('Sports cards use direct anchor gestures for YTV without trying browser HLS
   assert.match(modules,/AttaYtvWebLaunch\?\.url\(c\.streamUrl\)/);
   assert.doesNotMatch(modules,/bridge\.sportsPlayback\(channel\.id\)/);
   assert.match(modules,/AttaSportsPlayer\.play\(host,url,channel\.format\)/);
-  assert.ok(html.indexOf('ytv-web-launch.js?v=14.21') < html.indexOf('web-modules.js?v=14.23'));
+  const before=html.indexOf('<script src="ytv-web-launch.js?v=');
+  assert.ok(before>=0 && before < html.indexOf('<script src="web-modules.js?v='));
 });

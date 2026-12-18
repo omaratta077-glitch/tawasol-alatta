@@ -45,7 +45,7 @@ class CallWindowDeviceTest {
             val deadline = SystemClock.uptimeMillis() + 7000
             while (!visible("متصل الاختبار") && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(100)
             assertTrue("Overlay caller name above Home", visible("متصل الاختبار"))
-            assertTrue("Approved full logo", visible("AL-ATTA MEDIA"))
+            assertTrue("Approved full logo", visible("AL-ATTA"))
             assertTrue("Answer action", visible("رد")); assertTrue("Reject action", visible("رفض"))
             // مدة أطول من إشعار عابر عادي أعلى الشاشة.
             SystemClock.sleep(6000)

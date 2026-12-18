@@ -42,5 +42,10 @@ class MessengerActionsDeviceTest {
 @androidx.compose.runtime.Composable
 private fun Thread(messages: List<JSONObject>, onAudio: () -> Unit = {}, onVideo: () -> Unit = {}) {
     MessengerThread(JSONObject().put("username", "friend").put("fullName", "صاحبي"), "friend", "owner", messages,
-        "", false, {}, {}, {}, {}, {}, {}, {}, onAudio, onVideo, { _, _ -> }, {}, {})
+        hasOlder = false, onOlder = {}, onEdit = { _, _ -> }, onForward = { _, _ -> },
+        chatText = "", sending = false, onTextChange = {}, onSend = {},
+        onPickImage = {}, onPickVideo = {}, onPickAudio = {}, onPickDocument = {},
+        onProfile = {}, onVoiceCall = onAudio, onVideoCall = onVideo,
+        onDeleteMessage = { _, _ -> }, onBack = {}, onRefresh = {})
 }
+

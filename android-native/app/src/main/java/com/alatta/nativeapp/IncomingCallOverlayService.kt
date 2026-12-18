@@ -46,6 +46,13 @@ internal fun callWindowCard(context: Context, call: PushCall, answer: () -> Unit
         setPadding(dp(18), dp(18), dp(18), dp(18))
         background = shape(0xFF050709.toInt(), 24, gold)
         elevation = dp(10).toFloat()
+        if (call.displayName.isNotBlank()) {
+            addView(ImageView(context).apply {
+                setImageBitmap(attaBlueLogoBitmap())
+                contentDescription = "AL-ATTA"
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }, LinearLayout.LayoutParams(dp(30), dp(30)).apply { bottomMargin = dp(4) })
+        }
         // دائرة حرف المتصل بإطار ذهبي (أو الشعار عند غياب الاسم).
         addView(FrameLayout(context).apply {
             background = GradientDrawable().apply {

@@ -670,6 +670,10 @@ internal fun MessengerThread(
     fallbackUsername: String,
     myUsername: String,
     messages: List<JSONObject>,
+    hasOlder: Boolean,
+    onOlder: () -> Unit,
+    onEdit: (String, String) -> Unit,
+    onForward: (String, String) -> Unit,
     chatText: String,
     sending: Boolean,
     onTextChange: (String) -> Unit,
@@ -687,6 +691,20 @@ internal fun MessengerThread(
 ) {
     val clipboard = LocalClipboardManager.current
     var deleteMessage by remember(fallbackUsername) { mutableStateOf<JSONObject?>(null) }
+    var editTarget by remember(fallbackUsername) { mutableStateOf<JSONObject?>(null) }
+    var forward by remember(fallbackUsername) { mutableStateOf(false) }
+    var value by remember(fallbackUsername) { mutableStateOf("") }
+    editTarget?.let { target ->
+        AlertDialog(onDismissRequest = { editTarget = null },
+            title = { Text(if (forward) "تحويل الرسالة" else "تعديل الرسالة") },
+            text = { OutlinedTextField(value = value, onValueChange = { value = it.take(if (forward) 64 else 6000) },
+                label = { Text(if (forward) "اسم مستخدم الصديق المستلم" else "الرسالة") }) },
+            confirmButton = { TextButton(enabled = value.isNotBlank() && !sending, onClick = {
+                if (forward) onForward(value, target.optString("text")) else onEdit(target.optString("id"), value)
+                editTarget = null
+            }) { Text(if (forward) "إرسال" else "حفظ") } },
+            dismissButton = { TextButton(onClick = { editTarget = null }) { Text("إلغاء") } })
+    }
     deleteMessage?.let { item ->
         val mine = item.optString("from").equals(myUsername, ignoreCase = true)
         AlertDialog(onDismissRequest = { deleteMessage = null }, title = { Text(AttaLocale.tr("خيارات الرسالة")) },
@@ -694,6 +712,20 @@ internal fun MessengerThread(
                 if (item.optString("text").isNotBlank()) TextButton(onClick = {
                     clipboard.setText(AnnotatedString(item.optString("text"))); deleteMessage = null
                 }) { Text(AttaLocale.tr("نسخ"), color = ChatBlue) }
+                if (item.optString("text").isNotBlank()) {
+                    TextButton(onClick = {
+                        onTextChange("↩ @" + item.optString("from") + " «" + item.optString("text").take(120) + "»\n")
+                        deleteMessage = null
+                    }) { Text("رد باقتباس", color = ChatBlue) }
+                    TextButton(onClick = {
+                        value = ""; forward = true; editTarget = item; deleteMessage = null
+                    }) { Text("تحويل النص", color = ChatBlue) }
+                    if (mine && item.optString("mediaType") == "text" && System.currentTimeMillis() - item.optLong("ts") < 900000L) {
+                        TextButton(onClick = {
+                            value = item.optString("text"); forward = false; editTarget = item; deleteMessage = null
+                        }) { Text("تعديل", color = ChatBlue) }
+                    }
+                }
                 watchRoomInviteCode(item.optString("text"))?.let { code -> TextButton(onClick = {
                     clipboard.setText(AnnotatedString(code)); deleteMessage = null
                 }) { Text(AttaLocale.tr("نسخ كود الغرفة"), color = ChatBlue) } }
@@ -740,8 +772,8 @@ internal fun MessengerThread(
     val visibleMessages = remember(messages) {
         messages.filter { it.optString("mediaType") != "call-signal" && !it.optBoolean("deletedForEveryone") }
     }
-    LaunchedEffect(visibleMessages.size, fallbackUsername) {
-        if (visibleMessages.isNotEmpty()) listState.animateScrollToItem(visibleMessages.lastIndex)
+    LaunchedEffect(visibleMessages.lastOrNull()?.optString("id"), fallbackUsername) {
+        if (visibleMessages.isNotEmpty()) listState.animateScrollToItem(visibleMessages.lastIndex + (if (hasOlder) 1 else 0))
     }
     val name = contactName(person).takeIf { it != "مستخدم" } ?: "محادثة خاصة"
     Column(Modifier.fillMaxSize().background(ChatBackground).imePadding()) {
@@ -778,6 +810,11 @@ internal fun MessengerThread(
         } else {
             LazyColumn(Modifier.weight(1f), state = listState,
                 contentPadding = PaddingValues(top = 15.dp, bottom = 12.dp)) {
+                if (hasOlder) item {
+                    TextButton(onClick = onOlder, enabled = !sending, modifier = Modifier.fillMaxWidth()) {
+                        Text("رسائل أقدم", color = ChatBlue)
+                    }
+                }
                 items(visibleMessages, key = { it.optString("id").ifBlank { it.hashCode().toString() } }) { message ->
                     ChatBubble(message, message.optString("from").equals(myUsername, ignoreCase = true),
                         onCall = { type -> if (type == "video") onVideoCall() else onVoiceCall() },

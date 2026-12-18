@@ -12,6 +12,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [33], application = android.app.Application::class)
 class PostFeaturesTest {
     @Test fun pollDraftValidationMatchesContract() {
         assertNull(pollDraftError("أي لون تفضل؟", listOf("ذهبي", "أسود"), 24))

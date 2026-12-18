@@ -209,10 +209,9 @@ for (const groupId of ['morning', 'evening']) {
   const groupBlock=azkarCatalog.slice(groupStart, nextGroup < 0 ? undefined : nextGroup);
   assert.ok(groupBlock.includes('dailyAdhkar('), `${groupId} uses the daily catalog`);
 }
-assert.ok(azkarCatalog.includes('fatiha, ayatKursi, baqarahEnding') &&
-  azkarCatalog.includes('val closingIds = listOf(') &&
-  azkarCatalog.includes('"salawat-daily", "tasbih", "repent-day", "tawhid"') &&
-  azkarCatalog.includes('closingIds.map { id -> entries.single { it.id == id } }') &&
+assert.ok(azkarCatalog.includes('ayatKursi, baqarahEnding, ikhlas, falaq, nas') &&
+  azkarCatalog.includes('return main + extraDailyAdhkar(evening)') &&
+  azkarCatalog.includes('extraDailyAdhkar(evening: Boolean) = listOf(\n    fatiha,') &&
   azkarCatalog.includes('Dhikr("salawat-daily"') &&
   azkarCatalog.includes('سَيِّدِنَا مُحَمَّدٍ", 10,') &&
   azkarCatalog.includes('Dhikr("worry-debt"') &&
@@ -222,7 +221,7 @@ assert.ok(azkarCatalog.includes('fatiha, ayatKursi, baqarahEnding') &&
   azkarCatalog.includes('سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ", 10,') &&
   azkarCatalog.includes('وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ", 100, "صحيح البخاري') &&
   !azkarCatalog.includes('Dhikr("salawat-ten"'),
-  'Morning/evening Adhkar keep Quran texts, custom repetition targets and ending: salawat, tasbih, forgiveness, canonical tawhid');
+  'Morning and evening Adhkar preserve Quran passages and counts, followed by the extra section');
 assert.ok(azkarScreen.includes('ContentScale.FillBounds') &&
   !azkarScreen.includes('ContentScale.Crop') &&
   azkarScreen.includes('Arrangement.spacedBy(12.dp)') &&
@@ -248,11 +247,11 @@ assert.ok(azkarScreen.includes('onShareImagePost(selectedGroup, selectedEntry)')
   filePathsXml.includes('<cache-path name="dhikr_gold_cards" path="share_cards/" />'),
   'Dhikr card is an actual PNG attached to the AL-ATTA post composer, never a system external share');
 assert.ok(azkarScreen.includes('AzkarHeaderPlaque(Modifier.weight(1f))') &&
-  azkarScreen.includes('val goldStyle = true') &&
+  azkarScreen.includes('val blueStyle = true') &&
   azkarScreen.includes('azkar_prayer_backdrop') &&
   azkarScreen.includes('page = category.id') &&
   !azkarScreen.includes('أذكار بعدد تكرار أكثر من 10'),
-  'Azkar preserves full passages with gold-black styling and only the ornamental header, not a category divider');
+  'Azkar preserves full passages with light blue and black styling and only the ornamental header, not a category divider');
 const socialEmbed=fs.readFileSync('android-native/app/src/main/java/com/alatta/nativeapp/SocialVideoEmbed.kt','utf8');
 assert.ok(socialEmbed.includes('socialVideoUrl(') &&
   socialEmbed.includes('SocialVideoPostEmbed(') &&
