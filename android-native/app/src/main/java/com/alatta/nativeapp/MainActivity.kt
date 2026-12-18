@@ -772,6 +772,8 @@ class MainActivity : ComponentActivity(), WatchRoomPipStateHost {
     }
 
     fun clearIncomingPush() { incomingPush = null }
+    /** تسليم مكالمة واردة والتطبيق مفتوح لحوار المكالمة الداخلي (setter خاص). */
+    internal fun offerIncomingPush(call: PushCall) { if (incomingPush == null) incomingPush = call }
     fun clearNotificationEvent() { requestedNotificationEvent = null }
     fun clearNotificationNavigation() { requestedNotificationTab = null }
 }
@@ -2222,7 +2224,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
     LaunchedEffect(Unit) {
         AttaPush.incomingHint.collect { hint ->
             if (hint != null) {
-                activity?.let { if (it.incomingPush == null) it.incomingPush = hint }
+                activity?.offerIncomingPush(hint)
                 AttaPush.clearIncomingHint(hint.callId)
             }
         }
