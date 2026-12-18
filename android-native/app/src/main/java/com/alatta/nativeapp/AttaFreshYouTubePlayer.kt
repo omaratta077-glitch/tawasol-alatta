@@ -803,7 +803,9 @@ internal fun AttaYouTubeSwipeStage(
         }
     ) {
         // التمديد للوضع الطولي في شاشة السحب فقط؛ الأفقي والعائم وPiP بلا تمديد.
-        val stretchToFill = swipeActive && maxHeight > maxWidth
+        // صورة يوتيوب طبيعية بنسبة أبعادها الأصلية بلا تمديد ولا قصّ
+        // (طلب عمر 2026-12-18): لا تمديد رأسي في أي وضع.
+        val stretchToFill = false
         if (swipeActive && current != null && current.thumbnail.isNotBlank()) {
             // خلفية الموقع: blur(28px) brightness(.55) scale(1.2).
             // تظهر في الشريطين فوق الفيديو (85% ارتفاع) وتحته وأثناء سحب التنقل.
@@ -820,8 +822,6 @@ internal fun AttaYouTubeSwipeStage(
         val videoWidth = minOf(maxWidth, maxHeight * 16f / 9f)
         Box(
             when {
-                stretchToFill -> Modifier.fillMaxSize()
-                    .offset { IntOffset(0, dragOffset.roundToInt()) }
                 swipeActive -> Modifier.align(Alignment.Center).width(videoWidth)
                     .offset { IntOffset(0, dragOffset.roundToInt()) }
                 pipMode -> Modifier.align(Alignment.Center).fillMaxSize()

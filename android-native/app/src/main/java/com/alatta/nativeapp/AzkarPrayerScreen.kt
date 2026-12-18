@@ -547,11 +547,9 @@ private fun AzkarPrayerContent(modifier: Modifier, onSharePost: (String) -> Unit
                 // من غير أيقونة شعار في الأعلى (طلب عمر 2026-12-18).
                 AzkarHeaderPlaque(Modifier.weight(1f), label = "الأذكار والعبادات")
             } else if (group != null) {
-                // يُكتب «الأذكار» فقط داخل الزخرفة في الأعلى، من غير أيقونة شعار.
-                AzkarHeaderPlaque(Modifier.weight(1f))
-                IconButton(onClick = { page = "home" }) {
-                    SiteIcon("arrow-left", tint = AzkarBlueLight, size = 22.dp)
-                }
+                // «الأذكار» في المنتصف بالضبط، من غير سهم رجوع ولا أيقونة
+                // شعار (طلب عمر 2026-12-18)؛ الرجوع بزر رجوع الهاتف.
+                AzkarHeaderPlaque(Modifier.fillMaxWidth())
             } else {
                 if (page != "home") IconButton(onClick = { page = "home" }) {
                     SiteIcon("arrow-left", tint = AzkarBlue, size = 22.dp)
@@ -618,6 +616,15 @@ private fun AzkarPrayerContent(modifier: Modifier, onSharePost: (String) -> Unit
                                     label = entry.title,
                                     inCard = true
                                 )
+                                // رقم ترتيب الذكر في دائرة على الطرف المقابل لعلامة الإكمال.
+                                Box(Modifier.align(Alignment.CenterStart).size(26.dp)
+                                    .clip(CircleShape).background(AzkarPanel)
+                                    .border(1.dp, AzkarBlue, CircleShape),
+                                    contentAlignment = Alignment.Center) {
+                                    Text("${index + 1}", color = AzkarBlueLight,
+                                        fontWeight = FontWeight.Bold, fontSize = 12.sp,
+                                        maxLines = 1)
+                                }
                                 if (count >= entry.target) {
                                     SiteIcon("check", modifier = Modifier.align(Alignment.CenterEnd),
                                         tint = AzkarBlueLight, size = 22.dp)

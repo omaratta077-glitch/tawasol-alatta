@@ -4599,7 +4599,7 @@ body.post-media-open{overflow:hidden!important}
 /* عمر: 85% لكل فيديوهات المنشورات ويوتيوب في عارض المنشور، عرض كامل متمركز والتحكم مرفوع فوقه بلا تداخل */
 .post-media-stage>video{position:absolute;left:0;top:calc(7.5% - 5px);width:100%;height:calc(85% + 10px);display:block;object-fit:contain;user-select:none;-webkit-user-drag:none}
 .post-media-stage>video.is-vertical{object-fit:cover}
-.post-media-youtube{position:absolute;left:0;right:0;top:calc(7.5% - 5px);height:calc(85% + 10px);background:#000}
+.post-media-youtube{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);width:100%;aspect-ratio:16/9;max-height:100%;background:#000}
 .post-media-youtube iframe{display:block;width:100%;height:100%;border:0}
 .post-media-viewer button{font:inherit;color:#fff;background:transparent;border:0;cursor:pointer}
 .post-media-viewer button:focus-visible,.post-media-progress:focus-visible{outline:2px solid #1877F2;outline-offset:2px}
@@ -4875,3 +4875,7 @@ body #appView .reference-composer-tools>*{min-width:0}
 .post-media-top .post-media-my-profile{position:absolute;top:calc(60px + env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left))}
 .post-media-top{padding-left:calc(64px + env(safe-area-inset-left))}
 @media(max-height:520px){.post-media-rail{top:calc(108px + env(safe-area-inset-top))}}
+
+/* الأذكار: العنوان في المنتصف ورقم ترتيب على كل ذكر (طلب عمر 2026-12-18) */
+.azkar-page-title{text-align:center}
+.azkar-number{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 4px;border:1px solid #4FB3FF;border-radius:50%;color:#4FB3FF;font-size:13px;font-weight:800;vertical-align:middle}
