@@ -94,15 +94,28 @@ internal fun AttaExpandableVideo(url: String, posterUrl: String? = null, onOpen:
         ?.let { (it.width.toFloat() / it.height).coerceIn(9f / 16f, 16f / 9f) }
         ?: posterAspect.takeIf { it > 0f }?.coerceIn(9f / 16f, 16f / 9f)
         ?: (16f / 9f)
+    // تشغيل تلقائي داخلي مثل فيسبوك: الأكثر ظهورًا يشتغل وحده صامتًا
+    // داخل البطاقة نفسها، والنقر يوقف/يشغّل، وزر التوسعة يفتح العارض.
+    val feedKey = remember(url) { "uploaded:" + url + ":" + java.util.UUID.randomUUID() }
+    val feedActive = FeedVideoCoordinator.isActive(feedKey)
+    var userPaused by remember(url) { mutableStateOf(false) }
+    var firstFrame by remember(url) { mutableStateOf(false) }
+    LaunchedEffect(feedActive) { if (!feedActive) userPaused = false }
+    val inlinePlaying = feedActive && !userPaused && !FeedVideoCoordinator.viewerOpen
     Box(Modifier.fillMaxWidth().aspectRatio(frameAspect).clip(RoundedCornerShape(12.dp))
-        .background(Color.Black).clickable { if (onOpen != null) onOpen() else expanded = true },
+        .background(Color.Black).feedVideoVisibility(feedKey)
+        .clickable {
+            if (feedActive || firstFrame) userPaused = !userPaused
+            else if (onOpen != null) onOpen() else expanded = true
+        },
         contentAlignment = Alignment.Center) {
-        // احتفظ دائمًا بالصورة المستخرجة أسفل الملصق البعيد الاختياري.
-        preview?.let { frame ->
+        // الصورة المصغرة أسفل المشغّل داخل العنصر نفسه وتختفي عند
+        // أول إطار، فلا تظهر صورة فوق الفيديو ولا عنصران متراكبان.
+        if (!firstFrame) preview?.let { frame ->
             Image(frame.asImageBitmap(), contentDescription = "معاينة الفيديو",
                 modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
-        if (!posterUrl.isNullOrBlank() && !posterFailed) {
+        if (!firstFrame && !posterUrl.isNullOrBlank() && !posterFailed) {
             coil.compose.AsyncImage(model = remember(posterUrl) { coil.request.ImageRequest.Builder(context).data(posterUrl).allowHardware(false).build() }, contentDescription = "صورة معاينة الفيديو",
                 modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
                 onError = { posterFailed = true }, onSuccess = { state ->
@@ -113,13 +126,22 @@ internal fun AttaExpandableVideo(url: String, posterUrl: String? = null, onOpen:
                     if (bitmap != null && bitmap.config != Bitmap.Config.HARDWARE && VideoPostPreview.mostlyBlack(bitmap)) posterFailed = true
                 })
         }
-        if (needsFrame && preview == null) TextButton(onClick = { retry++ },
+        InlineFeedVideo(url, feedActive, userPaused, onFirstFrame = { firstFrame = true })
+        if (needsFrame && preview == null && !firstFrame) TextButton(onClick = { retry++ },
             modifier = Modifier.align(Alignment.BottomCenter)) {
             Text(if (loading) "جارٍ تحميل صورة الفيديو…" else "إعادة تحميل صورة الفيديو", color = Color.White, fontSize = 11.sp)
         }
-        Surface(color = Color(0xBB101418), shape = RoundedCornerShape(50),
+        if (!inlinePlaying) Surface(color = Color(0xBB101418), shape = RoundedCornerShape(50),
             border = androidx.compose.foundation.BorderStroke(2.dp, Color.White)) {
             SiteIcon("play", size = 35.dp, tint = Color.White, modifier = Modifier.padding(13.dp))
+        }
+        FeedMuteButton(Modifier.align(Alignment.BottomStart).padding(10.dp))
+        Box(Modifier.align(Alignment.BottomEnd).padding(10.dp).size(38.dp)
+            .background(Color(0x99000000), androidx.compose.foundation.shape.CircleShape)
+            .clickable { if (onOpen != null) onOpen() else expanded = true },
+            contentAlignment = Alignment.Center) {
+            SiteIcon("pip", size = 20.dp, tint = Color.White,
+                contentDescription = "تكبير الفيديو")
         }
     }
     if (expanded) AttaFreshReelsViewer(
@@ -206,7 +228,7 @@ internal fun AttaPostMediaViewer(
     playbackKey: Any? = null,
     validatedChannelUrl: String? = null,
     reelsOnly: Boolean = false,
-    youtubeShortContent: (@Composable (String, Int, Boolean, (Boolean) -> Unit, (Float, Float) -> Unit, Boolean) -> Unit)? = null,
+    youtubeShortContent: (@Composable (String, Int, Boolean, (Boolean) -> Unit, (Float, Float) -> Unit, Boolean, Boolean) -> Unit)? = null,
     rejectedShortIds: Set<String> = emptySet(),
     nextReelsCursor: String? = null,
     onLoadMoreReels: (() -> Unit)? = null,
@@ -610,7 +632,7 @@ internal fun AttaPostMediaViewer(
                                     { active ->
                                         youtubePlaying = active
                                         if (active) youtubeStarted = true
-                                    }, onShortDrag, shortFormat)
+                                    }, onShortDrag, shortFormat, false)
                             }
                         }
                     }

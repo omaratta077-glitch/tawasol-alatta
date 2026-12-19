@@ -4906,3 +4906,6 @@ body:has(#appView[data-page="homePage"]:not(.hidden)) #attaFloatingBubble{displa
 #attaFloatingBubble:not(.open) .afb-item:nth-child(3){transition-delay:0ms}
 @media (prefers-reduced-motion:reduce){#attaFloatingBubble .afb-item,#attaFloatingBubble .afb-item .afb-label,#attaFloatingBubble .afb-main svg{transition-duration:.01ms;transition-delay:0ms}}
 #attaFloatingBubble.afb-dragging .afb-item{transition:none}
+
+.post-video-preview .post-video-muted{cursor:pointer}
+.post-video-preview .post-video-muted.is-unmuted::after{display:none!important}

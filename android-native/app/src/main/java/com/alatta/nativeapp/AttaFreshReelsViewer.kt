@@ -72,7 +72,7 @@ internal fun AttaFreshReelsViewer(
     onShare: (suspend (String) -> Unit)? = null,
     onStats: (String, JSONObject) -> Unit = { _, _ -> },
     onOpenProfile: (String) -> Unit = {},
-    youtubeShortContent: (@Composable (String, Int, Boolean, (Boolean) -> Unit, (Float, Float) -> Unit, Boolean) -> Unit)? = null,
+    youtubeShortContent: (@Composable (String, Int, Boolean, (Boolean) -> Unit, (Float, Float) -> Unit, Boolean, Boolean) -> Unit)? = null,
     rejectedShortIds: Set<String> = emptySet(),
     nextReelsCursor: String? = null,
     onLoadMoreReels: (() -> Unit)? = null,
@@ -92,6 +92,10 @@ internal fun AttaFreshReelsViewer(
 ) {
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
+    DisposableEffect(Unit){
+        FeedVideoCoordinator.viewerOpen=true
+        onDispose{FeedVideoCoordinator.viewerOpen=false}
+    }
     // Never page onto a YouTube reel this call site cannot render (the feed
     // fullscreen entry passes no youtubeShortContent): it would sit on the
     // loading text forever instead of playing.
@@ -232,6 +236,9 @@ internal fun AttaFreshReelsViewer(
         if(isUploaded && player!=null){
             player.pause()
             player.setMediaItem(MediaItem.fromUri(reel.videoUrl))
+            // التوسيع من البطاقة يكمل من موضع التشغيل الداخلي نفسه.
+            val savedPosition=FeedVideoCoordinator.positions[reel.videoUrl] ?: 0L
+            if(savedPosition>0L)player.seekTo(savedPosition)
             player.prepare()
             player.playWhenReady=true
             player.play()
@@ -256,6 +263,7 @@ internal fun AttaFreshReelsViewer(
         if(sheet==null && !shareMenu){
             val next=index+delta
             if(next in reels.indices){
+                if(isUploaded)player?.let{FeedVideoCoordinator.positions[reel.videoUrl]=it.currentPosition.coerceAtLeast(0L)}
                 player?.pause()
                 // Leaving YouTube for an uploaded/social reel: pause it.
                 // Swiping YouTube -> YouTube must not send pause: the
@@ -294,6 +302,7 @@ internal fun AttaFreshReelsViewer(
         }
     }
     val dismiss:()->Unit={
+        if(isUploaded)player?.let{FeedVideoCoordinator.positions[reel.videoUrl]=it.currentPosition.coerceAtLeast(0L)}
         player?.pause()
         if(youtubeId!=null){
             youtubePlaying=false
@@ -413,8 +422,7 @@ internal fun AttaFreshReelsViewer(
             }
         }
     }
-    Dialog(onDismissRequest={if(sheet!=null)sheet=null else dismiss()},
-        properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false,dismissOnClickOutside=true)){
+    @Composable fun viewerContent(){
         val view=LocalView.current
         val window=(view.parent as? DialogWindowProvider)?.window
         val density=LocalDensity.current
@@ -516,7 +524,7 @@ internal fun AttaFreshReelsViewer(
                             Box(Modifier.fillMaxWidth().height(h).background(Color.Black)){
                                 // Keep the Compose player mounted when switching YouTube clips.
                                 youtubeShortContent(youtubeId,youtubeCommand,youtubeCommandPlay,
-                                    {youtubePlaying=it},onWebDrag,short)
+                                    {youtubePlaying=it},onWebDrag,short,muted)
                             }
                         }
                     }
@@ -733,8 +741,8 @@ internal fun AttaFreshReelsViewer(
                             SiteIcon("pip",size=AttaSizes.iconReelsTop,tint=Color.White,
                                 contentDescription="تشغيل في نافذة عائمة")
                         }
-                    if(isUploaded && player!=null)
-                        IconButton(onClick={muted=!muted},
+                    if((isUploaded && player!=null) || youtubeId!=null)
+                        IconButton(onClick={muted=!muted;FeedVideoCoordinator.muted=muted},
                             modifier=Modifier.size(AttaSizes.circleButton).background(Color(0x66000000),CircleShape)){
                             SiteIcon(if(muted)"volume-off" else "volume",
                                 size=AttaSizes.iconReelsTop,tint=Color.White,
@@ -834,6 +842,14 @@ internal fun AttaFreshReelsViewer(
                 onOpenProfile={username->dismiss();onOpenProfile(username)},
                 onDismiss={sheet=null})
         }
+    }
+    // PiP يعرض نافذة النشاط لا نافذة الحوار؛ ففي التصغير يُعرض
+    // المحتوى نفسه مباشرة بنفس المشغّل والموضع، بدل نافذة فارغة
+    // وانقطاع الفيديو عند تصغير الشاشة.
+    if(pipMode)viewerContent()
+    else Dialog(onDismissRequest={if(sheet!=null)sheet=null else dismiss()},
+        properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false,dismissOnClickOutside=true)){
+        viewerContent()
     }
 }
 

@@ -1421,7 +1421,7 @@ function addRichMessage(msg){
     ${msg.mediaType==='call-event'?`<div>📞 ${esc(callEventLabel(msg))}</div>`:
       (msg.text?`<div>${esc(msg.text)}</div>`:"")}
     ${media}
-    ${mine?`<div class="message-read-state">${state}</div>`:""}
+    ${mine&&msg.mediaType!=='call-event'?`<div class="message-read-state">${state}</div>`:""}
   `;
 
   if(msg.mediaType==='call-event'){
@@ -1457,7 +1457,9 @@ function addRichMessage(msg){
       button.onclick=e=>{e.stopPropagation();copyPrivateMessage(code,button);};div.append(button);}
   }
 
-  $("messages").appendChild(div);
+  const messagesBox=$("messages");
+  if(mine&&msg.mediaType!=="call-event")messagesBox.querySelectorAll(".message-read-state").forEach(el=>el.remove());
+  messagesBox.appendChild(div);
   $("messages").scrollTop=$("messages").scrollHeight;
 }
 
@@ -2834,6 +2836,7 @@ const postMediaUI={catalogue:new Map(),playlist:[],index:0,kind:"image",root:nul
 // بطاقات فيديو الموجز: مراقب واحد، تشغيل صامت تلقائي عند الظهور،
 // وإيقاف عند الابتعاد، وفيديو واحد فقط يعمل في الموجز في أي وقت.
 const feedVideoRatios=new Map();
+let feedVideoMuted=true; // زر السماعة في البطاقة يبدّل صوت فيديوهات الموجز كلها
 let feedVideoObserver=null,feedVideoPlaying=null;
 function pauseFeedVideos(except=null){
   document.querySelectorAll(".post-video-preview video").forEach(v=>{
@@ -2859,13 +2862,24 @@ function refreshFeedVideoAutoplay(){
   }
   if(!best){pauseFeedVideos();return;}
   pauseFeedVideos(best);
-  best.muted=true;best.loop=true;best.playsInline=true;
+  best.muted=feedVideoMuted;best.loop=true;best.playsInline=true;
   if(best.paused){
     const attempt=best.play();
-    if(attempt?.catch)attempt.catch(()=>{best.closest(".post-video-preview")?.classList.remove("is-playing");});
+    if(attempt?.catch)attempt.catch(()=>{
+      // المتصفح رفض التشغيل بصوت: أكمل صامتًا وزر السماعة يفتحه.
+      if(!best.muted){best.muted=true;feedVideoMuted=true;syncFeedMuteButtons();best.play().catch(()=>{});}
+      else best.closest(".post-video-preview")?.classList.remove("is-playing");
+    });
   }
   feedVideoPlaying=best;
   best.closest(".post-video-preview")?.classList.add("is-playing");
+}
+function syncFeedMuteButtons(){
+  document.querySelectorAll(".post-video-muted").forEach(btn=>{
+    btn.classList.toggle("is-unmuted",!feedVideoMuted);
+    btn.setAttribute("aria-label",feedVideoMuted?"تشغيل الصوت":"كتم الصوت");
+    btn.setAttribute("title",feedVideoMuted?"تشغيل الصوت":"كتم الصوت");
+  });
 }
 function observeFeedVideos(scope){
   if(!("IntersectionObserver" in window))return;
@@ -2880,7 +2894,7 @@ function observeFeedVideos(scope){
     document.addEventListener("visibilitychange",refreshFeedVideoAutoplay);
   }
   scope.querySelectorAll(".post-video-preview video").forEach(v=>{
-    v.muted=true;v.loop=true;v.playsInline=true;
+    v.muted=feedVideoMuted;v.loop=true;v.playsInline=true;
     if(!feedVideoRatios.has(v)){feedVideoRatios.set(v,0);feedVideoObserver.observe(v);}
     if(!v.dataset.feedBound){v.dataset.feedBound="1";v.addEventListener("pause",()=>v.closest(".post-video-preview")?.classList.remove("is-playing"));}
   });
@@ -3512,6 +3526,19 @@ function bindPostMedia(posts,scope){
   });
   scope.querySelectorAll('[data-post-people]').forEach(button=>button.onclick=()=>openPostPanel(button.dataset.postPeople,"reactions"));
   scope.querySelectorAll('[data-post-comments]').forEach(button=>button.onclick=()=>openPostPanel(button.dataset.postComments,"comments"));
+  scope.querySelectorAll(".post-video-muted").forEach(btn=>{
+    btn.setAttribute("role","button");btn.tabIndex=0;
+    const toggle=e=>{
+      e.preventDefault();e.stopPropagation();
+      feedVideoMuted=!feedVideoMuted;
+      document.querySelectorAll(".post-video-preview video").forEach(v=>{v.muted=feedVideoMuted;});
+      syncFeedMuteButtons();
+      if(!feedVideoMuted)refreshFeedVideoAutoplay();
+    };
+    btn.onclick=toggle;
+    btn.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){toggle(e);}};
+  });
+  syncFeedMuteButtons();
   observeFeedVideos(scope);
 }
 function createPostMediaRoot(){
@@ -4094,10 +4121,10 @@ async function loadProfilePosts(username,more=false){
         ${renderPostText(post,"profile-post-text")}
         ${renderPoll(post)}
         ${youtubePostFrame(post)}
-        ${post.image?`<img class="profile-post-image" data-open-post-media="${esc(post.id)}" data-media-kind="image" loading="lazy" decoding="async" src="${safeMediaSrc(post.image)}" alt="صورة المنشور">`:""}
-        ${post.video?`<button class="post-video-preview" data-open-post-media="${esc(post.id)}" data-media-kind="video" aria-label="فتح الفيديو"><video muted loop playsinline preload="metadata" src="${safeMediaSrc(post.video)}"></video><span class="post-video-play">${uiIcon("play")}</span><span class="post-video-muted" aria-hidden="true">${uiIcon("volume")}</span></button>`:""}
+        ${post.image&&!post.video&&!youtubePostInfo(post.text).id?`<img class="profile-post-image" data-open-post-media="${esc(post.id)}" data-media-kind="image" loading="lazy" decoding="async" src="${safeMediaSrc(post.image)}" alt="صورة المنشور">`:""}
+        ${post.video?`<button class="post-video-preview" data-open-post-media="${esc(post.id)}" data-media-kind="video" aria-label="فتح الفيديو"><video muted loop playsinline preload="metadata" ${post.image?`poster="${safeMediaSrc(post.image)}"`:""} src="${safeMediaSrc(post.video)}"></video><span class="post-video-play">${uiIcon("play")}</span><span class="post-video-muted" aria-hidden="true">${uiIcon("volume")}</span></button>`:""}
         ${post.sharedPost?`<div class="shared-post-box"><div class="shared-post-head">@${esc(post.sharedPost.authorInfo?.username||post.sharedPost.author)} ${pinnedBadge(post.sharedPost)} ${editedBadge(post.sharedPost)}</div>${renderPostText(post.sharedPost)}${renderPoll(post.sharedPost)}
-          ${youtubePostFrame(post.sharedPost)}${post.sharedPost.image?`<img loading="lazy" decoding="async" src="${safeMediaSrc(post.sharedPost.image)}" class="shared-post-image" alt="">`:""}</div>`:""}
+          ${youtubePostFrame(post.sharedPost)}${post.sharedPost.image&&!post.sharedPost.video&&!youtubePostInfo(post.sharedPost.text).id?`<img loading="lazy" decoding="async" src="${safeMediaSrc(post.sharedPost.image)}" class="shared-post-image" alt="">`:""}</div>`:""}
         <div class="profile-post-footer"><div class="profile-post-stats"><button data-post-people="${esc(post.id)}" aria-label="عرض المعجبين والمتفاعلين">${iconHeart()} ${reactionCount} <span>المتفاعلون</span></button><button data-post-comments="${esc(post.id)}" aria-label="عرض أصحاب التعليقات">${iconComment()} ${commentCount} <span>التعليقات</span></button></div><button class="profile-post-open" data-profile-post-open="${esc(post.id)}">عرض المنشور</button></div>
       </article>`;
     }).join("");
@@ -4304,15 +4331,15 @@ async function loadPosts(more=false){
         ${renderPostText(post)}
         ${renderPoll(post)}
         ${youtubePostFrame(post)}
-        ${post.image?`<img class="post-image reference-post-image" data-open-post-media="${esc(post.id)}" data-media-kind="image" loading="lazy" decoding="async" src="${safeMediaSrc(post.image)}" alt="صورة المنشور">`:""}
-        ${post.video?`<button class="post-video-preview" data-open-post-media="${esc(post.id)}" data-media-kind="video" aria-label="فتح الفيديو"><video muted loop playsinline preload="metadata" src="${safeMediaSrc(post.video)}"></video><span class="post-video-play">${uiIcon("play")}</span><span class="post-video-muted" aria-hidden="true">${uiIcon("volume")}</span></button>`:""}
+        ${post.image&&!post.video&&!youtubePostInfo(post.text).id?`<img class="post-image reference-post-image" data-open-post-media="${esc(post.id)}" data-media-kind="image" loading="lazy" decoding="async" src="${safeMediaSrc(post.image)}" alt="صورة المنشور">`:""}
+        ${post.video?`<button class="post-video-preview" data-open-post-media="${esc(post.id)}" data-media-kind="video" aria-label="فتح الفيديو"><video muted loop playsinline preload="metadata" ${post.image?`poster="${safeMediaSrc(post.image)}"`:""} src="${safeMediaSrc(post.video)}"></video><span class="post-video-play">${uiIcon("play")}</span><span class="post-video-muted" aria-hidden="true">${uiIcon("volume")}</span></button>`:""}
         ${post.sharedPost?`
         <div class="shared-post-box">
           <div class="shared-post-head">@${esc(post.sharedPost.authorInfo?.username||post.sharedPost.author)} ${pinnedBadge(post.sharedPost)} ${editedBadge(post.sharedPost)}</div>
           ${renderPostText(post.sharedPost)}
           ${renderPoll(post.sharedPost)}
           ${youtubePostFrame(post.sharedPost)}
-          ${post.sharedPost.image?`<img loading="lazy" decoding="async" src="${safeMediaSrc(post.sharedPost.image)}" class="shared-post-image" alt="">`:""}
+          ${post.sharedPost.image&&!post.sharedPost.video&&!youtubePostInfo(post.sharedPost.text).id?`<img loading="lazy" decoding="async" src="${safeMediaSrc(post.sharedPost.image)}" class="shared-post-image" alt="">`:""}
         </div>`:""}
         <div class="reference-post-footer fb-lite-post-footer">
           <div class="fb-lite-post-counts">
@@ -5189,8 +5216,8 @@ function featurePostCardHtml(post,{collectionSelect=false}={}){
     ${renderPoll(post)}
     ${post.sharedPost?renderPoll(post.sharedPost):""}
     ${youtubePostFrame(post)}
-    ${post.image?`<img src="${safeMediaSrc(post.image)}" data-open-post-media="${esc(post.id)}" data-media-kind="image" loading="lazy" alt="صورة المنشور">`:""}
-    ${post.video?`<button class="post-video-preview" data-open-post-media="${esc(post.id)}" data-media-kind="video" aria-label="فتح الفيديو"><video muted loop playsinline preload="metadata" src="${safeMediaSrc(post.video)}"></video><span class="post-video-play">${uiIcon("play")}</span></button>`:""}
+    ${post.image&&!post.video&&!youtubePostInfo(post.text).id?`<img src="${safeMediaSrc(post.image)}" data-open-post-media="${esc(post.id)}" data-media-kind="image" loading="lazy" alt="صورة المنشور">`:""}
+    ${post.video?`<button class="post-video-preview" data-open-post-media="${esc(post.id)}" data-media-kind="video" aria-label="فتح الفيديو"><video muted loop playsinline preload="metadata" ${post.image?`poster="${safeMediaSrc(post.image)}"`:""} src="${safeMediaSrc(post.video)}"></video><span class="post-video-play">${uiIcon("play")}</span></button>`:""}
     ${collectionOptions}
   </article>`;
 }

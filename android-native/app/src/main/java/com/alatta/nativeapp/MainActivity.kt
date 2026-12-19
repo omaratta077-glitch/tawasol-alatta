@@ -1059,31 +1059,64 @@ internal class AttaYoutubeFullscreenChrome(
     verticalSwipeDrag: Boolean = false,
     stretchToFill: Boolean = false,
     showControls: Boolean = false,
-    onRotateRequest: (() -> Unit)? = null
+    onRotateRequest: (() -> Unit)? = null,
+    muted: Boolean = false,
+    feedScrollThrough: Boolean = false,
+    onMutedChanged: ((Boolean) -> Unit)? = null
 ) {
     AttaFreshYouTubePlayer(id, onMiniDrag, portrait, videoIsShort,
         playbackCommand, commandShouldPlay, onPlaybackChanged,
         autoPlay = autoPlay, verticalSwipeDrag = verticalSwipeDrag,
         stretchToFill = stretchToFill, showControls = showControls,
-        onRotateRequest = onRotateRequest)
+        onRotateRequest = onRotateRequest, muted = muted,
+        feedScrollThrough = feedScrollThrough, onMutedChanged = onMutedChanged)
 }
 
-/** تستخدم المنشورات مشغّل الموقع نفسه داخل البطاقة؛ والقسم YouTube وحده يملك نافذة عائمة. */
-/** Feed cards only show a preview. A single Activity-level player survives orientation. */
+/**
+ * بطاقة فيديو يوتيوب في منشور: عنصر واحد يشتغل تلقائيًا صامتًا عند
+ * ظهوره أثناء التمرير مثل فيسبوك (الأكثر ظهورًا فقط)، ويقف عند
+ * خروجه. زر السماعة يبدّل الصوت، وزر التوسعة يفتح مشغّل ملء
+ * الشاشة، والصورة المصغرة لا تبقى فوق المشغّل.
+ */
 @Composable
 internal fun YoutubePostMedia(videoId: String, playing: Boolean, onPlay: () -> Unit, onStop: () -> Unit) {
+    val feedKey = remember(videoId) { "youtube:" + videoId + ":" + java.util.UUID.randomUUID() }
+    val feedActive = FeedVideoCoordinator.isActive(feedKey)
+    var userPaused by remember(videoId) { mutableStateOf(false) }
+    LaunchedEffect(feedActive) { if (!feedActive) userPaused = false }
+    val inline = feedActive && !userPaused && !playing && !FeedVideoCoordinator.viewerOpen
     Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).aspectRatio(16f / 9f)
         .clip(RoundedCornerShape(14.dp)).background(Color.Black)
         .border(.7.dp, Border.copy(alpha = .7f), RoundedCornerShape(14.dp))
-        .clickable { if (playing) onStop() else onPlay() }, contentAlignment = Alignment.Center) {
-        var thumbnail by remember(videoId) { mutableStateOf("maxresdefault.jpg") }
-        AsyncImage("https://i.ytimg.com/vi/$videoId/$thumbnail", "معاينة الفيديو",
-            Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
-            onSuccess = { if (thumbnail == "maxresdefault.jpg" && it.result.drawable.intrinsicWidth < 320) thumbnail = "mqdefault.jpg" },
-            onError = { thumbnail = "mqdefault.jpg" })
-        Box(Modifier.size(66.dp).clip(CircleShape).background(Color.Black.copy(alpha = .35f)),
+        .feedVideoVisibility(feedKey),
+        contentAlignment = Alignment.Center) {
+        if (inline) {
+            YouTubePlayer(videoId, autoPlay = true,
+                muted = FeedVideoCoordinator.muted,
+                feedScrollThrough = true,
+                onMutedChanged = { FeedVideoCoordinator.muted = it })
+            // طبقة نقر رقيقة فوق المشغّل للإيقاف/التشغيل من دون حجب التمرير.
+            Box(Modifier.fillMaxSize().clickable { userPaused = true })
+        } else {
+            var thumbnail by remember(videoId) { mutableStateOf("maxresdefault.jpg") }
+            AsyncImage("https://i.ytimg.com/vi/$videoId/$thumbnail", "معاينة الفيديو",
+                Modifier.fillMaxSize().clickable {
+                    if (playing) onStop() else if (feedActive) userPaused = false else onPlay()
+                }, contentScale = ContentScale.Crop,
+                onSuccess = { if (thumbnail == "maxresdefault.jpg" && it.result.drawable.intrinsicWidth < 320) thumbnail = "mqdefault.jpg" },
+                onError = { thumbnail = "mqdefault.jpg" })
+            Box(Modifier.size(66.dp).clip(CircleShape).background(Color.Black.copy(alpha = .35f)),
+                contentAlignment = Alignment.Center) {
+                SiteIcon(if (playing) "pause" else "play-circle", size = 48.dp, tint = Color.White)
+            }
+        }
+        FeedMuteButton(Modifier.align(Alignment.BottomStart).padding(10.dp))
+        Box(Modifier.align(Alignment.BottomEnd).padding(10.dp).size(38.dp)
+            .background(Color(0x99000000), CircleShape)
+            .clickable { if (playing) onStop() else onPlay() },
             contentAlignment = Alignment.Center) {
-            SiteIcon(if (playing) "pause" else "play-circle", size = 48.dp, tint = Color.White)
+            SiteIcon("pip", size = 20.dp, tint = Color.White,
+                contentDescription = "تكبير الفيديو")
         }
     }
 }
@@ -3273,7 +3306,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
             darkColorScheme(primary = Gold, onPrimary = Color.White, background = Black, surface = Panel, onSurface = White, onBackground = White, surfaceVariant = attaCircleColor, onSurfaceVariant = Muted, outline = Border)
             else lightColorScheme(primary = Gold, onPrimary = Color.White, background = Black, surface = Panel, onSurface = White, onBackground = White, surfaceVariant = attaCircleColor, onSurfaceVariant = Muted, outline = Border)) {
             Box(Modifier.fillMaxSize().background(Black)) {
-            Column(if (youtubePipMode) Modifier.size(0.dp) else Modifier.fillMaxSize()
+            Column(if (youtubePipMode && !FeedVideoCoordinator.viewerOpen) Modifier.size(0.dp) else Modifier.fillMaxSize()
                 .background(Black).safeDrawingPadding().then(chromeGestureModifier)) {
                 if (token.isBlank()) {
                     // مرّر شاشة تسجيل الدخول فقط؛ واترك تنقل Android دون عائق.
@@ -3715,7 +3748,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                         startId = first.post.optString("id"),
                                         onDismiss = { navigate("الرئيسية") },
                                         rejectedShortIds = rejectedShortIds,
-                                        youtubeShortContent = { shortId, command, shouldPlay, changed, onShortsDrag, shortFormat ->
+                                        youtubeShortContent = { shortId, command, shouldPlay, changed, onShortsDrag, shortFormat, shortMuted ->
                                             // autoPlay=true is load-bearing in reels:
                                             // without it the WebView keeps
                                             // mediaPlaybackRequiresUserGesture=true
@@ -3729,7 +3762,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                             YouTubePlayer(shortId, onMiniDrag = onShortsDrag,
                                                 portrait = true, videoIsShort = shortFormat, playbackCommand = command,
                                                 commandShouldPlay = shouldPlay, onPlaybackChanged = changed,
-                                                autoPlay = true)
+                                                autoPlay = true, muted = shortMuted)
                                         },
                                         nextReelsCursor = reelCursor,
                                         reelsLoading = reelMoreLoading,
@@ -5481,10 +5514,15 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                     }
                                     val ownMushafPages = parseMushafPostAttachment(post.optString("text"), BASE)?.pages
                                     if (ownMushafPages != null) MushafPostGallery(ownMushafPages, media(post.optString("image")).takeIf { it.isNotBlank() })
-                                    if (post.optString("image").isNotBlank() && ownMushafPages == null)
+                                    // عنصر واحد: المصغرة ملصق المشغّل لا صورة فوقه.
+                                    if (post.optString("image").isNotBlank() && ownMushafPages == null &&
+                                        post.optString("video").isBlank() &&
+                                        youtubePostId(post.optString("text")) == null)
                                         ExpandableProfileMedia(post.optString("image"), "صورة منشوري",
                                             Modifier.fillMaxWidth().heightIn(max = 320.dp), ContentScale.Fit)
-                                    if (post.optString("video").isNotBlank()) AttaExpandableVideo(media(post.optString("video")))
+                                    if (post.optString("video").isNotBlank())
+                                        AttaExpandableVideo(media(post.optString("video")),
+                                            media(post.optString("image")).takeIf { it.isNotBlank() })
                                 }
                             }
                             if (ownCursor != null) item {
@@ -5507,7 +5545,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                 }
 
             }
-            if (!youtubePipMode && profilePeer.isNotBlank() && token.isNotBlank()) {
+            if ((!youtubePipMode || FeedVideoCoordinator.viewerOpen) && profilePeer.isNotBlank() && token.isNotBlank()) {
                 Box(Modifier.fillMaxSize().background(Black).safeDrawingPadding()) {
                     PublicUserProfile(
                         username = profilePeer, profile = publicProfile, recentPosts = publicPosts,
@@ -5544,6 +5582,11 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                 }
                                 featureMessage = "أُظهر المنشور من جديد"
                             }
+                        },
+                        onYoutubePost = { postId, videoId ->
+                            youtubePlayRequested = false
+                            activeYoutubePostId = "profile_" + postId
+                            activeYoutubePostVideoId = videoId
                         }
                     )
                 }

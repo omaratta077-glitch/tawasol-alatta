@@ -162,7 +162,7 @@ assert.ok(freshYoutube.includes('if(!ready || error.isNotBlank())') &&
 const youtubeShare=fs.readFileSync('android-native/app/src/main/java/com/alatta/nativeapp/YoutubePostShare.kt','utf8');
 assert.ok(youtubeShare.includes('alatta-youtube(-short)?') &&
   youtubeShare.includes('fun youtubeShortPostId(') &&
-  native.includes('youtubeShortContent = { shortId, command, shouldPlay, changed, onShortsDrag, shortFormat ->') &&
+  native.includes('youtubeShortContent = { shortId, command, shouldPlay, changed, onShortsDrag, shortFormat, shortMuted ->') &&
   native.includes('YouTubePlayer(shortId, onMiniDrag = onShortsDrag,') &&
   native.includes('portrait = true, videoIsShort = shortFormat, playbackCommand = command,') &&
   native.includes('youtubePostDraftIsShort = true') &&

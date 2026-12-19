@@ -44,7 +44,8 @@ internal fun PublicUserProfile(
     onVoiceCall: () -> Unit,
     onVideoCall: () -> Unit,
     onReport: (String, String) -> Unit = { _, _ -> },
-    onUnhidePost: ((String) -> Unit)? = null
+    onUnhidePost: ((String) -> Unit)? = null,
+    onYoutubePost: (String, String) -> Unit = { _, _ -> }
 ) {
     val user = profile?.optJSONObject("user") ?: JSONObject().put("username", username)
     val fullName = user.optString("fullName").ifBlank { user.optString("displayName").ifBlank { "مستخدم" } }
@@ -229,7 +230,9 @@ internal fun PublicUserProfile(
                         if (postWasEdited(post)) AttaEditedBadge()
                         if (postHiddenByMe(post)) AttaHiddenBadge()
                     }
-                    PostTextContent(post.optString("text"), modifier = Modifier.padding(bottom = 10.dp))
+                    val visibleText = visibleYoutubePostText(post.optString("text"))
+                    if (visibleText.isNotBlank())
+                        PostTextContent(visibleText, modifier = Modifier.padding(bottom = 10.dp))
                     if (postHiddenByMe(post) && onUnhidePost != null) {
                         TextButton(onClick = { onUnhidePost(post.optString("id")) }) {
                             Text(AttaLocale.tr("إظهار المنشور"), color = profileBlue,
@@ -239,16 +242,22 @@ internal fun PublicUserProfile(
                     MushafPostActions(post.optString("text"))
                     val photo = media(post.optString("image"))
                     val video = media(post.optString("video"))
-                    if (photo.isNotBlank()) ExpandableProfileMedia(photo, "صورة المنشور", Modifier.fillMaxWidth()
-                        .aspectRatio(1.15f).clip(RoundedCornerShape(11.dp)), contentScale = ContentScale.Crop)
+                    // عنصر واحد فقط: صورة المنشور المصغرة لا تُعرض فوق
+                    // الفيديو؛ تصبح ملصق المشغّل نفسه ويشتغل تلقائيًا
+                    // عند ظهوره مثل فيسبوك، بزر سماعة وتوسعة.
+                    youtubePostId(post.optString("text"))?.let { videoId ->
+                        YoutubePostMedia(videoId, playing == post.optString("id"),
+                            onPlay = {
+                                playing = post.optString("id")
+                                onYoutubePost(post.optString("id"), videoId)
+                            },
+                            onStop = { if (playing == post.optString("id")) playing = "" })
+                    }
                     if (video.isNotBlank()) {
-                        if (playing == post.optString("id")) {
-                            NativeVideo(video)
-                            TextButton(onClick = { playing = "" }) { Text(AttaLocale.tr("إيقاف الفيديو"), color = profileBlue) }
-                        } else TextButton(onClick = { playing = post.optString("id") }) {
-                            SiteIcon("play", size = 22.dp, tint = profileBlue)
-                            Text(AttaLocale.tr(" تشغيل الفيديو"), color = profileBlue)
-                        }
+                        AttaExpandableVideo(video, photo.takeIf { it.isNotBlank() })
+                    } else if (photo.isNotBlank() && youtubePostId(post.optString("text")) == null) {
+                        ExpandableProfileMedia(photo, "صورة المنشور", Modifier.fillMaxWidth()
+                            .aspectRatio(1.15f).clip(RoundedCornerShape(11.dp)), contentScale = ContentScale.Crop)
                     }
                     // الإبلاغ أسفل البطاقة صغيرًا، لا فوق المحتوى.
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {

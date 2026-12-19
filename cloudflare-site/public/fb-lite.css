@@ -1691,3 +1691,12 @@ body #appView .friend-section .people-list img{width:100%!important;aspect-ratio
 body #appView .profile-post-card{margin:8px 12px!important;border-radius:12px!important;border:1px solid #E4E6EB!important;overflow:hidden!important}
 body #appView .profile-post-text{overflow-wrap:anywhere!important}
 body #appView .profile-post-footer{flex-wrap:wrap!important}
+
+.post-video-preview .post-video-muted{cursor:pointer}
+.post-video-preview .post-video-muted.is-unmuted::after{display:none!important}
+
+/* إصلاح تداخل فقاعات المحادثة: لا تنكمش الفقاعات داخل العمود المرن */
+body #appView #messagesPage .messages>.bubble{flex:0 0 auto!important;min-height:auto!important;height:auto!important;position:relative!important}
+body #appView #messagesPage .messages>.bubble.chat-call-history{align-self:center!important;background:#F0F2F5!important;color:#050505!important;border-radius:999px!important;padding:7px 16px!important;font-size:13px!important;text-align:center!important;max-width:92%!important}
+body #appView #messagesPage .messages>.bubble.chat-call-history .message-read-state{display:none!important}
+body #appView #messagesPage .bubble .message-read-state{display:block!important;margin-top:3px!important;line-height:1.3!important}

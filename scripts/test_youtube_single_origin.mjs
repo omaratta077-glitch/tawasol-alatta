@@ -18,7 +18,7 @@ assert.ok(player.includes('loadDataWithBaseURL("https://appassets.androidplatfor
 assert.ok(player.includes('https://www.youtube.com/iframe_api'),'official IFrame API');
 assert.equal((player.match(/new YT.Player\(/g)||[]).length,1);
 assert.ok(player.includes('mediaPlaybackRequiresUserGesture = !autoPlay') && main.includes('autoPlay = swipeActive'),'autoplay only after the user taps a video open, like the website');
-assert.ok(player.includes("onReady:function(){emit('FRAME_LOADED');") &&
+assert.ok(player.includes("onReady:function(){window.attaSetMuted(window.__attaMuted);emit('FRAME_LOADED');") &&
   player.includes('window.attaSwitchVideo') && player.includes('loadVideoById(nextId)'),
   'IFrame signals readiness and switches reels without reconstructing the WebView');
 assert.ok(player.includes('web.evaluateJavascript("window.attaCommand('),'reels can pause/resume official iframe');

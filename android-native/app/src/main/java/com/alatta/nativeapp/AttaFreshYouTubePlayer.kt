@@ -129,13 +129,14 @@ body.controls #controls{display:flex}
 #playBtn{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:12px;line-height:1}
 #rotateBtn{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:rgba(24,119,242,.85);color:#fff;display:flex;align-items:center;justify-content:center;padding:0}
 #rotateBtn svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#muteBtn{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:14px;line-height:1;padding:0}
 #pipBtn{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;display:flex;align-items:center;justify-content:center;padding:0}
 #pipBtn svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #pipBtn svg rect:last-child{fill:#fff;stroke:none}
 #seek{flex:1;min-width:0;accent-color:#f03}
 #time{flex:none;font-variant-numeric:tabular-nums;white-space:nowrap}
 </style></head><body><div id="stage"><div id="player"></div></div><div id="tap"></div>
-<div id="controls"><button id="playBtn" type="button" aria-label="تشغيل أو إيقاف">▶</button><input id="seek" type="range" min="0" max="0" step="0.1" value="0" aria-label="تقديم الفيديو"><span id="time">0:00 / 0:00</span><button id="pipBtn" type="button" aria-label="تشغيل في نافذة عائمة" title="تشغيل في نافذة عائمة"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="12" width="7" height="5"/></svg></button><button id="rotateBtn" type="button" aria-label="تدوير الشاشة بالعرض" title="تدوير الشاشة بالعرض"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button></div>
+<div id="controls"><button id="playBtn" type="button" aria-label="تشغيل أو إيقاف">▶</button><input id="seek" type="range" min="0" max="0" step="0.1" value="0" aria-label="تقديم الفيديو"><span id="time">0:00 / 0:00</span><button id="muteBtn" type="button" aria-label="كتم الصوت أو تشغيله" title="الصوت">🔊</button><button id="pipBtn" type="button" aria-label="تشغيل في نافذة عائمة" title="تشغيل في نافذة عائمة"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="12" width="7" height="5"/></svg></button><button id="rotateBtn" type="button" aria-label="تدوير الشاشة بالعرض" title="تدوير الشاشة بالعرض"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button></div>
 <script>
 'use strict';
 (function(){
@@ -145,6 +146,8 @@ body.controls #controls{display:flex}
  window.__attaPendingId=null;
  window.__attaPlaying=false;
  window.__attaWantPlay=$autoPlayFlag===1;
+ window.__attaMuted=false;
+ window.attaSetMuted=function(muted){window.__attaMuted=!!muted;const btn=document.getElementById('muteBtn');if(btn)btn.textContent=window.__attaMuted?'🔇':'🔊';const p=window.__attaPlayer;if(!p)return;try{if(window.__attaMuted){if(p.mute)p.mute()}else if(p.unMute)p.unMute()}catch(_){}};
  window.__attaScrubbing=false;
  // وضع المشغّل: 'api' للمسار الأساسي و'embed' لبديل التضمين المباشر.
  // frameLoaded تُرسل مرة واحدة فقط مهما كان المسار الذي جهّز أولًا.
@@ -264,6 +267,8 @@ body.controls #controls{display:flex}
      pauseVideo:function(){embedCommand('pauseVideo',[])},
      loadVideoById:function(nextId){window.__attaEmbedTime=0;window.__attaEmbedState=null;embedCommand('loadVideoById',[nextId,0])},
      seekTo:function(sec){window.__attaEmbedTime=sec;embedCommand('seekTo',[sec,true])},
+     mute:function(){embedCommand('mute',[])},
+     unMute:function(){embedCommand('unMute',[])},
      getCurrentTime:function(){return window.__attaEmbedTime||0},
      getDuration:function(){return window.__attaEmbedDuration||0}
    };
@@ -371,6 +376,7 @@ body.controls #controls{display:flex}
  document.getElementById('playBtn').addEventListener('click',window.attaToggle);
  document.getElementById('rotateBtn').addEventListener('click',function(){emit('ROTATE')});
  document.getElementById('pipBtn').addEventListener('click',function(){emit('PIP')});
+ document.getElementById('muteBtn').addEventListener('click',function(){window.attaSetMuted(!window.__attaMuted);emit(window.__attaMuted?'MUTED':'UNMUTED')});
  const seekEl=document.getElementById('seek');
  seekEl.addEventListener('input',function(){window.__attaScrubbing=true;refreshControls()});
  seekEl.addEventListener('change',function(){
@@ -391,7 +397,7 @@ body.controls #controls{display:flex}
        width:'100%',height:'100%',
        playerVars:{playsinline:1,controls:0,showinfo:0,modestbranding:1,rel:0,iv_load_policy:3,autoplay:$autoPlayFlag,fs:0,disablekb:1,origin:'$origin',enablejsapi:1},
        events:{
-         onReady:function(){emit('FRAME_LOADED');window.__attaFrameLoaded=true;if(window.__attaApiTimer){window.clearTimeout(window.__attaApiTimer);window.__attaApiTimer=null}if(window.__attaPendingId){const next=window.__attaPendingId;window.__attaPendingId=null;window.__attaWantPlay=true;try{window.__attaPlayer.loadVideoById(next)}catch(_){emit('ERROR:PLAYER_SWITCH')}}else if(window.__attaWantPlay){try{window.__attaPlayer.playVideo()}catch(_){}}},
+         onReady:function(){window.attaSetMuted(window.__attaMuted);emit('FRAME_LOADED');window.__attaFrameLoaded=true;if(window.__attaApiTimer){window.clearTimeout(window.__attaApiTimer);window.__attaApiTimer=null}if(window.__attaPendingId){const next=window.__attaPendingId;window.__attaPendingId=null;window.__attaWantPlay=true;try{window.__attaPlayer.loadVideoById(next)}catch(_){emit('ERROR:PLAYER_SWITCH')}}else if(window.__attaWantPlay){try{window.__attaPlayer.playVideo()}catch(_){}}},
          onStateChange:function(e){
            if(window.__attaMode==='embed')return;
            if(e.data===YT.PlayerState.PLAYING){window.__attaPlaying=true;markFrameLoaded();emit('PLAYING')}
@@ -453,7 +459,12 @@ internal fun AttaFreshYouTubePlayer(
     // شريط التحكم السفلي (تشغيل/تقدم/وقت/تدوير) في شاشة السحب فقط،
     // طوليًا وأفقيًا؛ زر التدوير يطلب تبديل الاتجاه من المضيف.
     showControls: Boolean = false,
-    onRotateRequest: (() -> Unit)? = null
+    onRotateRequest: (() -> Unit)? = null,
+    // كتم خارجي (تشغيل الموجز التلقائي صامت وزر السماعة يبدّله)
+    // ومرور تمرير الموجز فوق المشغّل الداخلي بلا ابتلاع السحب.
+    muted: Boolean = false,
+    feedScrollThrough: Boolean = false,
+    onMutedChanged: ((Boolean) -> Unit)? = null
 ) {
     val safeId = id.takeIf { Regex("[A-Za-z0-9_-]{11}").matches(it) } ?: return
     val context = LocalContext.current
@@ -489,6 +500,8 @@ internal fun AttaFreshYouTubePlayer(
                 event == "PIP" -> context.mediaActivity()?.let {
                     BackgroundVideo.enterPip(it, force = true)
                 }
+                event == "MUTED" -> onMutedChanged?.invoke(true)
+                event == "UNMUTED" -> onMutedChanged?.invoke(false)
                 event == "PLAYING" -> changed?.invoke(true)
                 event == "PAUSED" || event == "ENDED" -> changed?.invoke(false)
                 event.startsWith("PLAYER_ERROR:") -> {
@@ -541,6 +554,7 @@ internal fun AttaFreshYouTubePlayer(
     val host = remember(context) {
         MiniPlayerTouchHost(context).apply {
             verticalOnlyDrag = portrait || verticalSwipeDrag
+            this.feedScrollThrough = feedScrollThrough
             addView(web, FrameLayout.LayoutParams(-1,-1))
         }
     }
@@ -573,6 +587,9 @@ internal fun AttaFreshYouTubePlayer(
     // فلا تنقطع إعادة التشغيل ولا يتغير عامل تصغير واجهة يوتيوب.
     LaunchedEffect(web, showControls, ready) {
         web.evaluateJavascript("window.attaSetControls(${if (showControls) "true" else "false"});", null)
+    }
+    LaunchedEffect(web, muted, ready) {
+        web.evaluateJavascript("window.attaSetMuted(${if (muted) "true" else "false"});", null)
     }
     LaunchedEffect(web, autoPlay, ready) {
         web.settings.mediaPlaybackRequiresUserGesture = !autoPlay
@@ -632,7 +649,7 @@ internal fun AttaFreshYouTubePlayer(
         Box(surface.background(Color.Black),contentAlignment=Alignment.Center){
             AndroidView(
                 factory={ (host.parent as? ViewGroup)?.removeView(host);host },
-                update={ it.verticalOnlyDrag=portrait || verticalSwipeDrag; it.onDrag=onMiniDrag },
+                update={ it.verticalOnlyDrag=portrait || verticalSwipeDrag; it.feedScrollThrough=feedScrollThrough; it.onDrag=onMiniDrag },
                 modifier=Modifier.fillMaxSize())
             if(!ready || error.isNotBlank()){
                 Column(
