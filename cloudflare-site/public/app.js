@@ -3079,14 +3079,31 @@ document.addEventListener("fullscreenchange",()=>{
 });
 function needsPostReader(text){return text.length>320||(text.match(/\n/g)||[]).length>5;}
 function postTextPreview(text){return Array.from(text).slice(0,320).join('').split('\n').slice(0,6).join('\n').trimEnd();}
+
+const CARD_GRADIENTS=[["#1877F2","#7B2FF7"],["#F02849","#F5533D"],["#0BA360","#3CBA92"],["#F7971E","#FFD200"],["#8E2DE2","#FF6A95"],["#11998E","#38EF7D"],["#FC4A1A","#F7B733"],["#232526","#414345"]];
+function cardColorIndex(post){
+  if(Number.isInteger(post?.cardColor)&&post.cardColor>=0&&post.cardColor<8)return post.cardColor;
+  const seed=String(post?.id||"")+String(post?.text||"");let h=0;
+  for(let i=0;i<seed.length;i++)h=(h*31+seed.charCodeAt(i))>>>0;
+  return h%8;
+}
+function isColorCardPost(post){
+  const text=youtubePostInfo(post?.text||"").text.trim();
+  return text.length>0&&Array.from(text).length<=130&&!post.image&&!post.video&&!post.sharedPost&&!post.poll&&!youtubePostInfo(post.text).id;
+}
 function renderPostText(post,classes='post-text reference-post-text'){
   const text=youtubePostInfo(post.text).text;if(!text)return '';
+  if(isColorCardPost(post)&&(classes.includes('reference-post-text')||classes.includes('profile-post-text'))){
+    const g=CARD_GRADIENTS[cardColorIndex(post)];
+    return `<div class="color-card-post" style="background:linear-gradient(135deg,${g[0]},${g[1]})"><span>${mentionHtml(text)}</span></div>`;
+  }
   if(!needsPostReader(text))return `<div class="${classes}">${mentionHtml(text)}</div>`;
   return `<button type="button" class="${classes} post-text-preview" data-read-post="${esc(post.id)}"><span>${esc(postTextPreview(text))}…</span><strong>عرض المزيد</strong></button>`;
 }
 
 // ---- مزايا المنشورات: استطلاعات حقيقية، تثبيت، كتم، رابط، مسودة ----
 let pendingPoll=null;
+let selectedCardColor=null;
 const mutedUsernames=new Set();
 
 function pollTimeLeftAr(endsAt){
@@ -4105,46 +4122,8 @@ async function loadProfilePosts(username,more=false){
       listEl.innerHTML='<div class="profile-post-empty">لا توجد منشورات لهذا الحساب حتى الآن.</div>';
       return;
     }
-    listEl.innerHTML=posts.map(post=>{
-      const a=post.authorInfo||{username:post.author,displayName:post.author};
-      const avatar=a.avatar||avatarFallback(a.fullName||a.displayName||a.username);
-      const reactionCount=postTotalReactionCount(post);
-      const commentCount=post.commentCount||0;
-      return `<article class="profile-post-card" data-profile-post="${esc(post.id)}">
-        <div class="profile-post-top">
-        <button class="profile-post-head profile-link-button" data-open-profile="${esc(a.username)}">
-          <img src="${safeMediaSrc(avatar)}" alt="">
-          <span><strong>${esc(a.fullName||a.displayName||a.username)}</strong><small>@${esc(a.username)} • ${timeAgoAr(post.createdAt)} ${pinnedBadge(post)} ${editedBadge(post)}</small></span>
-        </button>
-        ${postMenuHtml(post)}
-        </div>
-        ${renderPostText(post,"profile-post-text")}
-        ${renderPoll(post)}
-        ${youtubePostFrame(post)}
-        ${post.image&&!post.video&&!youtubePostInfo(post.text).id?`<img class="profile-post-image" data-open-post-media="${esc(post.id)}" data-media-kind="image" loading="lazy" decoding="async" src="${safeMediaSrc(post.image)}" alt="صورة المنشور">`:""}
-        ${post.video?`<button class="post-video-preview" data-open-post-media="${esc(post.id)}" data-media-kind="video" aria-label="فتح الفيديو"><video muted loop playsinline preload="metadata" ${post.image?`poster="${safeMediaSrc(post.image)}"`:""} src="${safeMediaSrc(post.video)}"></video><span class="post-video-play">${uiIcon("play")}</span><span class="post-video-muted" aria-hidden="true">${uiIcon("volume")}</span></button>`:""}
-        ${post.sharedPost?`<div class="shared-post-box"><div class="shared-post-head">@${esc(post.sharedPost.authorInfo?.username||post.sharedPost.author)} ${pinnedBadge(post.sharedPost)} ${editedBadge(post.sharedPost)}</div>${renderPostText(post.sharedPost)}${renderPoll(post.sharedPost)}
-          ${youtubePostFrame(post.sharedPost)}${post.sharedPost.image&&!post.sharedPost.video&&!youtubePostInfo(post.sharedPost.text).id?`<img loading="lazy" decoding="async" src="${safeMediaSrc(post.sharedPost.image)}" class="shared-post-image" alt="">`:""}</div>`:""}
-        <div class="profile-post-footer"><div class="profile-post-stats"><button data-post-people="${esc(post.id)}" aria-label="عرض المعجبين والمتفاعلين">${iconHeart()} ${reactionCount} <span>المتفاعلون</span></button><button data-post-comments="${esc(post.id)}" aria-label="عرض أصحاب التعليقات">${iconComment()} ${commentCount} <span>التعليقات</span></button></div><button class="profile-post-open" data-profile-post-open="${esc(post.id)}">عرض المنشور</button></div>
-      </article>`;
-    }).join("");
-    bindProfileLinks();
-    bindPostMedia(posts,listEl);
-    document.querySelectorAll("[data-profile-post-open]").forEach(btn=>{
-      btn.onclick=async()=>{
-        notificationPostTarget=btn.dataset.profilePostOpen;
-        showPage("homePage");
-        await loadPosts();
-        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-        const id=String(btn.dataset.profilePostOpen||"");
-        const post=[...document.querySelectorAll("[data-post]")].find(el=>String(el.dataset.post||"")===id);
-        if(post){
-          post.classList.add("notification-target-highlight");
-          post.scrollIntoView({behavior:"smooth",block:"center"});
-          setTimeout(()=>post.classList.remove("notification-target-highlight"),2600);
-        }
-      };
-    });
+    listEl.innerHTML=posts.map(post=>renderFeedPostCard(post,0)).join("");
+    bindFeedPostActions(posts,listEl,()=>loadProfilePosts(username));
   }catch(e){
     if(countEl)countEl.textContent="0";
     listEl.innerHTML=`<div class="profile-post-empty">${esc(e.message||"تعذر تحميل المنشورات")}</div>`;
@@ -4263,33 +4242,12 @@ if("IntersectionObserver" in window){
   },{rootMargin:"200px"});
   observer.observe($("homeMore"));
 }
-async function loadPosts(more=false){
-  if(!token)return;
-  if(!$("postsFeed").children.length)$("postsFeed").innerHTML='<div class="native-load-state" role="status">جاري تحميل المنشورات...</div>';
-  try{
-    const posts=await timeline("home","",more===true);
-    if(!posts)return;
-    if(notificationPostTarget){
-      try{
-        const result=await api(`/api/post?token=${encodeURIComponent(token)}&postId=${encodeURIComponent(notificationPostTarget)}`);
-        const index=posts.findIndex(p=>String(p.id)===String(result.post.id));
-        if(index>=0)posts.splice(index,1);posts.unshift(result.post);
-      }catch{
-        showInAppToast("المنشور غير متاح","ربما حُذف أو لا تملك صلاحية عرضه.");
-      }finally{notificationPostTarget="";}
-    }
-
-    const shareCounts={};
-    posts.forEach(p=>{
-      if(p.sharedPostId)shareCounts[p.sharedPostId]=(shareCounts[p.sharedPostId]||0)+1;
-    });
-
-    $("postsFeed").innerHTML=posts.length?posts.map(post=>{
+function renderFeedPostCard(post,shareCountArg=0){
       const a=post.authorInfo||{username:post.author,displayName:post.author};
       const avatar=a.avatar||avatarFallback(a.fullName||a.displayName||a.username);
       const likeCount=postTotalReactionCount(post);
       const commentCount=post.commentCount||0;
-      const shareCount=shareCounts[post.id]||0;
+      const shareCount=shareCountArg||0;
       const allComments=post.comments||[];
       const pinnedComments=allComments.filter(c=>c.pinned);
       const shownComments=[...pinnedComments,
@@ -4367,138 +4325,163 @@ async function loadPosts(more=false){
           </div>
         </div>
       </article>`;
-    }).join(""):`<div class="empty-card">لا توجد منشورات بعد.</div>`;
+}
+function bindFeedPostActions(posts,container,reload){
+  bindProfileLinks();
+  bindPostMedia(posts,container);
 
-    bindProfileLinks();
-    bindPostMedia(posts,$("postsFeed"));
+  container.querySelectorAll("[data-like]").forEach(btn=>{
+    btn.onclick=async()=>{
+      try{
+        await api("/api/post-like",{method:"POST",body:JSON.stringify({token,postId:btn.dataset.like})});
+        await reload();
+      }catch(e){alert(e.message)}
+    };
+  });
 
-    document.querySelectorAll("[data-like]").forEach(btn=>{
-      btn.onclick=async()=>{
-        try{
-          await api("/api/post-like",{method:"POST",body:JSON.stringify({token,postId:btn.dataset.like})});
-          await loadPosts();
-        }catch(e){alert(e.message)}
-      };
+  container.querySelectorAll("[data-comment-send]").forEach(btn=>{
+    btn.onclick=async()=>{
+      const id=btn.dataset.commentSend;
+      const input=container.querySelector(`[data-comment-input="${id}"]`);
+      const text=input.value.trim();
+      if(!text)return;
+      try{
+        await api("/api/post-comment",{method:"POST",body:JSON.stringify({token,postId:id,text})});
+        await reload();
+      }catch(e){alert(e.message)}
+    };
+  });
+
+  // يفتح عدّاد التعليقات العارض المقسّم إلى صفحات الموجود أصلًا،
+  // بما فيه الأسماء والصور ومربع التعليق عبر bindPostMedia.
+
+  container.querySelectorAll("[data-focus-comment]").forEach(btn=>{
+    btn.onclick=()=>openPostPanel(btn.dataset.focusComment,"comments");
+  });
+
+  container.querySelectorAll("[data-react-main]").forEach(btn=>{
+    // النقر العادي يبدّل الإعجاب فورًا. فيظل التفاعل الأساسي متاحًا
+    // على الكمبيوتر والهاتف، لا مجرد زر يفتح منتقيًا مخفيًا.
+    btn.onclick=async()=>{
+      try{
+        const current=btn.dataset.currentReaction||"";
+        await api("/api/post-react",{method:"POST",body:JSON.stringify({
+          token,
+          postId:btn.dataset.reactMain,
+          reaction:"like",
+          remove:current==="like"
+        })});
+        await reload();
+      }catch(e){alert(e.message)}
+    };
+
+    // النقر بالزر الأيمن على الكمبيوتر يفتح منتقي التفاعلات كاملًا.
+    btn.oncontextmenu=(e)=>{
+      e.preventDefault();
+      container.querySelector(`[data-reaction-picker="${btn.dataset.reactMain}"]`)?.classList.toggle("hidden");
+    };
+  });
+
+
+  container.querySelectorAll("[data-react-main]").forEach(btn=>{
+    let holdTimer=null,held=false,startPoint=null;
+    btn.addEventListener("click",e=>{if(held){e.preventDefault();e.stopImmediatePropagation();held=false;}},true);
+    btn.addEventListener("pointerdown",e=>{
+      held=false;startPoint={x:e.clientX,y:e.clientY};
+      holdTimer=setTimeout(()=>{held=true;
+        const picker=container.querySelector(`[data-reaction-picker="${btn.dataset.reactMain}"]`);
+        if(picker)picker.classList.remove("hidden");
+        holdTimer=null;
+      },550);
+    });
+    btn.addEventListener("pointermove",e=>{if(startPoint&&Math.hypot(e.clientX-startPoint.x,e.clientY-startPoint.y)>10&&holdTimer){clearTimeout(holdTimer);holdTimer=null;}});
+    ["pointerup","pointercancel","pointerleave"].forEach(evt=>btn.addEventListener(evt,()=>{
+      if(holdTimer){clearTimeout(holdTimer);holdTimer=null;}
+    }));
+  });
+
+  container.querySelectorAll("[data-react]").forEach(btn=>{
+    btn.onclick=async()=>{
+      try{
+        await api("/api/post-react",{method:"POST",body:JSON.stringify({
+          token,
+          postId:btn.dataset.react,
+          reaction:btn.dataset.reaction
+        })});
+        await reload();
+      }catch(e){alert(e.message)}
+    };
+  });
+
+  container.querySelectorAll("[data-save-post]").forEach(btn=>{
+    btn.onclick=async()=>{
+      try{
+        const d=await api("/api/post-save",{method:"POST",body:JSON.stringify({token,postId:btn.dataset.savePost})});
+        btn.classList.toggle("active",!!d.saved); const span=btn.querySelector("span"); if(span) span.textContent=d.saved?"محفوظ":"حفظ";
+      }catch(e){alert(e.message)}
+    };
+  });
+
+  container.querySelectorAll("[data-share-post]").forEach(btn=>{
+    btn.onclick=async()=>{
+      const shareVals=await fbDialog({title:"مشاركة المنشور",confirmText:"مشاركة",fields:[{label:"تعليق على المشاركة (اختياري)",placeholder:"اكتب تعليقًا..."}]});
+      if(shareVals===null)return;
+      const text=shareVals[0]||"";
+      try{
+        await api("/api/post-share",{method:"POST",body:JSON.stringify({token,postId:btn.dataset.sharePost,text})});
+        await reload();
+      }catch(e){alert(e.message)}
+    };
+  });
+
+  container.querySelectorAll("[data-reply-open]").forEach(btn=>{
+    btn.onclick=()=>{
+      container.querySelector(`[data-reply-box="${btn.dataset.replyOpen}"]`)?.classList.toggle("hidden");
+    };
+  });
+
+  container.querySelectorAll("[data-reply-send]").forEach(btn=>{
+    btn.onclick=async()=>{
+      const input=container.querySelector(`[data-reply-input="${btn.dataset.replySend}"]`);
+      const text=input?.value.trim();
+      if(!text)return;
+      try{
+        await api("/api/comment-reply",{method:"POST",body:JSON.stringify({
+          token,
+          postId:btn.dataset.postId,
+          commentId:btn.dataset.replySend,
+          text
+        })});
+        await reload();
+      }catch(e){alert(e.message)}
+    };
+  });
+
+}
+async function loadPosts(more=false){
+  if(!token)return;
+  if(!$("postsFeed").children.length)$("postsFeed").innerHTML='<div class="native-load-state" role="status">جاري تحميل المنشورات...</div>';
+  try{
+    const posts=await timeline("home","",more===true);
+    if(!posts)return;
+    if(notificationPostTarget){
+      try{
+        const result=await api(`/api/post?token=${encodeURIComponent(token)}&postId=${encodeURIComponent(notificationPostTarget)}`);
+        const index=posts.findIndex(p=>String(p.id)===String(result.post.id));
+        if(index>=0)posts.splice(index,1);posts.unshift(result.post);
+      }catch{
+        showInAppToast("المنشور غير متاح","ربما حُذف أو لا تملك صلاحية عرضه.");
+      }finally{notificationPostTarget="";}
+    }
+
+    const shareCounts={};
+    posts.forEach(p=>{
+      if(p.sharedPostId)shareCounts[p.sharedPostId]=(shareCounts[p.sharedPostId]||0)+1;
     });
 
-    document.querySelectorAll("[data-comment-send]").forEach(btn=>{
-      btn.onclick=async()=>{
-        const id=btn.dataset.commentSend;
-        const input=document.querySelector(`[data-comment-input="${id}"]`);
-        const text=input.value.trim();
-        if(!text)return;
-        try{
-          await api("/api/post-comment",{method:"POST",body:JSON.stringify({token,postId:id,text})});
-          await loadPosts();
-        }catch(e){alert(e.message)}
-      };
-    });
+    $("postsFeed").innerHTML=posts.length?posts.map(post=>renderFeedPostCard(post,shareCounts[post.id]||0)).join(""):`<div class="empty-card">لا توجد منشورات بعد.</div>`;
 
-    // يفتح عدّاد التعليقات العارض المقسّم إلى صفحات الموجود أصلًا،
-    // بما فيه الأسماء والصور ومربع التعليق عبر bindPostMedia.
-
-    document.querySelectorAll("[data-focus-comment]").forEach(btn=>{
-      btn.onclick=()=>openPostPanel(btn.dataset.focusComment,"comments");
-    });
-
-    document.querySelectorAll("[data-react-main]").forEach(btn=>{
-      // النقر العادي يبدّل الإعجاب فورًا. فيظل التفاعل الأساسي متاحًا
-      // على الكمبيوتر والهاتف، لا مجرد زر يفتح منتقيًا مخفيًا.
-      btn.onclick=async()=>{
-        try{
-          const current=btn.dataset.currentReaction||"";
-          await api("/api/post-react",{method:"POST",body:JSON.stringify({
-            token,
-            postId:btn.dataset.reactMain,
-            reaction:"like",
-            remove:current==="like"
-          })});
-          await loadPosts();
-        }catch(e){alert(e.message)}
-      };
-
-      // النقر بالزر الأيمن على الكمبيوتر يفتح منتقي التفاعلات كاملًا.
-      btn.oncontextmenu=(e)=>{
-        e.preventDefault();
-        document.querySelector(`[data-reaction-picker="${btn.dataset.reactMain}"]`)?.classList.toggle("hidden");
-      };
-    });
-
-
-    document.querySelectorAll("[data-react-main]").forEach(btn=>{
-      let holdTimer=null,held=false,startPoint=null;
-      btn.addEventListener("click",e=>{if(held){e.preventDefault();e.stopImmediatePropagation();held=false;}},true);
-      btn.addEventListener("pointerdown",e=>{
-        held=false;startPoint={x:e.clientX,y:e.clientY};
-        holdTimer=setTimeout(()=>{held=true;
-          const picker=document.querySelector(`[data-reaction-picker="${btn.dataset.reactMain}"]`);
-          if(picker)picker.classList.remove("hidden");
-          holdTimer=null;
-        },550);
-      });
-      btn.addEventListener("pointermove",e=>{if(startPoint&&Math.hypot(e.clientX-startPoint.x,e.clientY-startPoint.y)>10&&holdTimer){clearTimeout(holdTimer);holdTimer=null;}});
-      ["pointerup","pointercancel","pointerleave"].forEach(evt=>btn.addEventListener(evt,()=>{
-        if(holdTimer){clearTimeout(holdTimer);holdTimer=null;}
-      }));
-    });
-
-    document.querySelectorAll("[data-react]").forEach(btn=>{
-      btn.onclick=async()=>{
-        try{
-          await api("/api/post-react",{method:"POST",body:JSON.stringify({
-            token,
-            postId:btn.dataset.react,
-            reaction:btn.dataset.reaction
-          })});
-          await loadPosts();
-        }catch(e){alert(e.message)}
-      };
-    });
-
-    document.querySelectorAll("[data-save-post]").forEach(btn=>{
-      btn.onclick=async()=>{
-        try{
-          const d=await api("/api/post-save",{method:"POST",body:JSON.stringify({token,postId:btn.dataset.savePost})});
-          btn.classList.toggle("active",!!d.saved); const span=btn.querySelector("span"); if(span) span.textContent=d.saved?"محفوظ":"حفظ";
-        }catch(e){alert(e.message)}
-      };
-    });
-
-    document.querySelectorAll("[data-share-post]").forEach(btn=>{
-      btn.onclick=async()=>{
-        const shareVals=await fbDialog({title:"مشاركة المنشور",confirmText:"مشاركة",fields:[{label:"تعليق على المشاركة (اختياري)",placeholder:"اكتب تعليقًا..."}]});
-        if(shareVals===null)return;
-        const text=shareVals[0]||"";
-        try{
-          await api("/api/post-share",{method:"POST",body:JSON.stringify({token,postId:btn.dataset.sharePost,text})});
-          await loadPosts();
-        }catch(e){alert(e.message)}
-      };
-    });
-
-    document.querySelectorAll("[data-reply-open]").forEach(btn=>{
-      btn.onclick=()=>{
-        document.querySelector(`[data-reply-box="${btn.dataset.replyOpen}"]`)?.classList.toggle("hidden");
-      };
-    });
-
-    document.querySelectorAll("[data-reply-send]").forEach(btn=>{
-      btn.onclick=async()=>{
-        const input=document.querySelector(`[data-reply-input="${btn.dataset.replySend}"]`);
-        const text=input?.value.trim();
-        if(!text)return;
-        try{
-          await api("/api/comment-reply",{method:"POST",body:JSON.stringify({
-            token,
-            postId:btn.dataset.postId,
-            commentId:btn.dataset.replySend,
-            text
-          })});
-          await loadPosts();
-        }catch(e){alert(e.message)}
-      };
-    });
-
+    bindFeedPostActions(posts,$("postsFeed"),()=>loadPosts());
   }catch(e){
     $("postsFeed").innerHTML=`<div class="empty-card" role="alert">${esc(e.message)} <button class="native-button" id="retryFeedBtn">إعادة المحاولة</button></div>`;
     $("retryFeedBtn").onclick=()=>loadPosts();
@@ -4523,7 +4506,7 @@ $("publishPostBtn").onclick=async()=>{
   if(!text && !postImageData && !postVideoData && !postVideoUrl && !pendingPoll)return alert("اكتب منشورًا أو أضف صورة أو فيديو أو استطلاعًا");
   try{
     const wasScheduled=!!pendingPublishAt;
-    await api("/api/posts",{method:"POST",body:JSON.stringify({token,text,audience:"public",image:postImageData,video:postVideoUrl||postVideoData,...(pendingPoll?{poll:pendingPoll}:{}),...(pendingPublishAt?{publishAt:pendingPublishAt}:{})})});
+    await api("/api/posts",{method:"POST",body:JSON.stringify({token,text,audience:"public",image:postImageData,video:postVideoUrl||postVideoData,...(selectedCardColor!==null&&!postImageData&&!postVideoData&&!postVideoUrl&&!pendingPoll?{cardColor:selectedCardColor}:{}),...(pendingPoll?{poll:pendingPoll}:{}),...(pendingPublishAt?{publishAt:pendingPublishAt}:{})})});
     $("postText").value="";
     clearPostDraft();
     pendingPoll=null;renderPendingPollPreview();
@@ -4541,6 +4524,17 @@ $("publishPostBtn").onclick=async()=>{
 };
 
 $("postText")?.addEventListener("input",savePostDraft);
+document.querySelectorAll("[data-card-color]").forEach(btn=>{
+  btn.onclick=()=>{
+    const idx=Number(btn.dataset.cardColor);
+    selectedCardColor=selectedCardColor===idx?null:idx;
+    document.querySelectorAll("[data-card-color]").forEach(b=>b.classList.toggle("selected",Number(b.dataset.cardColor)===selectedCardColor));
+    const ta=$("postText");
+    if(selectedCardColor!==null){const g=CARD_GRADIENTS[selectedCardColor];ta.style.background=`linear-gradient(135deg,${g[0]},${g[1]})`;ta.style.color="#fff";}
+    else{ta.style.background="";ta.style.color="";}
+  };
+});
+
 
 async function searchUsers(){
   setSearchType("people");

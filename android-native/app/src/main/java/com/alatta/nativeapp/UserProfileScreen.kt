@@ -17,7 +17,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 // لوحة الموقع: أبيض/أزرق فيسبوك — لا ذهبي ولا أسود.
@@ -29,6 +32,24 @@ private val profileText: Color get() = attaTextColor
 private val profileMuted: Color get() = attaMutedColor
 private val profileGreyButton: Color get() = attaCircleColor // أزرار ثانوية بنص أساسي
 private val profileBorder: Color get() = attaBorderColor
+
+/**
+ * طلبات تفاعل منشورات الملف الشخصي، يمررها MainActivity بنفس
+ * endpoints الرئيسية حتى لا تختلف التجربتان.
+ */
+internal class ProfilePostActions(
+    val toggleLike: suspend (postId: String, previousReaction: String, remoteLiked: Boolean) -> Unit,
+    val react: suspend (postId: String, reaction: String) -> Unit,
+    val fetchComments: suspend (postId: String) -> JSONObject,
+    val sendComment: suspend (postId: String, text: String) -> Unit,
+    val sendReply: suspend (postId: String, commentId: String, text: String) -> Unit,
+    val pinComment: suspend (postId: String, commentId: String, pinned: Boolean) -> Unit,
+    val fetchReactors: suspend (postId: String, offset: Int) -> JSONObject,
+    val share: suspend (postId: String) -> Unit,
+    val save: suspend (postId: String) -> Unit,
+    val votePoll: suspend (postId: String, optionId: Any) -> JSONObject,
+    val deletePost: suspend (postId: String) -> Unit
+)
 
 @Composable
 internal fun PublicUserProfile(
@@ -45,13 +66,22 @@ internal fun PublicUserProfile(
     onVideoCall: () -> Unit,
     onReport: (String, String) -> Unit = { _, _ -> },
     onUnhidePost: ((String) -> Unit)? = null,
-    onYoutubePost: (String, String) -> Unit = { _, _ -> }
+    onYoutubePost: (String, String) -> Unit = { _, _ -> },
+    myUsername: String = "",
+    canModerate: Boolean = false,
+    postActions: ProfilePostActions? = null
 ) {
     val user = profile?.optJSONObject("user") ?: JSONObject().put("username", username)
     val fullName = user.optString("fullName").ifBlank { user.optString("displayName").ifBlank { "مستخدم" } }
     var filter by remember(username) { mutableStateOf("المنشورات") }
-    val posts = remember(recentPosts, filter) {
-        recentPosts.filter { p ->
+    // حذف/رسائل تفاعل منشورات الملف محليًا حتى تتحدث القائمة فورًا.
+    var deletedPostIds by remember(username) { mutableStateOf<Set<String>>(emptySet()) }
+    var confirmDeletePostId by remember(username) { mutableStateOf("") }
+    var actionMessage by remember(username) { mutableStateOf("") }
+    var actionError by remember(username) { mutableStateOf("") }
+    val profileScope = rememberCoroutineScope()
+    val posts = remember(recentPosts, filter, deletedPostIds) {
+        recentPosts.filter { p -> p.optString("id") !in deletedPostIds }.filter { p ->
             val isVideo = p.optString("video").isNotBlank()
             val isImage = p.optString("image").isNotBlank()
             filter == "المنشورات" || (filter == "الصور" && isImage) || (filter == "الفيديوهات" && isVideo)
@@ -205,12 +235,30 @@ internal fun PublicUserProfile(
                 }
                 Text(AttaLocale.tr("أحدث المنشورات العامة"), color = profileMuted, fontSize = 12.sp,
                     modifier = Modifier.padding(horizontal = 17.dp, vertical = 4.dp))
+                if (actionMessage.isNotBlank()) Text(actionMessage, color = profileBlue, fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 17.dp, vertical = 2.dp))
+                if (actionError.isNotBlank()) Text(actionError, color = Color(0xFFE41E3F), fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 17.dp, vertical = 2.dp))
             }
             if (posts.isEmpty() && filter !in listOf("حول", "الأصدقاء")) item {
                 Text(if (isLoading) "جاري تحميل الصفحة..." else "لا توجد منشورات ظاهرة في هذا القسم",
                     color = profileMuted, modifier = Modifier.fillMaxWidth().padding(25.dp))
             }
             items(posts, key = { it.optString("id").ifBlank { it.hashCode().toString() } }) { post ->
+                val postId = post.optString("id")
+                val isMyPost = myUsername.isNotBlank() &&
+                    post.optString("author").ifBlank { username }
+                        .equals(myUsername, ignoreCase = true)
+                var menuExpanded by remember(postId) { mutableStateOf(false) }
+                var showComments by remember(postId) { mutableStateOf(false) }
+                var showReactors by remember(postId) { mutableStateOf(false) }
+                var commentCount by remember(postId, post.optInt("commentCount")) {
+                    mutableIntStateOf(post.optInt("commentCount"))
+                }
+                var shareCount by remember(postId, post.optInt("shareCount")) {
+                    mutableIntStateOf(post.optInt("shareCount"))
+                }
+                val ctx = LocalContext.current
                 Column(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 5.dp)
                     .clip(RoundedCornerShape(15.dp)).background(profilePanel)
                     .border(1.dp, profileBorder, RoundedCornerShape(15.dp)).padding(13.dp)) {
@@ -224,51 +272,254 @@ internal fun PublicUserProfile(
                                 Modifier.fillMaxSize(), ContentScale.Crop, profile = true)
                             else Text(fullName.take(1), color = profileBlue, fontWeight = FontWeight.Bold)
                         }
-                        Text(fullName, color = profileText, fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold, maxLines = 1,
-                            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Column(Modifier.weight(1f)) {
+                            Text(fullName, color = profileText, fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis)
+                            Row(verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                val postTime = attaPostTimeAr(post.optLong("createdAt"))
+                                if (postTime.isNotBlank())
+                                    Text(postTime, color = profileMuted, fontSize = 12.sp, maxLines = 1)
+                                Text("•", color = profileMuted, fontSize = 12.sp)
+                                SiteIcon("globe", size = AttaSizes.iconSmall, tint = profileMuted,
+                                    contentDescription = "منشور عام")
+                                Text(AttaLocale.tr("عام"), color = profileMuted, fontSize = 12.sp, maxLines = 1)
+                            }
+                        }
+                        if (post.optBoolean("pinned")) AttaPinnedBadge()
                         if (postWasEdited(post)) AttaEditedBadge()
                         if (postHiddenByMe(post)) AttaHiddenBadge()
+                        // قائمة المنشور مثل الرئيسية: نسخ/مشاركة خارجية،
+                        // وحذف منشوراتي (أو للمشرف)، وإبلاغ عن منشورات غيري.
+                        Box {
+                            IconButton(onClick = { menuExpanded = true }) {
+                                SiteIcon("ellipsis", size = AttaSizes.iconPostAction, tint = profileMuted,
+                                    contentDescription = "خيارات المنشور")
+                            }
+                            DropdownMenu(expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false },
+                                modifier = Modifier.background(profilePanel)
+                                    .border(1.dp, profileBorder, RoundedCornerShape(10.dp))) {
+                                if (postId.isNotBlank()) {
+                                    DropdownMenuItem(
+                                        text = { Text(AttaLocale.tr("نسخ رابط المنشور"), color = profileText) },
+                                        onClick = {
+                                            menuExpanded = false
+                                            actionError = ""
+                                            actionMessage = if (copyPostLink(ctx, postId))
+                                                "تم نسخ رابط المنشور" else "تعذر نسخ رابط المنشور"
+                                        })
+                                    DropdownMenuItem(
+                                        text = { Text(AttaLocale.tr("مشاركة رابط المنشور خارجيًا"), color = profileText) },
+                                        onClick = {
+                                            menuExpanded = false
+                                            if (!sharePostExternally(ctx, postId)) {
+                                                actionMessage = ""
+                                                actionError = "تعذر فتح المشاركة الخارجية"
+                                            }
+                                        })
+                                }
+                                if ((isMyPost || canModerate) && postActions != null && postId.isNotBlank()) {
+                                    DropdownMenuItem(
+                                        text = { Text(AttaLocale.tr("حذف المنشور"), color = Color(0xFFE41E3F)) },
+                                        onClick = {
+                                            menuExpanded = false
+                                            confirmDeletePostId = postId
+                                        })
+                                }
+                                if (!isMyPost) {
+                                    DropdownMenuItem(
+                                        text = { Text(AttaLocale.tr("الإبلاغ عن المنشور أو تعليقاته"), color = profileText) },
+                                        onClick = {
+                                            menuExpanded = false
+                                            onReport("post", postId)
+                                        })
+                                }
+                            }
+                        }
                     }
-                    val visibleText = visibleYoutubePostText(post.optString("text"))
-                    if (visibleText.isNotBlank())
-                        PostTextContent(visibleText, modifier = Modifier.padding(bottom = 10.dp))
+                    val visibleText = visibleYoutubePostText(
+                        visibleMushafPostText(post.optString("text"), ATTA_API_BASE))
+                    if (isAttaColoredTextPost(post, visibleText))
+                        AttaColoredTextPostCard(visibleText, attaCardColorIndex(post, visibleText),
+                            modifier = Modifier.padding(bottom = 10.dp),
+                            onProfile = { onOpenFriend(it) })
+                    else if (visibleText.isNotBlank())
+                        PostTextContent(visibleText, modifier = Modifier.padding(bottom = 10.dp),
+                            onProfile = { onOpenFriend(it) })
                     if (postHiddenByMe(post) && onUnhidePost != null) {
-                        TextButton(onClick = { onUnhidePost(post.optString("id")) }) {
+                        TextButton(onClick = { onUnhidePost(postId) }) {
                             Text(AttaLocale.tr("إظهار المنشور"), color = profileBlue,
                                 fontWeight = FontWeight.Bold)
                         }
                     }
+                    if (postActions != null) AttaPollCard(
+                        postId = postId,
+                        poll = post.optJSONObject("poll"),
+                        onVote = { optionId -> postActions.votePoll(postId, optionId) },
+                        modifier = Modifier.padding(vertical = 6.dp)
+                    )
                     MushafPostActions(post.optString("text"))
+                    socialVideoInPost(post.optString("text"))?.let { social ->
+                        SocialVideoPostEmbed(social, Modifier.fillMaxWidth())
+                    }
                     val photo = media(post.optString("image"))
                     val video = media(post.optString("video"))
                     // عنصر واحد فقط: صورة المنشور المصغرة لا تُعرض فوق
                     // الفيديو؛ تصبح ملصق المشغّل نفسه ويشتغل تلقائيًا
                     // عند ظهوره مثل فيسبوك، بزر سماعة وتوسعة.
                     youtubePostId(post.optString("text"))?.let { videoId ->
-                        YoutubePostMedia(videoId, playing == post.optString("id"),
+                        YoutubePostMedia(videoId, playing == postId,
                             onPlay = {
-                                playing = post.optString("id")
-                                onYoutubePost(post.optString("id"), videoId)
+                                playing = postId
+                                onYoutubePost(postId, videoId)
                             },
-                            onStop = { if (playing == post.optString("id")) playing = "" })
+                            onStop = { if (playing == postId) playing = "" })
                     }
+                    val mushafPages = parseMushafPostAttachment(
+                        post.optString("text"), ATTA_API_BASE)?.pages
+                    if (mushafPages != null) MushafPostGallery(
+                        mushafPages, photo.takeIf { it.isNotBlank() })
                     if (video.isNotBlank()) {
                         AttaExpandableVideo(video, photo.takeIf { it.isNotBlank() })
-                    } else if (photo.isNotBlank() && youtubePostId(post.optString("text")) == null) {
+                    } else if (photo.isNotBlank() && mushafPages == null &&
+                        youtubePostId(post.optString("text")) == null) {
                         ExpandableProfileMedia(photo, "صورة المنشور", Modifier.fillMaxWidth()
                             .aspectRatio(1.15f).clip(RoundedCornerShape(11.dp)), contentScale = ContentScale.Crop)
                     }
-                    // الإبلاغ أسفل البطاقة صغيرًا، لا فوق المحتوى.
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = { onReport("post", post.optString("id")) }) {
-                            Text(AttaLocale.tr("إبلاغ عن المنشور أو تعليقاته"),
-                                color = profileMuted, fontSize = 12.sp)
+                    // المنشور المُعاد مشاركته داخل البطاقة مثل الرئيسية.
+                    post.optJSONObject("sharedPost")?.let { shared ->
+                        val visibleSharedText = visibleYoutubePostText(
+                            visibleMushafPostText(shared.optString("text"), ATTA_API_BASE))
+                        if (isAttaColoredTextPost(shared, visibleSharedText))
+                            AttaColoredTextPostCard(visibleSharedText,
+                                attaCardColorIndex(shared, visibleSharedText),
+                                modifier = Modifier.padding(vertical = 6.dp),
+                                onProfile = { onOpenFriend(it) })
+                        else if (visibleSharedText.isNotBlank())
+                            PostTextContent(visibleSharedText, onProfile = { onOpenFriend(it) })
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (shared.optBoolean("pinned")) AttaPinnedBadge()
+                            if (postWasEdited(shared)) AttaEditedBadge()
                         }
+                        if (postActions != null) AttaPollCard(
+                            postId = shared.optString("id"),
+                            poll = shared.optJSONObject("poll"),
+                            onVote = { optionId ->
+                                postActions.votePoll(shared.optString("id"), optionId)
+                            },
+                            modifier = Modifier.padding(vertical = 6.dp)
+                        )
+                        MushafPostActions(shared.optString("text"))
+                        parseMushafPostAttachment(shared.optString("text"), ATTA_API_BASE)
+                            ?.let { attachment ->
+                                MushafPostGallery(attachment.pages,
+                                    media(shared.optString("image")).takeIf { it.isNotBlank() })
+                            }
+                        youtubePostId(shared.optString("text"))?.let { videoId ->
+                            val sharedYoutubePostId = "shared_" + postId
+                            YoutubePostMedia(videoId, playing == sharedYoutubePostId,
+                                onPlay = {
+                                    playing = sharedYoutubePostId
+                                    onYoutubePost(sharedYoutubePostId, videoId)
+                                },
+                                onStop = {
+                                    if (playing == sharedYoutubePostId) playing = ""
+                                })
+                        }
+                    }
+                    // إعجاب/تعليق/مشاركة/حفظ: نفس مكوّن شريط تفاعل الرئيسية.
+                    if (postActions != null) {
+                        HorizontalDivider(color = profileBorder.copy(alpha = .5f),
+                            modifier = Modifier.padding(vertical = 7.dp))
+                        AttaPostActionBar(
+                            post = post,
+                            commentCount = commentCount,
+                            shareCount = shareCount,
+                            onToggleLike = { previous, remoteLiked ->
+                                postActions.toggleLike(postId, previous, remoteLiked)
+                            },
+                            onReact = { reaction -> postActions.react(postId, reaction) },
+                            onComments = { showComments = !showComments },
+                            onShare = {
+                                postActions.share(postId)
+                                shareCount++
+                            },
+                            onSave = { postActions.save(postId) },
+                            onShowPeople = { showReactors = true },
+                            onError = { e ->
+                                actionMessage = ""
+                                actionError = loadingFailureMessage(e)
+                            }
+                        )
+                    }
+                    if (showReactors && postActions != null) {
+                        AttaPostReactorsDialog(
+                            postId = postId,
+                            onClose = { showReactors = false },
+                            loadPeople = { offset -> postActions.fetchReactors(postId, offset) },
+                            onProfile = { user ->
+                                showReactors = false
+                                onOpenFriend(user)
+                            }
+                        )
+                    }
+                    if (showComments && postActions != null) {
+                        AttaRightAlignedComments(
+                            postId = postId,
+                            onClose = { showComments = false },
+                            fetchComments = { postActions.fetchComments(postId) },
+                            sendComment = { message ->
+                                postActions.sendComment(postId, message)
+                                commentCount++
+                            },
+                            sendReply = { commentId, message ->
+                                postActions.sendReply(postId, commentId, message)
+                                commentCount++
+                            },
+                            onProfile = { user ->
+                                showComments = false
+                                onOpenFriend(user)
+                            },
+                            canPinComments = isMyPost,
+                            onPinComment = { commentId, pinned ->
+                                postActions.pinComment(postId, commentId, pinned)
+                            }
+                        )
                     }
                 }
             }
         }
+        if (confirmDeletePostId.isNotBlank() && postActions != null) AlertDialog(
+            onDismissRequest = { confirmDeletePostId = "" }, containerColor = profilePanel,
+            title = { Text(AttaLocale.tr("حذف المنشور؟"), color = profileText) },
+            text = { Text(AttaLocale.tr("الحذف نهائي ولن تتمكن من استعادة المنشور."), color = profileText) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val id = confirmDeletePostId
+                    confirmDeletePostId = ""
+                    profileScope.launch {
+                        try {
+                            postActions.deletePost(id)
+                            deletedPostIds = deletedPostIds + id
+                            actionError = ""
+                            actionMessage = "حُذف المنشور"
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (e: Exception) {
+                            actionMessage = ""
+                            actionError = loadingFailureMessage(e)
+                        }
+                    }
+                }) { Text(AttaLocale.tr("حذف نهائي"), color = Color(0xFFE41E3F)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeletePostId = "" }) {
+                    Text(AttaLocale.tr("إلغاء"), color = profileBlue)
+                }
+            }
+        )
     }
 }
 

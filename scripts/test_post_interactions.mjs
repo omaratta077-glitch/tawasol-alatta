@@ -48,7 +48,7 @@ for(const name of ['owner','hidden'])await storage.put('friends:'+name,[name==='
 result=await request(endpoint());assert.ok(result.data.people.some(x=>x.anonymous && x.fullName==='حساب مخفي'),'Even friends see anonymized public interactions');
 result=await request(endpoint('alice'));assert.ok(!result.data.people.some(x=>x.username==='hidden'),'Friendship with the author does not disclose the identity to strangers');
 const website=fs.readFileSync(new URL('../cloudflare-site/public/app.js',import.meta.url),'utf8');
-const android=fs.readFileSync(new URL('../android-native/app/src/main/java/com/alatta/nativeapp/MainActivity.kt',import.meta.url),'utf8');
+const android=['MainActivity.kt','PostCardComponents.kt','UserProfileScreen.kt','Features3.kt','AttaExpandableVideo.kt'].map(f=>fs.readFileSync(new URL('../android-native/app/src/main/java/com/alatta/nativeapp/'+f,import.meta.url),'utf8')).join('\n');
 const control=fs.readFileSync(new URL('../android-native/app/src/main/java/com/alatta/nativeapp/PremiumChrome.kt',import.meta.url),'utf8');
 assert.ok(website.includes("scope.querySelectorAll('[data-post-comments]')") &&
   website.includes('data-post-comments="') &&
@@ -58,12 +58,12 @@ assert.ok(website.includes('data-post-people="') &&
   website.includes('openPostPanel(button.dataset.postPeople,"reactions")'),
   'Website reaction counts open the existing people panel');
 assert.ok(!website.includes('data-comment-focus='), 'old focus-only comments counter removed');
-assert.ok(android.includes('private fun AttaPostReactorsDialog(') &&
+assert.ok(android.includes('fun AttaPostReactorsDialog(') &&
   android.includes('onShowPeople = { showReactors = true }') &&
   android.includes('get("/api/post-interactions?postId=') &&
   android.includes('kind=reactions&offset=$offset&limit=30'),
   'Android opens the read-only paginated named-reactors dialog through the same API');
-assert.ok(android.includes('p.optInt("reactionCount"') &&
+assert.ok(android.includes('optInt("reactionCount"') &&
   android.includes('AttaRightAlignedComments('),
   'Android counts unique reactors and retains the existing named-comment dialog');
 assert.ok(control.includes('onShowPeople: (() -> Unit)? = null'),

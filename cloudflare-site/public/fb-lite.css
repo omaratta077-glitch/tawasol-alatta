@@ -1723,3 +1723,12 @@ body #callOverlay .round-call-btn.is-off .round-icon svg,
 body #callOverlay .round-call-btn[aria-pressed="true"] .round-icon svg{color:#FFFFFF!important}
 body #callOverlay .hangup-round .round-icon{background:#E41E3F!important;border-color:transparent!important;color:#FFFFFF!important}
 body #callOverlay .hangup-round .round-icon svg{color:#FFFFFF!important}
+
+/* كارت المنشور النصي القصير الملوّن */
+.color-card-post{min-height:220px;display:flex;align-items:center;justify-content:center;text-align:center;padding:28px 22px;margin:10px 12px;border-radius:16px;color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.color-card-post span{font-size:30px;font-weight:800;line-height:1.5;word-break:break-word}
+.color-card-post a{color:#fff;text-decoration:underline}
+.card-color-picker{display:flex;gap:8px;align-items:center;padding:8px 12px 2px;flex-wrap:wrap}
+.card-color-picker small{color:#65676b;font-size:12px}
+.card-color-swatch{width:30px;height:30px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3);cursor:pointer;padding:0}
+.card-color-swatch.selected{outline:3px solid #1877f2;outline-offset:2px}

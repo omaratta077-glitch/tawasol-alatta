@@ -192,7 +192,7 @@ private fun AttaCommentEntry(entry: JSONObject, nested: Boolean,
  * لا تُحدّث القائمة التفاعل مطلقًا؛ بل تجلب الصفحات وتفتح الملفات الشخصية فقط.
  */
 @Composable
-private fun AttaPostReactorsDialog(
+internal fun AttaPostReactorsDialog(
     postId: String,
     onClose: () -> Unit,
     loadPeople: suspend (Int) -> JSONObject,
@@ -295,7 +295,7 @@ private fun AttaPostReactorsDialog(
  * تستخدم الردود واجهة الخادم الحالية /api/comment-reply.
  */
 @Composable
-private fun AttaRightAlignedComments(
+internal fun AttaRightAlignedComments(
     postId: String,
     onClose: () -> Unit,
     fetchComments: suspend () -> JSONObject,
@@ -1299,6 +1299,8 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
         mutableStateOf(postDraftKey(myUsername)?.let { prefs.getString(it, "") } ?: "")
     }
     var pollDraft by remember { mutableStateOf<PollDraft?>(null) }
+    // لون كارت المنشور النصي القصير المختار (0-7)؛ null = لون مشتق تلقائيًا.
+    var draftCardColor by remember { mutableStateOf<Int?>(null) }
     var showPollComposer by remember { mutableStateOf(false) }
     var mutedUsers by remember { mutableStateOf<Set<String>>(emptySet()) }
     // إخفاء فوري محلي حتى يختفي المنشور من الرئيسية قبل أي إعادة تحميل.
@@ -1576,6 +1578,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
         profile = JSONObject(); publicProfile = null; displayName = ""; myUsername = ""; myAvatar = ""
         googleIdToken = ""; googleEmail = ""; ownerResetPlan = null; ownerResetConfirmation = ""
         mushafPostDraft?.discard(); mushafPostDraft = null; pickedUri = null; draft = ""
+        draftCardColor = null
         locallyHiddenPostIds = emptySet(); editingPost = null
         scheduledPublishAt = null; showSchedulePicker = false; showScheduledPosts = false
         scheduledPosts = emptyList(); scheduledFailure = ""
@@ -3945,6 +3948,14 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                                     val postPayload = JSONObject().put("text", postText)
                                                         .put("image", image).put("video", video)
                                                     attachedPoll?.let { postPayload.put("poll", it.toJson()) }
+                                                    // لون الكارت يُرسل فقط لمنشور نصي قصير بلا مرفقات؛
+                                                    // يحفظه الخادم cardColor ويعيده مع المنشور.
+                                                    val chosenCardColor = draftCardColor
+                                                    if (chosenCardColor != null && image.isBlank() && video.isBlank() &&
+                                                        attachedPoll == null && sharedMushaf == null &&
+                                                        sharedYoutube.isBlank() &&
+                                                        postText.trim().length in 1..ATTA_COLORED_POST_MAX_CHARS)
+                                                        postPayload.put("cardColor", chosenCardColor)
                                                     if (publishAt != null) postPayload.put("publishAt", publishAt)
                                                     post("/api/posts", postPayload)
                                                     // لا تُمسح المسودة والاستطلاع إلا بعد نجاح النشر فعليًا؛
@@ -3952,6 +3963,7 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                                     sharedMushaf?.discard(); mushafPostDraft = null
                                                     youtubePostDraftId = ""; youtubePostDraftTitle = ""; youtubePostDraftIsShort = false
                                                     pollDraft = null
+                                                    draftCardColor = null
                                                     scheduledPublishAt = null
                                                     postDraftKey(draftOwner)?.let { prefs.edit().remove(it).apply() }
                                                     draft = ""; pickedUri = null
@@ -3970,6 +3982,23 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                         })
                                             // لا زر صورة هنا: «صورة» في شريط أدوات المنشئ
                                             // أسفل الكبسولة هي الوحيدة (بلا تكرار).
+                                        }
+                                        // ألوان كارت المنشور النصي القصير؛ تختفي مع أي مرفق
+                                        // أو نص أطول من حد الكارت، ومعاينة فورية عند الاختيار.
+                                        if (pickedUri == null && youtubePostDraftId.isBlank() &&
+                                            mushafPostDraft == null && pollDraft == null &&
+                                            draft.trim().length <= ATTA_COLORED_POST_MAX_CHARS) {
+                                            AttaCardColorPicker(
+                                                selected = draftCardColor,
+                                                onSelect = { draftCardColor = it },
+                                                modifier = Modifier.padding(top = 10.dp)
+                                            )
+                                            val previewColor = draftCardColor
+                                            if (previewColor != null && draft.isNotBlank())
+                                                AttaColoredTextPostCard(
+                                                    draft, previewColor,
+                                                    modifier = Modifier.padding(top = 10.dp)
+                                                )
                                         }
                                         pickedUri?.let { Text("مرفق: ${it.lastPathSegment ?: "ملف"}", color = GoldLight, fontSize = 11.sp) }
                                         youtubePostDraftId.takeIf { it.isNotBlank() }?.let { videoId ->
@@ -4106,23 +4135,6 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                 var showComments by remember(postId) { mutableStateOf(false) }
                                 var showReactors by remember(postId) { mutableStateOf(false) }
                                 var showFullscreenVideo by remember(postId) { mutableStateOf(false) }
-                                val remoteLiked = p.optBoolean("likedByMe")
-                                val remoteReaction = p.optString("myReaction")
-                                val serverReaction = if (remoteReaction.isNotBlank()) remoteReaction
-                                    else if (remoteLiked) "like" else ""
-                                val reactionCounts = p.optJSONObject("reactionCounts") ?: JSONObject()
-                                val reactionTotal = listOf("like", "love", "haha", "wow", "sad", "angry", "dislike")
-                                    .sumOf { reactionCounts.optInt(it) }
-                                // للمستخدم تفاعل واحد؛ فإجماليات الخادم تزيل
-                                // تكرار الإعجابات القديمة والتفاعلات الحديثة.
-                                val baseTotal = p.optInt("reactionCount",
-                                    p.optInt("likeCount") + reactionTotal)
-                                var selectedReaction by remember(postId, serverReaction) {
-                                    mutableStateOf(serverReaction)
-                                }
-                                val visibleLikeCount = (baseTotal +
-                                    (if (selectedReaction.isNotBlank()) 1 else 0) -
-                                    (if (serverReaction.isNotBlank()) 1 else 0)).coerceAtLeast(0)
                                 CardBox {
                                     var postMenuExpanded by remember(postId) { mutableStateOf(false) }
                                     val isMyPost = p.optString("author").equals(myUsername, ignoreCase = true)
@@ -4324,7 +4336,12 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                         }
                                     }
                                     val visiblePostText = visibleYoutubePostText(visibleMushafPostText(p.optString("text"), BASE))
-                                    if (visiblePostText.isNotBlank())
+                                    if (isAttaColoredTextPost(p, visiblePostText))
+                                        AttaColoredTextPostCard(visiblePostText,
+                                            attaCardColorIndex(p, visiblePostText),
+                                            modifier = Modifier.padding(vertical = 10.dp),
+                                            onProfile = { openPublicProfile(it) })
+                                    else if (visiblePostText.isNotBlank())
                                         PostTextContent(visiblePostText, modifier = Modifier.padding(vertical = 10.dp),
                                             onProfile = { openPublicProfile(it) })
                                     AttaPollCard(
@@ -4403,7 +4420,12 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                     }
                                     p.optJSONObject("sharedPost")?.let { shared ->
                                         val visibleSharedText = visibleYoutubePostText(visibleMushafPostText(shared.optString("text"), BASE))
-                                        if (visibleSharedText.isNotBlank()) PostTextContent(visibleSharedText, color = GoldLight, onProfile = { openPublicProfile(it) })
+                                        if (isAttaColoredTextPost(shared, visibleSharedText))
+                                            AttaColoredTextPostCard(visibleSharedText,
+                                                attaCardColorIndex(shared, visibleSharedText),
+                                                modifier = Modifier.padding(vertical = 6.dp),
+                                                onProfile = { openPublicProfile(it) })
+                                        else if (visibleSharedText.isNotBlank()) PostTextContent(visibleSharedText, color = GoldLight, onProfile = { openPublicProfile(it) })
                                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                             if (shared.optBoolean("pinned")) AttaPinnedBadge()
                                             if (postWasEdited(shared)) AttaEditedBadge()
@@ -4432,67 +4454,35 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                         }
                                     }
                                     HorizontalDivider(color = Border.copy(alpha = .5f), modifier = Modifier.padding(vertical = 7.dp))
-                                    Row(Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically) {
-                                        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                                            horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                            PremiumReactionAction(
-                                                count = visibleLikeCount,
-                                                liked = selectedReaction == "like",
-                                                selectedReaction = selectedReaction,
-                                                onShowPeople = { showReactors = true },
-                                                onLike = {
-                                                    val previous = selectedReaction
-                                                    val next = if (previous == "like") "" else "like"
-                                                    selectedReaction = next
-                                                    task {
-                                                        try {
-                                                            if (previous == "like" && !remoteLiked) {
-                                                                post("/api/post-react", JSONObject().put("postId", postId)
-                                                                    .put("reaction", "like").put("remove", true))
-                                                            } else {
-                                                                post("/api/post-like", JSONObject().put("postId", postId))
-                                                            }
-                                                        } catch (e: Exception) {
-                                                            selectedReaction = previous
-                                                            throw e
-                                                        }
-                                                    }
-                                                },
-                                                onReact = { reaction ->
-                                                    val previous = selectedReaction
-                                                    selectedReaction = reaction
-                                                    task {
-                                                        try {
-                                                            post("/api/post-react", JSONObject()
-                                                                .put("postId", postId).put("reaction", reaction))
-                                                        } catch (e: Exception) {
-                                                            selectedReaction = previous
-                                                            throw e
-                                                        }
-                                                    }
-                                                }
-                                            )
-                                            PremiumPostAction("message-circle", "تعليق ${p.optInt("commentCount")}", Muted) {
-                                                showComments = !showComments
+                                    AttaPostActionBar(
+                                        post = p,
+                                        onToggleLike = { previous, remoteLiked ->
+                                            if (previous == "like" && !remoteLiked) {
+                                                post("/api/post-react", JSONObject().put("postId", postId)
+                                                    .put("reaction", "like").put("remove", true))
+                                            } else {
+                                                post("/api/post-like", JSONObject().put("postId", postId))
                                             }
-                                            // أسهم «إعادة» في الموقع هي عنصر المشاركة الوحيد حصريًا.
-                                            PremiumPostAction("repeat", "مشاركة ${p.optInt("shareCount")}", Muted) {
-                                                task {
-                                                    post("/api/post-share", JSONObject().put("postId", postId).put("text", ""))
-                                                    if (tab != "الرئيسية") navigate("الرئيسية")
-                                                    load("الرئيسية")
-                                                    homeScrollTarget = 1
-                                                    homeFirstPostRequest++
-                                                }
-                                            }
-                                        }
-                                        PremiumPostAction("bookmark",
-                                            if (p.optBoolean("savedByMe")) "محفوظ" else "حفظ", Muted) {
-                                            task { post("/api/post-save", JSONObject().put("postId", postId)); load(tab) }
-                                        }
-                                    }
+                                        },
+                                        onReact = { reaction ->
+                                            post("/api/post-react", JSONObject()
+                                                .put("postId", postId).put("reaction", reaction))
+                                        },
+                                        onComments = { showComments = !showComments },
+                                        onShare = {
+                                            post("/api/post-share", JSONObject().put("postId", postId).put("text", ""))
+                                            if (tab != "الرئيسية") navigate("الرئيسية")
+                                            load("الرئيسية")
+                                            homeScrollTarget = 1
+                                            homeFirstPostRequest++
+                                        },
+                                        onSave = {
+                                            post("/api/post-save", JSONObject().put("postId", postId))
+                                            load(tab)
+                                        },
+                                        onShowPeople = { showReactors = true },
+                                        onError = { e -> error = loadingFailureMessage(e) }
+                                    )
                                     if (showReactors) {
                                         AttaPostReactorsDialog(
                                             postId = postId,
@@ -5446,6 +5436,8 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                 "حول", "الأصدقاء" -> false
                                 else -> true
                             } }, key = { "own_" + it.optString("id", it.hashCode().toString()) }) { post ->
+                                var ownShowComments by remember(post.optString("id")) { mutableStateOf(false) }
+                                var ownShowReactors by remember(post.optString("id")) { mutableStateOf(false) }
                                 CardBox {
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -5455,7 +5447,11 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                         if (postWasEdited(post)) AttaEditedBadge()
                                     }
                                     val ownText = visibleYoutubePostText(visibleMushafPostText(post.optString("text"), BASE))
-                                    if (ownText.isNotBlank()) PostTextContent(ownText, onProfile = { openPublicProfile(it) })
+                                    if (isAttaColoredTextPost(post, ownText))
+                                        AttaColoredTextPostCard(ownText, attaCardColorIndex(post, ownText),
+                                            modifier = Modifier.padding(vertical = 6.dp),
+                                            onProfile = { openPublicProfile(it) })
+                                    else if (ownText.isNotBlank()) PostTextContent(ownText, onProfile = { openPublicProfile(it) })
                                     AttaPollCard(
                                         postId = post.optString("id"),
                                         poll = post.optJSONObject("poll"),
@@ -5502,6 +5498,10 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                         }, enabled = ownPostId.isNotBlank()) {
                                             Text("مشاركة خارجية", color = GoldLight)
                                         }
+                                        TextButton(onClick = { confirmPostDelete = ownPostId },
+                                            enabled = !busy && ownPostId.isNotBlank()) {
+                                            Text("حذف المنشور", color = Color(0xFFE41E3F))
+                                        }
                                     }
                                     MushafPostActions(post.optString("text")) { pages ->
                                         quranReadingRange = pages; quranPage = pages.first; navigate("القرآن")
@@ -5523,6 +5523,94 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                     if (post.optString("video").isNotBlank())
                                         AttaExpandableVideo(media(post.optString("video")),
                                             media(post.optString("image")).takeIf { it.isNotBlank() })
+                                    // إعجاب/تعليق/مشاركة/حفظ مثل الرئيسية تمامًا.
+                                    HorizontalDivider(color = Border.copy(alpha = .5f),
+                                        modifier = Modifier.padding(vertical = 7.dp))
+                                    AttaPostActionBar(
+                                        post = post,
+                                        onToggleLike = { previous, remoteLiked ->
+                                            if (previous == "like" && !remoteLiked) {
+                                                post("/api/post-react", JSONObject()
+                                                    .put("postId", post.optString("id"))
+                                                    .put("reaction", "like").put("remove", true))
+                                            } else {
+                                                post("/api/post-like", JSONObject()
+                                                    .put("postId", post.optString("id")))
+                                            }
+                                        },
+                                        onReact = { reaction ->
+                                            post("/api/post-react", JSONObject()
+                                                .put("postId", post.optString("id"))
+                                                .put("reaction", reaction))
+                                        },
+                                        onComments = { ownShowComments = !ownShowComments },
+                                        onShare = {
+                                            post("/api/post-share", JSONObject()
+                                                .put("postId", post.optString("id")).put("text", ""))
+                                            navigate("الرئيسية")
+                                            load("الرئيسية")
+                                            homeScrollTarget = 1
+                                            homeFirstPostRequest++
+                                        },
+                                        onSave = {
+                                            post("/api/post-save", JSONObject()
+                                                .put("postId", post.optString("id")))
+                                            load("الملف")
+                                        },
+                                        onShowPeople = { ownShowReactors = true },
+                                        onError = { e -> error = loadingFailureMessage(e) }
+                                    )
+                                    if (ownShowReactors) {
+                                        AttaPostReactorsDialog(
+                                            postId = post.optString("id"),
+                                            onClose = { ownShowReactors = false },
+                                            loadPeople = { offset ->
+                                                get("/api/post-interactions?postId=${enc(post.optString("id"))}&kind=reactions&offset=$offset&limit=30")
+                                            },
+                                            onProfile = { user ->
+                                                ownShowReactors = false
+                                                openPublicProfile(user)
+                                            }
+                                        )
+                                    }
+                                    if (ownShowComments) {
+                                        AttaRightAlignedComments(
+                                            postId = post.optString("id"),
+                                            onClose = { ownShowComments = false },
+                                            fetchComments = {
+                                                get("/api/post-interactions?postId=${enc(post.optString("id"))}&kind=comments&limit=50")
+                                            },
+                                            sendComment = { message ->
+                                                post("/api/post-comment", JSONObject()
+                                                    .put("postId", post.optString("id"))
+                                                    .put("text", message))
+                                                load("الملف")
+                                            },
+                                            sendReply = { commentId, message ->
+                                                post("/api/comment-reply", JSONObject()
+                                                    .put("postId", post.optString("id"))
+                                                    .put("commentId", commentId)
+                                                    .put("text", message))
+                                                load("الملف")
+                                            },
+                                            onProfile = { user ->
+                                                ownShowComments = false
+                                                openPublicProfile(user)
+                                            },
+                                            canPinComments = true,
+                                            onPinComment = { commentId, pinned ->
+                                                try {
+                                                    post("/api/post-comment-pin", JSONObject()
+                                                        .put("postId", post.optString("id"))
+                                                        .put("commentId", commentId)
+                                                        .put("pinned", pinned))
+                                                } catch (e: Exception) {
+                                                    throw IllegalStateException(arabicApiError(e,
+                                                        "تعذر تغيير تثبيت التعليق؛ تحقق من الاتصال وحاول مجددًا."))
+                                                }
+                                            }
+                                        )
+                                    }
                                 }
                             }
                             if (ownCursor != null) item {
@@ -5587,7 +5675,74 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                             youtubePlayRequested = false
                             activeYoutubePostId = "profile_" + postId
                             activeYoutubePostVideoId = videoId
-                        }
+                        },
+                        myUsername = myUsername,
+                        canModerate = adminRole == "super_admin",
+                        // نفس endpoints الرئيسية: إعجاب/تعليقات/مشاركة/حفظ/حذف.
+                        postActions = ProfilePostActions(
+                            toggleLike = { postId, previous, remoteLiked ->
+                                if (previous == "like" && !remoteLiked) {
+                                    post("/api/post-react", JSONObject().put("postId", postId)
+                                        .put("reaction", "like").put("remove", true))
+                                } else {
+                                    post("/api/post-like", JSONObject().put("postId", postId))
+                                }
+                            },
+                            react = { postId, reaction ->
+                                post("/api/post-react", JSONObject()
+                                    .put("postId", postId).put("reaction", reaction))
+                            },
+                            fetchComments = { postId ->
+                                get("/api/post-interactions?postId=${enc(postId)}&kind=comments&limit=50")
+                            },
+                            sendComment = { postId, message ->
+                                post("/api/post-comment", JSONObject()
+                                    .put("postId", postId).put("text", message))
+                            },
+                            sendReply = { postId, commentId, message ->
+                                post("/api/comment-reply", JSONObject().put("postId", postId)
+                                    .put("commentId", commentId).put("text", message))
+                            },
+                            pinComment = { postId, commentId, pinned ->
+                                try {
+                                    post("/api/post-comment-pin", JSONObject()
+                                        .put("postId", postId)
+                                        .put("commentId", commentId)
+                                        .put("pinned", pinned))
+                                } catch (e: Exception) {
+                                    throw IllegalStateException(arabicApiError(e,
+                                        "تعذر تغيير تثبيت التعليق؛ تحقق من الاتصال وحاول مجددًا."))
+                                }
+                            },
+                            fetchReactors = { postId, offset ->
+                                get("/api/post-interactions?postId=${enc(postId)}&kind=reactions&offset=$offset&limit=30")
+                            },
+                            share = { postId ->
+                                post("/api/post-share", JSONObject()
+                                    .put("postId", postId).put("text", ""))
+                                profilePeer = ""; publicProfile = null
+                                navigate("الرئيسية")
+                                load("الرئيسية")
+                                homeScrollTarget = 1
+                                homeFirstPostRequest++
+                            },
+                            save = { postId ->
+                                post("/api/post-save", JSONObject().put("postId", postId))
+                            },
+                            votePoll = { postId, optionId ->
+                                post("/api/post-poll-vote", JSONObject()
+                                    .put("postId", postId).put("optionId", optionId))
+                            },
+                            deletePost = { postId ->
+                                if (adminRole == "super_admin")
+                                    post("/api/admin/action", JSONObject()
+                                        .put("action", "delete_post").put("postId", postId))
+                                else post("/api/post-delete", JSONObject().put("postId", postId))
+                                publicPosts = publicPosts.filter { it.optString("id") != postId }
+                                posts = posts.filter { it.optString("id") != postId }
+                                ownPosts = ownPosts.filter { it.optString("id") != postId }
+                            }
+                        )
                     )
                 }
             }

@@ -179,24 +179,27 @@ internal fun AttaMentionText(
     textAlign: TextAlign? = null,
     maxLines: Int = Int.MAX_VALUE,
     onProfile: ((String) -> Unit)? = null,
-    onOtherClick: (() -> Unit)? = null
+    onOtherClick: (() -> Unit)? = null,
+    // فوق كارت ملوّن يكون المنشن بلون نص الكارت لا الأزرق.
+    mentionColor: Color = attaBlue,
+    lineHeight: TextUnit = TextUnit.Unspecified
 ) {
     val mentions = remember(text) { attaMentionRegex.findAll(text).toList() }
     if ((mentions.isEmpty() || onProfile == null) && onOtherClick == null) {
         Text(
             text, color = color, fontSize = fontSize, fontWeight = fontWeight,
-            textAlign = textAlign, maxLines = maxLines,
+            textAlign = textAlign, maxLines = maxLines, lineHeight = lineHeight,
             overflow = TextOverflow.Ellipsis, modifier = modifier
         )
         return
     }
-    val annotated = remember(text, attaDarkTheme) {
+    val annotated = remember(text, attaDarkTheme, mentionColor) {
         buildAnnotatedString {
             var cursor = 0
             for (match in mentions) {
                 if (match.range.first > cursor) append(text.substring(cursor, match.range.first))
                 pushStringAnnotation("mention", match.groupValues[1])
-                withStyle(SpanStyle(color = attaBlue, fontWeight = FontWeight.SemiBold)) {
+                withStyle(SpanStyle(color = mentionColor, fontWeight = FontWeight.SemiBold)) {
                     append(match.value)
                 }
                 pop()
@@ -212,7 +215,7 @@ internal fun AttaMentionText(
         // وتمرير TextAlign? يكسر تجميع Kotlin؛ null هنا تعني Unspecified.
         style = TextStyle(
             color = color, fontSize = fontSize, fontWeight = fontWeight,
-            textAlign = textAlign ?: TextAlign.Unspecified
+            textAlign = textAlign ?: TextAlign.Unspecified, lineHeight = lineHeight
         ),
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,

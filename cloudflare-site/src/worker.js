@@ -3828,6 +3828,7 @@ export class SignalingRoom extends DurableObject {
       // for scheduled posts the notifications wait until publication.
       const audience=body.audience??"public";
       if(!["onlyMe","friends","public"].includes(audience))return j({ok:false,error:"جمهور غير صالح"},400);
+      const cardColor=(Number.isInteger(body.cardColor)&&body.cardColor>=0&&body.cardColor<=7)?body.cardColor:null;
       const mentions=await this.notifyMentions({from:s.username,text,postId:id,audience,
         postAuthor:s.username,alreadyNotified:publishAt?parseMentions(text):[]});
       const post={
@@ -3840,6 +3841,7 @@ export class SignalingRoom extends DurableObject {
         likes:[],
         comments:[],
         mentions,audience,
+        ...(cardColor!==null?{cardColor}:{}),
         ...(poll?{poll}:{})
       };
 
