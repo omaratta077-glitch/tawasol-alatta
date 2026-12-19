@@ -2420,6 +2420,9 @@ document.addEventListener("click",async e=>{
   }catch(err){alert(err.message)}finally{body.adminPassword="";btn.disabled=false;}
 });
 
+// الزر العائم يعيش خارج هذا النطاق، فيحتاج مرجعًا عامًا للتنقل
+// وإلا أغلق القوس عند الضغط دون دخول الصفحة المختارة.
+globalThis.AttaShowPage=pageId=>showPage(pageId);
 function showPage(pageId){
   if(pageId!=="homePage")notificationPostTarget="";
   // واجهة المالك فقط. ويرفض Cloudflare بشكل مستقل واجهات الإدارة غير المصرح بها.
@@ -6667,9 +6670,9 @@ window.AttaWeb=Object.freeze({
 // زر عائم أزرق على الرئيسية: سحب حر وفتح قوسي مرن متتابع بنفس أرقام التطبيق (طلب عمر 2026-12-18)
 (()=>{const bubble=document.getElementById("attaFloatingBubble"),main=document.getElementById("attaFloatingMain");if(!bubble||!main)return;let startX=0,startY=0,startLeft=0,startTop=0,dragged=false;
 const clampPos=(left,top)=>[Math.min(Math.max(left,6),innerWidth-64),Math.min(Math.max(top,6),innerHeight-64)];
-const placeArc=()=>{const r=bubble.getBoundingClientRect(),cx=r.left+24,cy=r.top+24,base=Math.atan2(innerHeight/2-cy,innerWidth/2-cx);bubble.querySelectorAll(".afb-item").forEach((item,i)=>{const a=base+(i-1)*55*Math.PI/180;let dx=Math.cos(a)*84,dy=Math.sin(a)*84;dx=Math.min(Math.max(cx+dx,34),innerWidth-34)-cx;dy=Math.min(Math.max(cy+dy,34),innerHeight-34)-cy;item.style.setProperty("--afb-x",dx+"px");item.style.setProperty("--afb-y",dy+"px")})};
+const placeArc=()=>{const r=bubble.getBoundingClientRect(),cx=r.left+24,cy=r.top+24,base=Math.atan2(innerHeight/2-cy,innerWidth/2-cx);bubble.querySelectorAll(".afb-item").forEach((item,i)=>{const a=base+(i-1)*55*Math.PI/180;let dx=Math.cos(a)*94,dy=Math.sin(a)*94;dx=Math.min(Math.max(cx+dx,38),innerWidth-38)-cx;dy=Math.min(Math.max(cy+dy,38),innerHeight-52)-cy;item.style.setProperty("--afb-x",dx+"px");item.style.setProperty("--afb-y",dy+"px")})};
 main.addEventListener("pointerdown",e=>{const r=bubble.getBoundingClientRect();startX=e.clientX;startY=e.clientY;startLeft=r.left;startTop=r.top;dragged=false;main.setPointerCapture(e.pointerId)});
 main.addEventListener("pointermove",e=>{if(!e.buttons)return;const dx=e.clientX-startX,dy=e.clientY-startY;if(Math.hypot(dx,dy)>6)dragged=true;if(dragged){bubble.classList.add("afb-dragging");const[left,top]=clampPos(startLeft+dx,startTop+dy);bubble.style.left=left+"px";bubble.style.top=top+"px";bubble.style.transform="none";if(bubble.classList.contains("open"))placeArc()}});
 main.addEventListener("pointerup",()=>bubble.classList.remove("afb-dragging"));
 main.addEventListener("click",()=>{if(dragged){dragged=false;return}placeArc();const open=bubble.classList.toggle("open");const icon=document.getElementById("attaFloatingIcon");if(icon){icon.dataset.attaIcon=open?"x":"book-open";window.AttaIcons?.hydrate(main)}});
-bubble.querySelectorAll("[data-afb-go]").forEach(btn=>btn.addEventListener("click",()=>{bubble.classList.remove("open");const icon=document.getElementById("attaFloatingIcon");if(icon){icon.dataset.attaIcon="book-open";window.AttaIcons?.hydrate(main)}showPage(btn.dataset.afbGo)}));})();
+bubble.querySelectorAll("[data-afb-go]").forEach(btn=>btn.addEventListener("click",()=>{bubble.classList.remove("open");const icon=document.getElementById("attaFloatingIcon");if(icon){icon.dataset.attaIcon="book-open";window.AttaIcons?.hydrate(main)}globalThis.AttaShowPage?.(btn.dataset.afbGo)}));})();
