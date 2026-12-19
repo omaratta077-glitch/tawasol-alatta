@@ -185,9 +185,12 @@ internal fun ExpandableProfileMedia(
 internal fun encodeProfileImage(context: Context, uri: Uri, kind: String): String {
     val isAvatar = kind == "avatar"
     require(isAvatar || kind == "cover") { "نوع الصورة غير صحيح" }
-    val maxWidth = if (isAvatar) 520 else 1400
-    val maxHeight = if (isAvatar) 520 else 700
-    val maxChars = if (isAvatar) 150_000 else 390_000
+    // الصورة الشخصية تُعرض أيضًا بعرض الشاشة الكامل في منشور التحديث،
+    // فـ520px كانت تتمدد ضعف حجمها وتظهر ضبابية. 1080px بجودة عالية
+    // داخل حد الخادم (250k حرف) تعطي حدة فيسبوك على شاشات الهاتف.
+    val maxWidth = if (isAvatar) 1080 else 1920
+    val maxHeight = if (isAvatar) 1080 else 1080
+    val maxChars = if (isAvatar) 240_000 else 480_000
     val bitmap: Bitmap = if (Build.VERSION.SDK_INT >= 28) {
         val source = ImageDecoder.createSource(context.contentResolver, uri)
         ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
@@ -217,14 +220,14 @@ internal fun encodeProfileImage(context: Context, uri: Uri, kind: String): Strin
     try {
         repeat(10) { attempt ->
             val jpeg = ByteArrayOutputStream()
-            current.compress(Bitmap.CompressFormat.JPEG, max(52, 88 - attempt * 5), jpeg)
+            current.compress(Bitmap.CompressFormat.JPEG, max(68, 90 - attempt * 4), jpeg)
             val base64 = Base64.encodeToString(jpeg.toByteArray(), Base64.NO_WRAP)
             val data = "data:image/jpeg;base64,$base64"
             if (data.length <= maxChars) return data
-            if (attempt >= 3) {
+            if (attempt >= 4) {
                 val reduced = Bitmap.createScaledBitmap(current,
-                    max(160, (current.width * .80).roundToInt()),
-                    max(160, (current.height * .80).roundToInt()), true)
+                    max(480, (current.width * .88).roundToInt()),
+                    max(270, (current.height * .88).roundToInt()), true)
                 if (current !== bitmap) current.recycle()
                 current = reduced
             }

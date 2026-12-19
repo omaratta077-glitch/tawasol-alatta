@@ -4478,16 +4478,16 @@ async function loadPosts(more=false){
   }
 }
 
-$("postImageInput").onchange=e=>{
+$("postImageInput").onchange=async e=>{
   const f=e.target.files?.[0];
   if(!f)return;
-  const r=new FileReader();
-  r.onload=()=>{
-    postImageData=String(r.result||"");
+  try{
+    // كانت الصورة تُرسل خامًا فتتجاوز حد الخادم 500k حرف وتُرفض؛
+    // 1600px بجودة .88 حادة على الهاتف وداخل الحد دائمًا.
+    postImageData=await compressProfileImage(f,{maxWidth:1600,maxHeight:1600,maxChars:480000,quality:.88});
     $("postImagePreview").src=postImageData;
     $("postImagePreviewWrap").classList.remove("hidden");
-  };
-  r.readAsDataURL(f);
+  }catch(err){alert(err.message||"تعذر قراءة الصورة");}
 };
 
 $("publishPostBtn").onclick=async()=>{
@@ -4872,18 +4872,18 @@ async function compressProfileImage(file,{maxWidth,maxHeight,maxChars,quality=.8
   w=Math.max(1,Math.round(w*scale));
   h=Math.max(1,Math.round(h*scale));
   let q=quality;
-  for(let pass=0;pass<7;pass++){
+  for(let pass=0;pass<10;pass++){
     const canvas=document.createElement("canvas");
     canvas.width=w; canvas.height=h;
     const ctx=canvas.getContext("2d");
     ctx.fillStyle="#111";ctx.fillRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);
     const out=canvas.toDataURL("image/jpeg",q);
     if(out.length<=maxChars)return out;
-    q=Math.max(.52,q-.08);
-    if(pass>=3){w=Math.max(320,Math.round(w*.86));h=Math.max(220,Math.round(h*.86));}
+    q=Math.max(.68,q-.04);
+    if(pass>=4){w=Math.max(480,Math.round(w*.88));h=Math.max(270,Math.round(h*.88));}
   }
   const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;canvas.getContext("2d").drawImage(img,0,0,w,h);
-  return canvas.toDataURL("image/jpeg",.5);
+  return canvas.toDataURL("image/jpeg",.68);
 }
 
 async function uploadOwnProfileImage(kind,file){
@@ -4892,9 +4892,11 @@ async function uploadOwnProfileImage(kind,file){
   const trigger=isAvatar?$("profileAvatarEditBtn"):$("profileCoverEditBtn");
   try{
     trigger?.classList.add("profile-image-uploading");
+    // الصورة الشخصية تُعرض بعرض الشاشة في منشور التحديث، فـ520px
+    // كانت تتمدد وتظهر ضبابية؛ 1080px داخل حد الخادم 250k حرف.
     const data=await compressProfileImage(file,isAvatar
-      ?{maxWidth:520,maxHeight:520,maxChars:150000,quality:.88}
-      :{maxWidth:1400,maxHeight:700,maxChars:390000,quality:.82});
+      ?{maxWidth:1080,maxHeight:1080,maxChars:240000,quality:.90}
+      :{maxWidth:1920,maxHeight:1080,maxChars:480000,quality:.88});
     if(isAvatar){
       $("profileAvatarLarge").src=data;
       if($("homeAvatar"))$("homeAvatar").src=data;
@@ -4967,7 +4969,7 @@ async function compressChatImage(file){
     img.src=original;
   });
 
-  const maxSide=1280;
+  const maxSide=1600;
   let width=image.naturalWidth||image.width;
   let height=image.naturalHeight||image.height;
 
@@ -4984,11 +4986,11 @@ async function compressChatImage(file){
   ctx.fillRect(0,0,width,height);
   ctx.drawImage(image,0,0,width,height);
 
-  let quality=.82;
+  let quality=.88;
   let data=canvas.toDataURL("image/jpeg",quality);
 
-  while(data.length>880000 && quality>.52){
-    quality-=.08;
+  while(data.length>880000 && quality>.68){
+    quality-=.04;
     data=canvas.toDataURL("image/jpeg",quality);
   }
 
