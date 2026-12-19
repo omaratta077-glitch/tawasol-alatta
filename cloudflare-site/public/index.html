@@ -320,7 +320,7 @@ html[lang="en"] #authView .atta-login-card select{text-align:left!important}
 html[lang="ar"] body,html[lang="ar"] #appView,html[lang="ar"] .atta-login-card{direction:rtl}
 .post-text,.reference-post-text,.chat-message-text,.comment-body,.hadith-text,.quran-content,.adhkar-text{unicode-bidi:plaintext}
 </style>
-<link rel="stylesheet" href="fb-lite.css?v=14.75">
+<link rel="stylesheet" href="fb-lite.css?v=14.76">
 <style id="atta-messenger-inbox">
 /* شاشة الرسائل بأسلوب ماسنجر: عمود القائمة فقط، هوية AL-ATTA الزرقاء، RTL. */
 body #appView #messagesPage .messages-layout{background:#fff!important}
@@ -1080,15 +1080,16 @@ html.atta-dark body #appView #messagesPage #newGroupBtn{background:rgba(45,136,2
   <div id="quranShareStatus" role="status"></div>
  </div>
 </section>
-<section id="hadithPage" class="page" aria-label="الأحاديث">
- <h2>الأحاديث</h2>
- <div id="hadithBooks" class="native-grid"></div>
+<section id="hadithPage" class="page hadith-page" aria-label="الأحاديث">
+ <h2 class="hadith-page-title">الأحاديث</h2>
+ <div id="hadithBooks" class="native-grid hadith-books"></div>
  <div id="hadithControls" class="hidden">
-  <h3 id="hadithBookTitle"></h3>
-  <div class="native-toolbar"><input id="hadithSearch" aria-label="البحث في الكتاب كاملًا" placeholder="ابحث في الكتاب كاملًا..."><button id="hadithSearchBtn" class="native-button">بحث</button></div>
-  <div class="native-toolbar"><label>رقم الحديث <input id="hadithNumber" type="number" min="1" value="1"></label><button id="hadithGo" class="native-button">انتقال</button></div>
+  <h3 id="hadithBookTitle" class="hadith-book-title"></h3>
+  <div class="native-toolbar hadith-toolbar"><input id="hadithSearch" aria-label="البحث في الكتاب كاملًا" placeholder="ابحث في الكتاب كاملًا..."><button id="hadithSearchBtn" class="native-button">بحث</button></div>
+  <div class="native-toolbar hadith-toolbar"><label>رقم الحديث <input id="hadithNumber" type="number" min="1" value="1"></label><button id="hadithGo" class="native-button">انتقال</button></div>
+  <div class="native-toolbar hadith-toolbar hadith-font-toolbar"><span class="hadith-font-label">حجم الخط</span><button id="hadithFontMinus" class="native-button hadith-font-btn" type="button" aria-label="تصغير خط الحديث">أ−</button><span id="hadithFontSize" class="hadith-font-size" aria-live="polite"></span><button id="hadithFontPlus" class="native-button hadith-font-btn" type="button" aria-label="تكبير خط الحديث">أ+</button></div>
   <div id="hadithResults" aria-live="polite"></div>
-  <div class="native-hadith-pages"><button id="hadithPrev" class="native-button">السابق</button><span id="hadithPageNumber"></span><button id="hadithNext" class="native-button">التالي</button></div>
+  <div class="native-hadith-pages hadith-pages"><button id="hadithPrev" class="native-button">السابق</button><span id="hadithPageNumber"></span><button id="hadithNext" class="native-button">التالي</button></div>
  </div>
 </section>
 <section id="azkarPage" class="page" aria-label="الأذكار">
@@ -1259,7 +1260,7 @@ html.atta-dark body #appView #messagesPage #newGroupBtn{background:rgba(45,136,2
 <script defer src="meet.js?v=1"></script>
 <script src="sports-browser-player.js?v=14.20" defer></script>
 <script src="ytv-web-launch.js?v=14.21" defer></script>
-<script src="web-modules.js?v=14.25" defer></script>
+<script src="web-modules.js?v=14.26" defer></script>
 
 <audio id="incomingRingAudio" src="audio/incoming-ring.wav" preload="none" loop></audio>
 <audio id="outgoingRingAudio" src="audio/outgoing-ring.wav" preload="none" loop></audio>

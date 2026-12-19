@@ -1735,3 +1735,41 @@ body #callOverlay .hangup-round .round-icon svg{color:#FFFFFF!important}
 .card-color-picker small{color:#65676b;font-size:12px}
 .card-color-swatch{width:30px;height:30px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3);cursor:pointer;padding:0}
 .card-color-swatch.selected{outline:3px solid #1877f2;outline-offset:2px}
+
+/* الأحاديث مثل كروت الأذكار (طلب عمر 2026-12-19): خلفية سوداء،
+   إطار وكبسولة عنوان زرقاء مزخرفة، نص أبيض كبير، بلا عداد دائري.
+   ألوان الأذكار: أزرق #4FB3FF، فاتح #BFE6FF، خلفية #040506، بانل #090A0A.
+   آخر الملف + !important لتغلب قواعد fb-lite السابقة. */
+body #appView #hadithPage{background:#040506!important;color:#fff!important;padding:0 0 24px!important;--hadith-blue:#4FB3FF;--hadith-light:#BFE6FF;--hadith-panel:#090A0A}
+body #appView #hadithPage>.hadith-page-title{margin:0!important;padding:16px!important;background:#040506!important;border-bottom:1px solid rgba(79,179,255,.45)!important;color:var(--hadith-light)!important;font-size:24px!important;font-weight:800!important;text-align:center!important}
+body #appView #hadithPage .hadith-books{padding:14px 12px 4px!important;background:transparent!important}
+body #appView #hadithPage .hadith-book-btn{background:var(--hadith-panel)!important;border:1.5px solid rgba(79,179,255,.65)!important;border-radius:22px!important;box-shadow:0 0 14px rgba(79,179,255,.12)!important;color:#fff!important}
+body #appView #hadithPage .hadith-book-btn small{color:var(--hadith-light)!important}
+body #appView #hadithPage .hadith-book-btn .atta-icon,body #appView #hadithPage .hadith-book-btn svg{color:var(--hadith-blue)!important}
+body #appView #hadithPage .hadith-book-btn:active{background:rgba(79,179,255,.16)!important}
+body #appView #hadithPage .hadith-book-title{margin:14px 12px 2px!important;color:var(--hadith-light)!important;font-size:21px!important;font-weight:800!important;text-align:center!important}
+body #appView #hadithPage .hadith-toolbar{background:transparent!important;padding:8px 12px!important;align-items:center!important}
+body #appView #hadithPage .hadith-toolbar label{display:flex!important;align-items:center!important;gap:8px!important;flex:1 1 auto!important;color:var(--hadith-light)!important;font-weight:700!important}
+body #appView #hadithPage .hadith-toolbar input{flex:1 1 auto!important;min-width:0!important;background:var(--hadith-panel)!important;border:1.5px solid rgba(79,179,255,.65)!important;border-radius:999px!important;color:#fff!important;caret-color:var(--hadith-blue)!important;outline:none!important}
+body #appView #hadithPage .hadith-toolbar input::placeholder{color:rgba(191,230,255,.55)!important}
+body #appView #hadithPage .hadith-toolbar input:focus{border-color:var(--hadith-blue)!important;box-shadow:0 0 0 3px rgba(79,179,255,.22)!important}
+body #appView #hadithPage .native-button{background:var(--hadith-panel)!important;border:1.5px solid var(--hadith-blue)!important;border-radius:999px!important;color:var(--hadith-light)!important;font-weight:800!important;box-shadow:none!important}
+body #appView #hadithPage .native-button:active:not(:disabled){background:var(--hadith-blue)!important;color:#040506!important}
+body #appView #hadithPage .native-button:disabled{opacity:.38!important}
+body #appView #hadithPage .hadith-font-toolbar{justify-content:center!important;gap:12px!important}
+body #appView #hadithPage .hadith-font-label{color:var(--hadith-light)!important;font-weight:700!important}
+body #appView #hadithPage .hadith-font-btn{min-width:52px!important;min-height:42px!important;font-size:19px!important}
+body #appView #hadithPage .hadith-font-size{min-width:34px!important;text-align:center!important;color:#fff!important;font-weight:800!important;font-size:16px!important}
+body #appView #hadithPage .hadith-card{margin:14px 12px!important;padding:20px 18px!important;background:linear-gradient(180deg,#0B0D0E,var(--hadith-panel))!important;border:1.5px solid rgba(79,179,255,.8)!important;border-radius:22px!important;box-shadow:0 0 18px rgba(79,179,255,.14)!important;color:#fff!important}
+body #appView #hadithPage .hadith-card-head{display:flex!important;align-items:center!important;gap:10px!important;margin-bottom:8px!important}
+body #appView #hadithPage .hadith-card-line{flex:1 1 auto!important;height:1.5px!important;background:linear-gradient(90deg,transparent,var(--hadith-blue),transparent)!important}
+body #appView #hadithPage .hadith-card-title{display:inline-flex!important;align-items:center!important;gap:9px!important;margin:0!important;padding:6px!important;padding-inline:8px 16px!important;background:rgba(79,179,255,.1)!important;border:1.5px solid var(--hadith-blue)!important;border-radius:999px!important;color:var(--hadith-light)!important;font-size:17px!important;font-weight:800!important;line-height:1.4!important;text-align:center!important}
+body #appView #hadithPage .hadith-number-badge{display:inline-grid!important;place-items:center!important;min-width:32px!important;height:32px!important;padding:0 7px!important;background:var(--hadith-blue)!important;border-radius:999px!important;color:#040506!important;font-size:15px!important;font-weight:900!important}
+body #appView #hadithPage .hadith-section{display:block!important;text-align:center!important;color:var(--hadith-light)!important;font-size:14px!important;font-weight:700!important;margin-bottom:6px!important}
+body #appView #hadithPage .hadith-text{margin:0!important;color:#fff!important;font-size:var(--hadith-font-size,24px)!important;line-height:1.95!important;font-weight:500!important;text-align:justify!important;white-space:pre-wrap!important}
+body #appView #hadithPage .hadith-source{margin:16px 0 0!important;padding-top:12px!important;border-top:1px solid rgba(79,179,255,.35)!important;color:var(--hadith-light)!important;font-size:14px!important;line-height:1.8!important;text-align:center!important}
+body #appView #hadithPage .hadith-share-btn{display:flex!important;align-items:center!important;justify-content:center!important;gap:7px!important;margin:16px auto 0!important;padding:10px 22px!important}
+body #appView #hadithPage .hadith-empty{text-align:center!important;color:var(--hadith-light)!important;font-size:18px!important}
+body #appView #hadithPage .hadith-pages{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:10px!important;margin:6px 12px 0!important;padding:10px 4px!important;color:var(--hadith-light)!important;font-weight:800!important}
+body #appView #hadithPage .hadith-pages .native-button{min-width:96px!important;padding:11px 18px!important}
+body #appView #hadithPage .native-load-state,body #appView #hadithPage .native-error{margin:14px 12px!important;padding:18px!important;background:var(--hadith-panel)!important;border:1.5px solid rgba(79,179,255,.65)!important;border-radius:22px!important;color:var(--hadith-light)!important;text-align:center!important}
