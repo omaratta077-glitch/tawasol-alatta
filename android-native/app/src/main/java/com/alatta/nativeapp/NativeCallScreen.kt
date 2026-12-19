@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -194,11 +195,12 @@ internal data class NativeCallSession(
     val verified: Boolean = false
 )
 
-private val CallGold = Color(0xFFE6B94E)
-private val CallBackground = Color(0xFF050709)
-private val CallPanel = Color(0xFF1A1F23)
-private val CallWhite = Color(0xFFF7F7F7)
-private val CallMuted = Color(0xFFBEC3C6)
+// هوية التطبيق الحالية: أبيض/أزرق فيسبوك بدل الأسود/الذهبي القديم.
+private val CallBlue = Color(0xFF1877F2)
+private val CallBackground = Color(0xFFF0F2F5)
+private val CallPanel = Color(0xFFFFFFFF)
+private val CallText = Color(0xFF050505)
+private val CallMuted = Color(0xFF65676B)
 
 @Composable
 internal fun NativeCallScreen(
@@ -216,7 +218,7 @@ internal fun NativeCallScreen(
     val videoCall = session.type == "video"
     var callStatus by remember(session.callId) { mutableStateOf("جارٍ بدء المكالمة...") }
     var peerDisplayName by remember(session.peer) {
-        mutableStateOf(session.displayName.trim().ifBlank { "جهة الاتصال" })
+        mutableStateOf(session.displayName.trim().ifBlank { session.peer })
     }
     var peerAvatar by remember(session.peer) { mutableStateOf("") }
     LaunchedEffect(session.peer, token) {
@@ -330,7 +332,7 @@ internal fun NativeCallScreen(
 
     BackHandler(enabled = !minimized) { onMinimize() }
     Box(modifier.clip(if (minimized) CircleShape else RoundedCornerShape(0.dp))
-        .background(CallBackground)) {
+        .background(Brush.verticalGradient(listOf(Color(0xFFE7F3FF), CallBackground, Color.White)))) {
         if (videoCall) {
             // العرض الكبير هو الإطارات البعيدة المفكوكة، وليس iframe أو WebView.
             AndroidView(factory = { remoteRenderer }, modifier = Modifier.fillMaxSize())
@@ -340,7 +342,7 @@ internal fun NativeCallScreen(
                     .size(width = if (minimized) 1.dp else 96.dp, height = if (minimized) 1.dp else 128.dp)
                     .clip(RoundedCornerShape(13.dp))
                     .background(CallPanel)
-                    .border(2.dp, CallGold.copy(alpha = .85f), RoundedCornerShape(13.dp))
+                    .border(2.dp, CallBlue.copy(alpha = .85f), RoundedCornerShape(13.dp))
             ) {
                 AndroidView(factory = { localRenderer }, modifier = Modifier.fillMaxSize())
                 if (cameraOff) {
@@ -348,29 +350,29 @@ internal fun NativeCallScreen(
                     Column(Modifier.fillMaxSize().background(CallPanel),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center) {
-                        SiteIcon("camera-off", tint = CallGold, size = 26.dp)
+                        SiteIcon("camera-off", tint = CallBlue, size = 26.dp)
                         Spacer(Modifier.height(4.dp))
-                        Text(AttaLocale.tr("الكاميرا متوقفة"), color = CallWhite,
+                        Text(AttaLocale.tr("الكاميرا متوقفة"), color = CallText,
                             fontSize = 11.sp, textAlign = TextAlign.Center)
                     }
                 } else if (!localReady) {
                     Text(AttaLocale.tr("جارٍ تشغيل كاميرتك..."), modifier = Modifier.align(Alignment.Center)
                         .padding(5.dp), textAlign = TextAlign.Center,
-                        color = CallGold, fontSize = 10.sp)
+                        color = CallBlue, fontSize = 10.sp)
                 }
                 Box(Modifier.align(Alignment.TopEnd).padding(2.dp).size(48.dp)
-                    .clip(CircleShape).background(Color(0xB0050709))
+                    .clip(CircleShape).background(Color(0xE6FFFFFF))
                     .semantics {
                         contentDescription = "تبديل الكاميرا"
                         role = Role.Button
                     }
                     .clickable { engine.switchCamera { front -> localRenderer.post { localRenderer.setMirror(front) } } },
                     contentAlignment = Alignment.Center) {
-                    SiteIcon("repeat", tint = CallWhite, size = 24.dp)
+                    SiteIcon("repeat", tint = CallBlue, size = 24.dp)
                 }
-                Text(AttaLocale.tr("أنت"), color = CallWhite, fontSize = 11.sp,
+                Text(AttaLocale.tr("أنت"), color = Color.White, fontSize = 11.sp,
                     modifier = Modifier.align(Alignment.BottomStart)
-                        .background(Color(0xB0050709)).padding(horizontal = 8.dp, vertical = 2.dp))
+                        .background(Color(0xE6FFFFFF)).padding(horizontal = 8.dp, vertical = 2.dp))
             }
         }
 
@@ -388,28 +390,28 @@ internal fun NativeCallScreen(
                 .padding(top = 52.dp, start = 12.dp, end = 12.dp)
                 .widthIn(max = 260.dp)
                 .clip(RoundedCornerShape(50))
-                .background(Color(0xCC050709))
-                .border(1.dp, CallGold.copy(alpha = .55f), RoundedCornerShape(50))
+                .background(Color(0xF2FFFFFF))
+                .border(1.dp, CallBlue.copy(alpha = .55f), RoundedCornerShape(50))
                 .semantics { contentDescription = "حالة المكالمة: $capsuleText" }
                 .padding(horizontal = 14.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center) {
-                Text(capsuleText, color = CallWhite, fontSize = 13.sp,
+                Text(capsuleText, color = CallText, fontSize = 13.sp,
                     textAlign = TextAlign.Center, maxLines = 2,
                     overflow = TextOverflow.Ellipsis)
             }
         }
 
         if (minimized) {
-            Box(Modifier.fillMaxSize().background(CallPanel, CircleShape).border(2.dp, CallGold, CircleShape)
+            Box(Modifier.fillMaxSize().background(CallPanel, CircleShape).border(2.dp, CallBlue, CircleShape)
                 .semantics {
                     contentDescription = "العودة لمكالمة $peerDisplayName؛ اسحب لتحريكها"
                     role = Role.Button
                 }
                 .clickable { onRestore() }, contentAlignment = Alignment.Center) {
                 if (peerAvatar.isNotBlank()) ProfileMediaImage(peerAvatar, peerDisplayName, Modifier.fillMaxSize().clip(CircleShape), profile = true)
-                else Text(peerDisplayName.take(1), color = CallGold, fontSize = 27.sp)
-                Box(Modifier.align(Alignment.BottomCenter).size(22.dp).clip(CircleShape).background(CallGold), contentAlignment = Alignment.Center) {
-                    SiteIcon(if (videoCall) "video" else "phone", tint = CallBackground, size = 13.dp)
+                else Text(peerDisplayName.take(1), color = CallBlue, fontSize = 27.sp)
+                Box(Modifier.align(Alignment.BottomCenter).size(22.dp).clip(CircleShape).background(CallBlue), contentAlignment = Alignment.Center) {
+                    SiteIcon(if (videoCall) "video" else "phone", tint = Color.White, size = 13.dp)
                 }
             }
         } else {
@@ -421,7 +423,7 @@ internal fun NativeCallScreen(
                     TextButton(onClick = onMinimize,
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .semantics { contentDescription = "تصغير المكالمة" }) {
-                        SiteIcon("chevron-left", tint = CallGold, size = 23.dp)
+                        SiteIcon("chevron-left", tint = CallBlue, size = 23.dp)
                     }
                 }
                 Column(
@@ -431,14 +433,14 @@ internal fun NativeCallScreen(
                 ) {
                     if (!videoCall || !remoteReady) {
                         Box(Modifier.size(126.dp).offset(y = if (videoCall && !remoteReady) 12.dp else 0.dp)
-                            .border(2.dp, CallGold, CircleShape)
-                            .background(Color(0xFF15120D), CircleShape),
+                            .border(2.dp, CallBlue, CircleShape)
+                            .background(Color(0xFFE7F3FF), CircleShape),
                             contentAlignment = Alignment.Center) {
                             if (peerAvatar.isNotBlank()) {
                                 ProfileMediaImage(peerAvatar, peerDisplayName,
                                     Modifier.fillMaxSize().clip(CircleShape), profile = true)
                             } else {
-                                SiteIcon("user", tint = CallGold, size = 80.dp)
+                                SiteIcon("user", tint = CallBlue, size = 80.dp)
                             }
                         }
                         Spacer(Modifier.height(18.dp))
@@ -447,7 +449,7 @@ internal fun NativeCallScreen(
                     // وتحتفظ مكالمات الصوت بواجهة الهوية الحالية.
                     if (!videoCall || !videoEstablished) {
                         Text(peerDisplayName, fontSize = 24.sp,
-                            fontWeight = FontWeight.Bold, color = CallWhite,
+                            fontWeight = FontWeight.Bold, color = CallText,
                             textAlign = TextAlign.Center, maxLines = 1)
                         Spacer(Modifier.height(6.dp))
                         Text(if (videoCall) "مكالمة فيديو" else "مكالمة صوتية",
@@ -460,7 +462,7 @@ internal fun NativeCallScreen(
                             verticalAlignment = Alignment.CenterVertically) {
                             listOf(6, 12, 18, 12, 25, 43, 22, 12, 7).forEach { height ->
                                 Box(Modifier.width(4.dp).height(height.dp)
-                                    .background(CallGold, CircleShape))
+                                    .background(CallBlue, CircleShape))
                             }
                         }
                         Spacer(Modifier.height(30.dp))
@@ -470,7 +472,7 @@ internal fun NativeCallScreen(
                             if (isCallAlertStatus(callStatus)) callStatus
                             else if (connectedAt > 0L) formatCallDuration(elapsed)
                             else callStatus,
-                            color = if (connectedAt > 0L) CallWhite else CallGold,
+                            color = CallBlue,
                             fontSize = 17.sp, textAlign = TextAlign.Center, maxLines = 2
                         )
                     }
@@ -526,8 +528,8 @@ private fun CallControl(
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(
             Modifier.size(if (danger) 64.dp else 59.dp).shadow(if (danger) 6.dp else 0.dp, CircleShape).clip(CircleShape)
-                .background(if (danger) Color(0xFFDC2736) else if (active) Color(0xFF665029) else CallPanel)
-                .border(BorderStroke(1.dp, if (danger) CallGold.copy(alpha = .92f) else CallGold.copy(alpha = .3f)), CircleShape)
+                .background(if (danger) Color(0xFFE41E3F) else if (active) CallBlue else CallPanel)
+                .border(BorderStroke(1.dp, if (danger || active) Color.Transparent else Color(0xFFD8DADF)), CircleShape)
                 .semantics {
                     contentDescription = description
                     if (state.isNotBlank()) stateDescription = state
@@ -536,8 +538,8 @@ private fun CallControl(
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center
         ) {
-            SiteIcon(icon, modifier = if (danger) Modifier.rotate(135f) else Modifier, tint = CallWhite, size = if (danger) 30.dp else 27.dp)
+            SiteIcon(icon, modifier = if (danger) Modifier.rotate(135f) else Modifier, tint = if (danger || active) Color.White else CallBlue, size = if (danger) 30.dp else 27.dp)
         }
-        Text(label, color = CallWhite, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, color = CallText, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
