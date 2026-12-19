@@ -44,7 +44,19 @@ check('visible top close/mute/pip', app.includes('post-media-close') && app.incl
 check('rail is on the physical left (RTL Facebook)', /\.post-media-rail\{[^}]*left:/.test(style));
 check('meta width avoids the rail', style.includes('width:min(74%,calc(100% - 88px))'));
 check('rail lowered below header, vertical (Omar)', /\.post-media-rail\{[^}]*top:calc\(116px/.test(style) && style.includes('flex-direction:column'));
-check('seek bar raised above bottom (Omar)', style.includes('bottom:calc(24px + env(safe-area-inset-bottom));height:24px'));
+check('seek control bar above bottom (Omar)', style.includes('bottom:calc(12px + env(safe-area-inset-bottom));height:44px'));
+// زرا تقديم/تأخير 10 ثوانٍ واضحان حول شريط التقدم القابل للسحب،
+// للمرفوع ويوتيوب معًا وبنفس شكل الأندرويد (طلب عمر).
+check('seek -10/+10 buttons flank draggable progress',
+  app.includes('data-media-seek="-10"') && app.includes('data-media-seek="10"') &&
+  app.includes('aria-label="تأخير 10 ثوانٍ"') && app.includes('aria-label="تقديم 10 ثوانٍ"') &&
+  style.includes('.post-media-seek-btn{') && style.includes('.post-media-progress{-webkit-appearance:none;appearance:none;flex:1'));
+check('seek buttons work for uploaded and youtube, clamped',
+  app.includes('function seekViewerBy(delta)') &&
+  app.includes('ytCommand("seekTo",[target,true])') &&
+  app.includes('video.currentTime=target') &&
+  app.includes('seekViewerBy(Number(btn.dataset.mediaSeek)||0)') &&
+  app.includes('seekViewerBy(e.key==="ArrowRight"?10:-10)'));
 check('bottom shade gradient', style.includes('post-media-shade-bottom') && style.includes('linear-gradient(to top'));
 check('thin progress stuck to bottom with time bubble',
   style.includes('.post-media-progress-wrap{position:absolute') && app.includes('post-media-time'));

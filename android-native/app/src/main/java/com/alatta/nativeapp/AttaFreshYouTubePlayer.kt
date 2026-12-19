@@ -121,7 +121,12 @@ body.stretch #stage{inset:auto;left:0;top:50%;width:100%;height:56.25vw;transfor
    يغطي الشريط أسفل الصورة، ومنطقة اللمس تنتهي فوق الشريط. */
 body.controls:not(.stretch) #stage{bottom:56px}
 body.controls #tap{bottom:56px}
-#controls{display:none;position:absolute;left:12px;right:12px;bottom:6px;height:44px;box-sizing:border-box;z-index:4;direction:ltr;align-items:center;gap:8px;padding:6px 10px;border-radius:12px;background:rgba(0,0,0,.45);color:#fff;font:12px system-ui,sans-serif}
+#controls{display:none;position:absolute;left:12px;right:12px;bottom:6px;height:44px;box-sizing:border-box;z-index:4;direction:ltr;align-items:center;gap:4px;padding:6px 6px;border-radius:12px;background:rgba(0,0,0,.45);color:#fff;font:12px system-ui,sans-serif}
+/* زرا تقديم/تأخير 10 ثوانٍ واضحان حول شريط التقدم (طلب عمر): سهم
+   دائري ورقم 10 في المنتصف، بنفس شكل الموقع والفيديو المرفوع. */
+.seekBtn{position:relative;flex:none;width:32px;height:32px;border:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;padding:0;display:flex;align-items:center;justify-content:center}
+.seekBtn svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.seekBtn span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:8.5px;font-weight:700;line-height:1;padding-top:2px}
 /* شريط التحكم السفلي يظهر في شاشة السحب طوليًا وأفقيًا معًا حتى
    يبقى زر التدوير ظاهرًا في العرض للرجوع للطولي؛ لا يظهر في
    المصغّر/PiP/منشورات الموجز. */
@@ -133,10 +138,10 @@ body.controls #controls{display:flex}
 #pipBtn{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;display:flex;align-items:center;justify-content:center;padding:0}
 #pipBtn svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #pipBtn svg rect:last-child{fill:#fff;stroke:none}
-#seek{flex:1;min-width:0;accent-color:#f03}
-#time{flex:none;font-variant-numeric:tabular-nums;white-space:nowrap}
+#seek{flex:1;min-width:28px;accent-color:#f03}
+#time{flex:none;font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
 </style></head><body><div id="stage"><div id="player"></div></div><div id="tap"></div>
-<div id="controls"><button id="playBtn" type="button" aria-label="تشغيل أو إيقاف">▶</button><input id="seek" type="range" min="0" max="0" step="0.1" value="0" aria-label="تقديم الفيديو"><span id="time">0:00 / 0:00</span><button id="muteBtn" type="button" aria-label="كتم الصوت أو تشغيله" title="الصوت">🔊</button><button id="pipBtn" type="button" aria-label="تشغيل في نافذة عائمة" title="تشغيل في نافذة عائمة"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="12" width="7" height="5"/></svg></button><button id="rotateBtn" type="button" aria-label="تدوير الشاشة بالعرض" title="تدوير الشاشة بالعرض"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button></div>
+<div id="controls"><button id="playBtn" type="button" aria-label="تشغيل أو إيقاف">▶</button><button id="backBtn" class="seekBtn" type="button" aria-label="تأخير 10 ثوانٍ" title="تأخير 10 ثوانٍ"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg><span>10</span></button><input id="seek" type="range" min="0" max="0" step="0.1" value="0" aria-label="تقديم الفيديو"><button id="fwdBtn" class="seekBtn" type="button" aria-label="تقديم 10 ثوانٍ" title="تقديم 10 ثوانٍ"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span>10</span></button><span id="time">0:00 / 0:00</span><button id="muteBtn" type="button" aria-label="كتم الصوت أو تشغيله" title="الصوت">🔊</button><button id="pipBtn" type="button" aria-label="تشغيل في نافذة عائمة" title="تشغيل في نافذة عائمة"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="12" width="7" height="5"/></svg></button><button id="rotateBtn" type="button" aria-label="تدوير الشاشة بالعرض" title="تدوير الشاشة بالعرض"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button></div>
 <script>
 'use strict';
 (function(){
@@ -167,6 +172,10 @@ body.controls #controls{display:flex}
    btn.textContent=window.__attaPlaying?'❚❚':'▶';
    const p=window.__attaPlayer;let cur=0,dur=0;
    if(p){try{cur=p.getCurrentTime()||0;dur=p.getDuration()||0}catch(_){}}
+   // بعد ضغطة ±10 قد يتأخر getCurrentTime لحظيًا؛ اعرض الهدف
+   // المطلوب حتى يلحق المشغّل فلا يقفز الشريط للخلف ثم للأمام.
+   if(window.__attaSeekHoldUntil&&Date.now()<window.__attaSeekHoldUntil)
+     cur=window.__attaSeekTarget||cur;
    if(!window.__attaScrubbing){seek.max=dur;seek.value=Math.min(cur,dur||cur)}
    time.textContent=fmt(window.__attaScrubbing?Number(seek.value):cur)+' / '+fmt(dur);
  };
@@ -377,11 +386,30 @@ body.controls #controls{display:flex}
  document.getElementById('rotateBtn').addEventListener('click',function(){emit('ROTATE')});
  document.getElementById('pipBtn').addEventListener('click',function(){emit('PIP')});
  document.getElementById('muteBtn').addEventListener('click',function(){window.attaSetMuted(!window.__attaMuted);emit(window.__attaMuted?'MUTED':'UNMUTED')});
+ // تقديم/تأخير 10 ثوانٍ عبر seekTo الرسمي؛ يعمل في وضع API ووضع
+ // التضمين المباشر معًا لأن البديل يعرّف seekTo بنفس الاسم عبر
+ // postMessage. الضغطات المتتالية تتراكم على الهدف المطلوب لا على
+ // وقت المشغّل المتأخر، ويُحصر الهدف بين صفر والمدة إن عُرفت.
+ window.attaSeekBy=function(delta){
+   const p=window.__attaPlayer;if(!p)return;
+   let cur=0,dur=0;
+   try{cur=p.getCurrentTime()||0;dur=p.getDuration()||0}catch(_){}
+   if(window.__attaSeekHoldUntil&&Date.now()<window.__attaSeekHoldUntil)
+     cur=window.__attaSeekTarget||cur;
+   let target=Math.max(0,cur+delta);
+   if(dur>0)target=Math.min(target,dur);
+   window.__attaSeekTarget=target;
+   window.__attaSeekHoldUntil=Date.now()+900;
+   try{p.seekTo(target,true)}catch(_){}
+   refreshControls();
+ };
+ document.getElementById('backBtn').addEventListener('click',function(){window.attaSeekBy(-10)});
+ document.getElementById('fwdBtn').addEventListener('click',function(){window.attaSeekBy(10)});
  const seekEl=document.getElementById('seek');
  seekEl.addEventListener('input',function(){window.__attaScrubbing=true;refreshControls()});
  seekEl.addEventListener('change',function(){
    const p=window.__attaPlayer,target=Number(seekEl.value);
-   window.__attaScrubbing=false;
+   window.__attaScrubbing=false;window.__attaSeekHoldUntil=0;
    if(p){try{p.seekTo(target,true)}catch(_){}}
    refreshControls();
  });

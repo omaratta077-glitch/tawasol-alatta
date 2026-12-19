@@ -3983,22 +3983,32 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                                             // لا زر صورة هنا: «صورة» في شريط أدوات المنشئ
                                             // أسفل الكبسولة هي الوحيدة (بلا تكرار).
                                         }
-                                        // ألوان كارت المنشور النصي القصير؛ تختفي مع أي مرفق
+                                        // ألوان كارت المنشور النصي القصير؛ لا تظهر إلا بعد
+                                        // كتابة نص قصير، وتختفي تمامًا بلا نص أو مع أي مرفق
                                         // أو نص أطول من حد الكارت، ومعاينة فورية عند الاختيار.
-                                        if (pickedUri == null && youtubePostDraftId.isBlank() &&
-                                            mushafPostDraft == null && pollDraft == null &&
-                                            draft.trim().length <= ATTA_COLORED_POST_MAX_CHARS) {
-                                            AttaCardColorPicker(
-                                                selected = draftCardColor,
-                                                onSelect = { draftCardColor = it },
-                                                modifier = Modifier.padding(top = 10.dp)
-                                            )
-                                            val previewColor = draftCardColor
-                                            if (previewColor != null && draft.isNotBlank())
-                                                AttaColoredTextPostCard(
-                                                    draft, previewColor,
+                                        AnimatedVisibility(
+                                            visible = shouldShowAttaCardColorPicker(
+                                                draft,
+                                                hasAttachment = pickedUri != null ||
+                                                    youtubePostDraftId.isNotBlank() ||
+                                                    mushafPostDraft != null || pollDraft != null
+                                            ),
+                                            enter = expandVertically() + fadeIn(),
+                                            exit = shrinkVertically() + fadeOut()
+                                        ) {
+                                            Column {
+                                                AttaCardColorPicker(
+                                                    selected = draftCardColor,
+                                                    onSelect = { draftCardColor = it },
                                                     modifier = Modifier.padding(top = 10.dp)
                                                 )
+                                                val previewColor = draftCardColor
+                                                if (previewColor != null && draft.isNotBlank())
+                                                    AttaColoredTextPostCard(
+                                                        draft, previewColor,
+                                                        modifier = Modifier.padding(top = 10.dp)
+                                                    )
+                                            }
                                         }
                                         pickedUri?.let { Text("مرفق: ${it.lastPathSegment ?: "ملف"}", color = GoldLight, fontSize = 11.sp) }
                                         youtubePostDraftId.takeIf { it.isNotBlank() }?.let { videoId ->

@@ -39,4 +39,16 @@ class PostCardComponentsTest {
             .put("poll", JSONObject().put("question", "؟"))
         assertFalse(isAttaColoredTextPost(withPoll, "قصير"))
     }
+
+    @Test fun cardColorPickerOnlyShowsWithShortTextAndNoAttachment() {
+        // بلا نص (أو مسافات فقط) لا تظهر الألوان في المنشئ.
+        assertFalse(shouldShowAttaCardColorPicker("", hasAttachment = false))
+        assertFalse(shouldShowAttaCardColorPicker("   ", hasAttachment = false))
+        // أول ما يُكتب نص قصير تظهر، حتى حد الكارت.
+        assertTrue(shouldShowAttaCardColorPicker("أ", hasAttachment = false))
+        assertTrue(shouldShowAttaCardColorPicker("x".repeat(130), hasAttachment = false))
+        assertFalse(shouldShowAttaCardColorPicker("x".repeat(131), hasAttachment = false))
+        // مع صورة/فيديو/استطلاع تختفي ولو وُجد نص.
+        assertFalse(shouldShowAttaCardColorPicker("قصير", hasAttachment = true))
+    }
 }

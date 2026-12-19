@@ -85,6 +85,15 @@ class YouTubeStretchTest {
         assertTrue(controls.contains("id=\"seek\""))
         assertTrue(controls.contains("id=\"time\""))
         assertTrue(controls.contains("id=\"rotateBtn\""))
+        // زرا تأخير/تقديم 10 ثوانٍ واضحان حول شريط التقدم القابل
+        // للسحب (طلب عمر)، عبر seekTo في وضعي API والتضمين معًا.
+        assertTrue(controls.contains("id=\"backBtn\""))
+        assertTrue(controls.contains("id=\"fwdBtn\""))
+        assertTrue(controls.contains("تأخير 10 ثوانٍ"))
+        assertTrue(controls.contains("تقديم 10 ثوانٍ"))
+        assertTrue(html.contains("window.attaSeekBy(-10)"))
+        assertTrue(html.contains("window.attaSeekBy(10)"))
+        assertTrue(html.contains("p.seekTo(target,true)"))
         assertTrue(controls.contains("تدوير الشاشة بالعرض"))
         assertTrue(html.contains("body.controls #controls{display:flex}"))
         assertFalse(html.contains("body.stretch #controls"))

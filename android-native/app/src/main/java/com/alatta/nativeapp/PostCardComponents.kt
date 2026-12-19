@@ -131,6 +131,14 @@ internal fun AttaColoredTextPostCard(
     }
 }
 
+/**
+ * ألوان الكارت لا تظهر في المنشئ إلا بعد كتابة نص قصير فعلي،
+ * وتختفي بلا نص أو مع أي مرفق (صورة/فيديو/استطلاع/يوتيوب/مصحف)
+ * لأن الكارت للنصي القصير وحده.
+ */
+internal fun shouldShowAttaCardColorPicker(text: String, hasAttachment: Boolean): Boolean =
+    !hasAttachment && text.trim().length in 1..ATTA_COLORED_POST_MAX_CHARS
+
 /** ألوان الكارت الجاهزة في المنشئ؛ أول دائرة «تلقائي» (لون مشتق). */
 @Composable
 internal fun AttaCardColorPicker(

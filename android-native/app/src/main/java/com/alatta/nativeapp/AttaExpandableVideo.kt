@@ -34,6 +34,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
@@ -202,6 +205,54 @@ internal data class MediaPlaybackSnapshot(val stage: String, val state: Int = Pl
 private fun mediaPlaybackSnapshot(stage: String, player: Player) = MediaPlaybackSnapshot(stage,
     player.playbackState, player.playWhenReady, player.isLoading, player.isPlaying,
     player.playbackSuppressionReason, player.videoSize.width, player.videoSize.height)
+
+/** هدف تقديم/تأخير الفيديو المرفوع محصورًا بين صفر والمدة إن عُرفت. */
+internal fun attaSeekTargetMs(currentMs: Long, durationMs: Long, deltaMs: Long): Long {
+    val target = (currentMs + deltaMs).coerceAtLeast(0L)
+    return if (durationMs > 0L) target.coerceAtMost(durationMs) else target
+}
+
+/**
+ * زر تقديم/تأخير 10 ثوانٍ بنفس شكل شريط يوتيوب والموقع: دائرة
+ * شفافة بسهم دائري ورقم 10 في المنتصف. الاتجاه بصري ثابت (لا
+ * ينعكس مع RTL) حتى يطابق شريط التقدم من اليسار لليمين.
+ */
+@Composable
+private fun AttaSeekTenButton(forward: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+    IconButton(onClick = onClick, enabled = enabled,
+        modifier = Modifier.size(44.dp)
+            .semantics { contentDescription = if (forward) "تقديم 10 ثوانٍ" else "تأخير 10 ثوانٍ" }
+            .background(Color(0x73000000), RoundedCornerShape(50))
+            .border(1.dp, Color.White.copy(alpha = .35f), RoundedCornerShape(50))) {
+        Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                val stroke = 2.dp.toPx()
+                val inset = stroke
+                // قوس مفتوح من الأعلى؛ رأس السهم عند طرف الفتحة في
+                // جهة الاتجاه (يمين للتقديم ويسار للتأخير).
+                drawArc(color = Color.White, startAngle = if (forward) -55f else 235f,
+                    sweepAngle = if (forward) 290f else -290f, useCenter = false,
+                    topLeft = Offset(inset, inset),
+                    size = androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height - inset * 2),
+                    style = Stroke(width = stroke, cap = StrokeCap.Round))
+                val cx = size.width / 2f
+                val cy = size.height / 2f
+                val r = (size.width - inset * 2) / 2f
+                val tipAngle = Math.toRadians(if (forward) -55.0 else 235.0)
+                val tip = Offset(cx + r * kotlin.math.cos(tipAngle).toFloat(),
+                    cy + r * kotlin.math.sin(tipAngle).toFloat())
+                val head = 6.dp.toPx()
+                // خطا رأس السهم خلف الطرف: واحد أفقي للداخل وواحد
+                // رأسي للأعلى، معكوسين أفقيًا بين التقديم والتأخير.
+                val inward = if (forward) -head else head
+                drawLine(Color.White, tip, Offset(tip.x + inward, tip.y), stroke, StrokeCap.Round)
+                drawLine(Color.White, tip, Offset(tip.x, tip.y - head), stroke, StrokeCap.Round)
+            }
+            Text("10", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                lineHeight = 9.sp, modifier = Modifier.padding(top = 2.dp))
+        }
+    }
+}
 
 @Composable
 internal fun AttaPostMediaViewer(
@@ -452,6 +503,16 @@ internal fun AttaPostMediaViewer(
             }
         }
         controls = true
+    }
+    // تقديم/تأخير 10 ثوانٍ للفيديو المرفوع (طلب عمر)؛ شريط التقدم
+    // فوقه قابل للسحب والنقر أصلًا، والهدف محصور داخل المدة.
+    val seekByMs: (Long) -> Unit = { deltaMs ->
+        if (player != null && !stopPlayback) {
+            val target = attaSeekTargetMs(player.currentPosition, duration, deltaMs)
+            player.seekTo(target)
+            if (duration > 0) progress = (target.toFloat() / duration).coerceIn(0f, 1f)
+            controls = true
+        }
     }
     val changeVideo: (Int) -> Unit = { delta ->
         val next = index + delta
@@ -812,6 +873,8 @@ internal fun AttaPostMediaViewer(
                         } else if (!reelsOnly) IconButton(onClick = {
                             changeVideo(-1)
                         }) { SiteIcon("skip-back", size = 20.dp, tint = Color.White) }
+                        if (live == null) AttaSeekTenButton(forward = false,
+                            enabled = !stopPlayback) { seekByMs(-10_000L) }
                         IconButton(enabled = !stopPlayback, onClick = {
                             if (playing) player.pause() else {
                                 if (player.playbackState == Player.STATE_ENDED) {
@@ -827,6 +890,8 @@ internal fun AttaPostMediaViewer(
                             else SiteIcon(if (playing) "pause" else "play", size = 26.dp,
                                 tint = Color.White)
                         }
+                        if (live == null) AttaSeekTenButton(forward = true,
+                            enabled = !stopPlayback) { seekByMs(10_000L) }
                         if (live != null) Box {
                             TextButton(onClick = { qualityMenu = true }, enabled = videoHeights.isNotEmpty()) {
                                 Text(if (qualityCap == 0) "الجودة: تلقائي" else "حتى ${qualityCap}p", color = Color(0xFFF6D776), fontSize = 12.sp)

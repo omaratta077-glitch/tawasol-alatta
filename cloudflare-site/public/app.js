@@ -2665,6 +2665,7 @@ if($("postVideoInput")){
     postVideoUrl="";
     wrap?.classList.add("hidden");
     preview?.removeAttribute("src");
+    syncCardColorPickerVisibility();
     if(!String(f.type||"").startsWith("video/")){
       showInAppToast("ملف غير صالح","اختر ملف فيديو مدعومًا.");
       e.target.value="";
@@ -2677,6 +2678,7 @@ if($("postVideoInput")){
     }
     if(postVideoUploading)return;
     postVideoUploading=true;
+    syncCardColorPickerVisibility();
     if(publishBtn)publishBtn.disabled=true;
     showInAppToast("جاري رفع الفيديو","انتظر حتى يكتمل الرفع قبل النشر.");
     try{
@@ -2716,6 +2718,7 @@ if($("postVideoInput")){
       }
     }finally{
       postVideoUploading=false;
+      syncCardColorPickerVisibility();
       if(publishBtn)publishBtn.disabled=false;
     }
   };
@@ -3104,6 +3107,18 @@ function renderPostText(post,classes='post-text reference-post-text'){
 // ---- مزايا المنشورات: استطلاعات حقيقية، تثبيت، كتم، رابط، مسودة ----
 let pendingPoll=null;
 let selectedCardColor=null;
+// ألوان الكارت لا تظهر في المنشئ إلا بعد كتابة نص قصير فعلي، وتختفي
+// تمامًا بلا نص أو مع صورة/فيديو/استطلاع لأن الكارت للنصي القصير وحده.
+function syncCardColorPickerVisibility(){
+  const picker=document.querySelector(".card-color-picker");
+  if(!picker)return;
+  const text=($("postText")?.value||"").trim();
+  const show=Array.from(text).length>=1&&Array.from(text).length<=130&&
+    !postImageData&&!postVideoData&&!postVideoUrl&&!postVideoUploading&&!pendingPoll;
+  picker.classList.toggle("picker-hidden",!show);
+  picker.setAttribute("aria-hidden",show?"false":"true");
+  if("inert" in picker)picker.inert=!show;
+}
 const mutedUsernames=new Set();
 
 function pollTimeLeftAr(endsAt){
@@ -3203,6 +3218,7 @@ async function toggleMuteUser(username,muted){
 // مسودة نص المنشور محفوظة لكل مستخدم على حدة، وتُمسح بعد نجاح النشر فقط.
 function draftKey(){return me?.username?`tawasol_alatta_draft_${me.username}`:"";}
 function savePostDraft(){
+  syncCardColorPickerVisibility();
   const key=draftKey();if(!key)return;
   try{
     const value=$("postText")?.value||"";
@@ -3211,8 +3227,9 @@ function savePostDraft(){
   }catch{}
 }
 function restorePostDraft(){
-  const key=draftKey();if(!key||!$("postText")||$("postText").value)return;
+  const key=draftKey();if(!key||!$("postText")||$("postText").value){syncCardColorPickerVisibility();return;}
   try{$("postText").value=localStorage.getItem(key)||"";}catch{}
+  syncCardColorPickerVisibility();
 }
 function clearPostDraft(){
   const key=draftKey();if(!key)return;
@@ -3220,6 +3237,7 @@ function clearPostDraft(){
 }
 
 function renderPendingPollPreview(){
+  syncCardColorPickerVisibility();
   const wrap=$("postPollPreview");if(!wrap)return;
   if(!pendingPoll){wrap.classList.add("hidden");wrap.innerHTML="";return;}
   wrap.classList.remove("hidden");
@@ -3604,7 +3622,9 @@ function createPostMediaRoot(){
     </nav>
     <div class="post-media-progress-wrap">
       <span class="post-media-time" dir="ltr">0:00 / 0:00</span>
+      <button class="post-media-seek-btn" type="button" data-media-seek="-10" aria-label="تأخير 10 ثوانٍ" title="تأخير 10 ثوانٍ"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg><span>10</span></button>
       <input class="post-media-progress" type="range" min="0" max="1000" step="1" value="0" dir="ltr" aria-label="موضع تشغيل الفيديو">
+      <button class="post-media-seek-btn" type="button" data-media-seek="10" aria-label="تقديم 10 ثوانٍ" title="تقديم 10 ثوانٍ"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span>10</span></button>
     </div>`;
   document.body.append(root);postMediaUI.root=root;
   const video=root.querySelector("video"),play=root.querySelector(".post-media-play"),range=root.querySelector(".post-media-progress"),
@@ -3785,6 +3805,27 @@ function createPostMediaRoot(){
       video.currentTime=Number(range.value)/1000*video.duration;
     scrubbing=false;progressWrap.classList.remove("scrubbing");syncMediaControls();
   });
+  // تقديم/تأخير 10 ثوانٍ (طلب عمر) بنفس شكل الأندرويد: للمرفوع
+  // currentTime مباشرة، وليوتيوب seekTo الرسمي عبر postMessage مع
+  // تحديث متفائل للوقت حتى تصل infoDelivery التالية. الهدف محصور
+  // بين صفر والمدة إن عُرفت، والضغطات المتتالية تتراكم.
+  function seekViewerBy(delta){
+    if(postMediaUI.kind!=="video")return;
+    if(postMediaUI.ytId){
+      let target=Math.max(0,postMediaUI.ytTime+delta);
+      if(postMediaUI.ytDuration>0)target=Math.min(target,postMediaUI.ytDuration);
+      postMediaUI.ytTime=target;
+      ytCommand("seekTo",[target,true]);
+    }else if(Number.isFinite(video.currentTime)){
+      let target=Math.max(0,video.currentTime+delta);
+      if(Number.isFinite(video.duration)&&video.duration>0)target=Math.min(target,video.duration);
+      video.currentTime=target;
+    }
+    setMediaControls(true);syncMediaControls();
+  }
+  root.querySelectorAll("[data-media-seek]").forEach(btn=>{
+    btn.onclick=()=>seekViewerBy(Number(btn.dataset.mediaSeek)||0);
+  });
   root.querySelector('[data-media-react]').onclick=async e=>{
     const post=currentMediaPost();if(!post)return;const button=e.currentTarget;button.disabled=true;
     try{const data=await api('/api/post-react',{method:'POST',body:JSON.stringify({token,postId:post.id,reaction:"like",remove:post.myReaction==="like"})});updateMediaStats(post.id,data);await loadPosts();}
@@ -3897,8 +3938,8 @@ function createPostMediaRoot(){
       if(["ArrowUp","ArrowDown"].includes(e.key)){e.preventDefault();changePostVideo(e.key==="ArrowUp"?1:-1);}
       else if((e.key===" "||e.key.toLowerCase()==="k")&&!/BUTTON|INPUT/.test(document.activeElement?.tagName||"")){e.preventDefault();toggleViewerVideo();}
       else if(e.key.toLowerCase()==="m"&&document.activeElement?.tagName!=="INPUT"){mute.onclick();}
-      else if(["ArrowRight","ArrowLeft"].includes(e.key)&&!postMediaUI.ytId&&document.activeElement!==range&&Number.isFinite(video.duration)){
-        e.preventDefault();video.currentTime=Math.min(video.duration,Math.max(0,video.currentTime+(e.key==="ArrowRight"?5:-5)));
+      else if(["ArrowRight","ArrowLeft"].includes(e.key)&&document.activeElement!==range){
+        e.preventDefault();seekViewerBy(e.key==="ArrowRight"?10:-10);
       }
     }
     if(e.key==="Tab"){
@@ -4497,6 +4538,7 @@ $("postImageInput").onchange=async e=>{
     postImageData=await compressProfileImage(f,{maxWidth:1600,maxHeight:1600,maxChars:480000,quality:.88});
     $("postImagePreview").src=postImageData;
     $("postImagePreviewWrap").classList.remove("hidden");
+    syncCardColorPickerVisibility();
   }catch(err){alert(err.message||"تعذر قراءة الصورة");}
 };
 
@@ -4519,11 +4561,13 @@ $("publishPostBtn").onclick=async()=>{
     $("postImagePreviewWrap").classList.add("hidden");
     $("postVideoPreviewWrap")?.classList.add("hidden");
     if($("postVideoPreview"))$("postVideoPreview").removeAttribute("src");
+    syncCardColorPickerVisibility();
     await loadPosts();
   }catch(e){alert(e.message)}
 };
 
 $("postText")?.addEventListener("input",savePostDraft);
+syncCardColorPickerVisibility();
 document.querySelectorAll("[data-card-color]").forEach(btn=>{
   btn.onclick=()=>{
     const idx=Number(btn.dataset.cardColor);
@@ -6558,6 +6602,7 @@ window.AttaWeb=Object.freeze({
     const current=$("postText").value.trim();
     $("postText").value=current?current+"\n\n"+text:text;
     if(image){postImageData=image;$("postImagePreview").src=image;$("postImagePreviewWrap").classList.remove("hidden");}
+    syncCardColorPickerVisibility();
     showPage("homePage");$("postText").scrollIntoView({behavior:"smooth",block:"center"});$("postText").focus();
   },
   async changePassword(oldPassword,newPassword,confirmPassword){
