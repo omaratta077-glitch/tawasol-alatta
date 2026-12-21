@@ -115,6 +115,8 @@ internal fun SiteIcon(
         "arrow-left" -> R.drawable.atta_ic_arrow_left
         "check" -> R.drawable.atta_ic_check
         "pip" -> R.drawable.atta_ic_pip
+        "maximize" -> R.drawable.atta_ic_maximize
+        "minimize" -> R.drawable.atta_ic_minimize
         else -> R.drawable.atta_ic_ellipsis
     }
     Icon(painter = painterResource(resId), contentDescription = contentDescription, tint = tint, modifier = modifier.size(size))

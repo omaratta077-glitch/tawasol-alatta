@@ -4649,7 +4649,15 @@ body.post-media-open{overflow:hidden!important}
 .post-media-retry{background:#1877F2!important;color:#fff!important;border-radius:999px;padding:6px 16px;font-weight:700;min-height:38px}
 /* شريط تحكم سفلي بنفس شكل أندرويد: زرا تأخير/تقديم 10 ثوانٍ حول
    شريط تقدم قابل للسحب، على خلفية شفافة مدوّرة أسفل الفيديو. */
-.post-media-progress-wrap{position:absolute;z-index:6;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));height:44px;display:flex;align-items:center;gap:8px;padding:0 10px;border-radius:12px;background:rgba(0,0,0,.45);direction:ltr;box-sizing:border-box}
+.post-media-progress-wrap{position:absolute;z-index:6;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));height:44px;display:flex;align-items:center;gap:8px;padding:0 10px;border-radius:12px;background:rgba(0,0,0,.45);direction:ltr;box-sizing:border-box;transition:opacity .25s,transform .25s}
+.post-media-fullscreen-btn{flex:none;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.18)!important;color:#fff!important;padding:0;display:flex;align-items:center;justify-content:center}
+.post-media-fullscreen-btn svg{width:19px;height:19px}
+/* ملء شاشة مثل يوتيوب: الفيديو يملأ الشاشة والتحكم فوقه يختفي تلقائيًا */
+.post-media-viewer:fullscreen .post-media-stage>video{top:0;height:100%}
+.post-media-viewer:fullscreen .post-media-youtube{width:min(100%,177.78vh);left:50%;right:auto;transform:translate(-50%,-50%)}
+.post-media-viewer.controls-hidden .post-media-progress-wrap,.post-media-viewer.controls-hidden .post-media-top,.post-media-viewer.controls-hidden .post-media-rail,.post-media-viewer.controls-hidden .post-media-meta{opacity:0;pointer-events:none}
+.post-media-viewer.controls-hidden .post-media-progress-wrap{transform:translateY(8px)}
+.post-media-top,.post-media-rail,.post-media-meta{transition:opacity .25s}
 .post-media-seek-btn{position:relative;flex:none;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.18)!important;color:#fff!important;padding:0;display:flex;align-items:center;justify-content:center}
 .post-media-seek-btn svg{width:23px;height:23px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .post-media-seek-btn span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:8.5px;font-weight:700;line-height:1;padding-top:2px}

@@ -3027,11 +3027,20 @@ function mediaLayerState(panel=null){return {session:postMediaUI.session,viewer:
 function pushMediaHistory(panel=null){history.pushState({...history.state,attaPostMedia:mediaLayerState(panel)},"");}
 function postMediaBack(){history.back();}
 function refreshMediaBody(){document.body.classList.toggle("post-media-open",postMediaUI.viewerOpen||!!postMediaUI.panel);}
-// شريط التحكم والتفاعل أسفل الفيديو ودائم الظهور؛ لا يُخفى تلقائيًا.
+// مثل يوتيوب: في ملء الشاشة يظهر التحكم فوق الفيديو بالضغط ويختفي
+// تلقائيًا بعد 3 ثوانٍ أثناء التشغيل؛ خارج ملء الشاشة يبقى ظاهرًا.
 function setMediaControls(){
   postMediaUI.controls=true;
   postMediaUI.root?.classList.remove("controls-hidden");
   clearTimeout(postMediaUI.hideTimer);
+  if(document.fullscreenElement===postMediaUI.root&&postMediaUI.root?.classList.contains("playing")){
+    postMediaUI.hideTimer=setTimeout(()=>{
+      if(document.fullscreenElement===postMediaUI.root&&postMediaUI.root?.classList.contains("playing")){
+        postMediaUI.controls=false;
+        postMediaUI.root?.classList.add("controls-hidden");
+      }
+    },3000);
+  }
 }
 function syncMediaSaveState(post){
   const btn=postMediaUI.root?.querySelector('[data-media-save]');
@@ -3080,8 +3089,11 @@ window.addEventListener("popstate",event=>{
   if(!target.viewer)closePostViewer();
 });
 document.addEventListener("fullscreenchange",()=>{
-  if(document.fullscreenElement===postMediaUI.root){postMediaUI.wasFullscreen=true;return;}
-  if(postMediaUI.wasFullscreen){postMediaUI.wasFullscreen=false;if(postMediaUI.viewerOpen)postMediaBack();}
+  // الخروج من ملء الشاشة يرجع للعارض نفسه بنفس الموضع والوقت مثل
+  // يوتيوب، ولا يغلق العارض (كان يغلقه فيبدو الزر معطّلًا).
+  postMediaUI.wasFullscreen=document.fullscreenElement===postMediaUI.root;
+  postMediaUI.syncMediaControls?.();
+  setMediaControls();
 });
 function needsPostReader(text){return text.length>320||(text.match(/\n/g)||[]).length>5;}
 function postTextPreview(text){return Array.from(text).slice(0,320).join('').split('\n').slice(0,6).join('\n').trimEnd();}
@@ -3628,11 +3640,12 @@ function createPostMediaRoot(){
       <button class="post-media-seek-btn" type="button" data-media-seek="-10" aria-label="تأخير 10 ثوانٍ" title="تأخير 10 ثوانٍ"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg><span>10</span></button>
       <input class="post-media-progress" type="range" min="0" max="1000" step="1" value="0" dir="ltr" aria-label="موضع تشغيل الفيديو">
       <button class="post-media-seek-btn" type="button" data-media-seek="10" aria-label="تقديم 10 ثوانٍ" title="تقديم 10 ثوانٍ"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span>10</span></button>
+      <button class="post-media-fullscreen-btn" type="button" aria-label="ملء الشاشة" title="ملء الشاشة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/></svg></button>
     </div>`;
   document.body.append(root);postMediaUI.root=root;
   const video=root.querySelector("video"),play=root.querySelector(".post-media-play"),range=root.querySelector(".post-media-progress"),
     stage=root.querySelector(".post-media-stage"),image=root.querySelector(".post-media-stage img"),
-    mute=root.querySelector(".post-media-mute"),pip=root.querySelector(".post-media-pip"),
+    mute=root.querySelector(".post-media-mute"),pip=root.querySelector(".post-media-pip"),fsBtn=root.querySelector(".post-media-fullscreen-btn"),
     progressWrap=root.querySelector(".post-media-progress-wrap"),timeBubble=root.querySelector(".post-media-time"),
     flash=root.querySelector(".post-media-flash"),
     errorRow=root.querySelector(".post-media-error-row"),errorText=root.querySelector(".post-media-error"),
@@ -3685,6 +3698,10 @@ function createPostMediaRoot(){
     pip.setAttribute("aria-pressed",String(pipActive));
     pip.setAttribute("aria-label",pipActive?"إغلاق النافذة المصغرة":"تشغيل في نافذة مصغرة");
     root.classList.toggle("playing",isVideo&&(isYt?postMediaUI.ytPlaying:!paused));
+    const fsActive=document.fullscreenElement===root;
+    fsBtn.hidden=!isVideo;
+    fsBtn.setAttribute("aria-label",fsActive?"الخروج من ملء الشاشة":"ملء الشاشة");
+    fsBtn.title=fsActive?"الخروج من ملء الشاشة":"ملء الشاشة";
     if(isYt){
       if(!scrubbing&&postMediaUI.ytDuration>0){
         range.value=Math.round(postMediaUI.ytTime/postMediaUI.ytDuration*1000);
@@ -3758,6 +3775,19 @@ function createPostMediaRoot(){
         video.webkitSetPresentationMode(video.webkitPresentationMode==="picture-in-picture"?"inline":"picture-in-picture");
     }catch(_){showMediaError("تعذر فتح النافذة المصغرة في هذا المتصفح.",false);}
     syncMediaControls();
+  };
+  fsBtn.onclick=async()=>{
+    try{
+      if(document.fullscreenElement===root){
+        await document.exitFullscreen();
+        try{screen.orientation?.unlock?.();}catch(_){}
+      }else{
+        await root.requestFullscreen();
+        // تدوير أفقي مثل يوتيوب حيث يسمح المتصفح؛ رفضه لا يلغي ملء الشاشة.
+        try{await screen.orientation?.lock?.("landscape");}catch(_){}
+      }
+    }catch(_){showMediaError("تعذر ملء الشاشة في هذا المتصفح.",false);}
+    setMediaControls();syncMediaControls();
   };
   video.addEventListener("enterpictureinpicture",syncMediaControls);
   video.addEventListener("leavepictureinpicture",()=>{
@@ -3930,7 +3960,10 @@ function createPostMediaRoot(){
     if(wasPinch||points.size||!down)return;
     const dy=e.clientY-down.y,dx=e.clientX-down.x;
     if(postMediaUI.kind==="video"&&Math.abs(dy)>80&&Math.abs(dy)>Math.abs(dx)*1.5){changePostVideo(dy<0?1:-1);}
-    else if(!moved&&postMediaUI.kind==="video")toggleViewerVideo();
+    else if(!moved&&postMediaUI.kind==="video"){
+      if(root.classList.contains("controls-hidden"))setMediaControls();
+      else{toggleViewerVideo();setMediaControls();}
+    }
     down=null;
   });
   stage.addEventListener("pointercancel",()=>{points.clear();down=null;wasPinch=false;});

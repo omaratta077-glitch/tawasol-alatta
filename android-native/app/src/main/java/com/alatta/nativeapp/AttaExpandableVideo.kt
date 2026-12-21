@@ -2,6 +2,7 @@ package com.alatta.nativeapp
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -350,6 +351,10 @@ internal fun AttaPostMediaViewer(
     var videoAspectRatio by remember(playbackKey) { mutableFloatStateOf(16f / 9f) }
     var qualityCap by remember(stateKey) { mutableIntStateOf(0) }
     var qualityMenu by remember(stateKey) { mutableStateOf(false) }
+    // ملء شاشة مثل يوتيوب للفيديو المرفوع: أفقي + إخفاء أشرطة النظام،
+    // ونفس المشغّل يبقى مركّبًا فالخروج يرجع لنفس الموضع والوقت.
+    var fullscreen by remember(stateKey) { mutableStateOf(false) }
+    var muted by remember(stateKey) { mutableStateOf(false) }
     val currentPlaybackErrorMessage by rememberUpdatedState(playbackErrorMessage)
     val currentDiagnosticReport by rememberUpdatedState(diagnosticReport)
     var playbackEverStarted by remember(url, playbackKey) { mutableStateOf(false) }
@@ -556,7 +561,17 @@ internal fun AttaPostMediaViewer(
             finally { reacting = false }
         }
     }
-    fun dismissViewer(reason: String) { onViewerDismissReason?.invoke(reason); onDismiss() }
+    fun setFullscreen(enabled: Boolean) {
+        fullscreen = enabled
+        controls = true
+        context.mediaActivity()?.requestedOrientation =
+            if (enabled) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
+    fun dismissViewer(reason: String) {
+        if (fullscreen) setFullscreen(false)
+        onViewerDismissReason?.invoke(reason); onDismiss()
+    }
     val currentDismissViewer by rememberUpdatedState(::dismissViewer)
     val currentVideoAspect by rememberUpdatedState(videoAspectRatio)
     val backgroundSession = remember(player, reel.key) {
@@ -615,7 +630,27 @@ internal fun AttaPostMediaViewer(
             }
             onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
         }
-        BackHandler { if (sheet != null) sheet = null else dismissViewer("system_back") }
+        // في ملء الشاشة تختفي أشرطة النظام كلها؛ الخروج يعيد شريط
+        // التنقل كما كان في العارض (الحالة تبقى مخفية كما صُمم).
+        LaunchedEffect(window, fullscreen) {
+            window?.let {
+                WindowCompat.getInsetsController(it, view).apply {
+                    systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    if (fullscreen) hide(WindowInsetsCompat.Type.systemBars())
+                    else {
+                        hide(WindowInsetsCompat.Type.statusBars())
+                        show(WindowInsetsCompat.Type.navigationBars())
+                    }
+                }
+            }
+        }
+        BackHandler {
+            when {
+                sheet != null -> sheet = null
+                fullscreen -> setFullscreen(false)
+                else -> dismissViewer("system_back")
+            }
+        }
         // يشغل الفيديو كامل المساحة الآمنة، وتظهر التفاعلات الاجتماعية في شريط واحد.
         Column(Modifier.fillMaxSize().background(Color.Black)
             .then(if (reelsMode) Modifier else Modifier.safeDrawingPadding())) {
@@ -903,6 +938,20 @@ internal fun AttaPostMediaViewer(
                         } else if (!reelsOnly) IconButton(onClick = {
                             changeVideo(1)
                         }) { SiteIcon("skip-forward", size = 20.dp, tint = Color.White) }
+                        if (!reelsOnly) IconButton(onClick = {
+                            muted = !muted
+                            player.volume = if (muted) 0f else 1f
+                            controls = true
+                        }) {
+                            SiteIcon(if (muted) "volume-off" else "volume",
+                                size = 20.dp, tint = Color.White,
+                                contentDescription = if (muted) "تشغيل الصوت" else "كتم الصوت")
+                        }
+                        if (!reelsOnly) IconButton(onClick = { setFullscreen(!fullscreen) }) {
+                            SiteIcon(if (fullscreen) "minimize" else "maximize",
+                                size = 20.dp, tint = Color.White,
+                                contentDescription = if (fullscreen) "الخروج من ملء الشاشة" else "ملء الشاشة")
+                        }
                     }
                 }
             }

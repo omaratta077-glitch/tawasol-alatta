@@ -173,8 +173,25 @@ function openSwipePlayer(startIndex){
  requestAnimationFrame(()=>{
   track.scrollTop=Math.max(0,startIndex)*track.clientHeight;
  });
+ const fsBtn=document.createElement('button');
+ fsBtn.type='button';fsBtn.className='atta-yt-swipe-fullscreen';fsBtn.textContent='⛶';
+ fsBtn.setAttribute('aria-label','ملء الشاشة');fsBtn.title='ملء الشاشة';
+ fsBtn.style.cssText='position:absolute;top:calc(12px + env(safe-area-inset-top));inset-inline-end:14px;width:42px;height:42px;border-radius:50%;border:0;background:rgba(255,255,255,.22);color:#fff;font-size:20px;line-height:1;cursor:pointer;z-index:2';
+ fsBtn.onclick=async()=>{
+  try{
+   if(document.fullscreenElement===root){
+    await document.exitFullscreen();
+    try{screen.orientation?.unlock?.();}catch(_){}
+   }else{
+    await root.requestFullscreen();
+    try{await screen.orientation?.lock?.('landscape');}catch(_){}
+   }
+  }catch(_){}
+ };
+ root.append(fsBtn);
  closeBtn.onclick=()=>{
   observer.disconnect();
+  if(document.fullscreenElement===root)document.exitFullscreen().catch(()=>{});
   root.remove();
   document.body.style.overflow='';
  };

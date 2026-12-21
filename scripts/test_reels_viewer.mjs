@@ -131,4 +131,26 @@ check('app rail stays vertical left raised, FB 32dp icons, seek raised draggable
   reelsKt.includes('detectHorizontalDragGestures') &&
   reelsKt.includes('padding(bottom=28.dp)'));
 
+// ملء شاشة مثل يوتيوب (لقطة عمر: الزر كان خارج الشريط/غير موجود)
+const ytPlayerKt = read('android-native/app/src/main/java/com/alatta/nativeapp/AttaFreshYouTubePlayer.kt');
+const ytSection = read('cloudflare-site/public/youtube-section.js');
+check('android youtube bar fits: compact buttons, seek can shrink, fullscreen icon',
+  ytPlayerKt.includes('#seek{flex:1;min-width:0') &&
+  ytPlayerKt.includes('aria-label="ملء الشاشة"') &&
+  ytPlayerKt.includes('controls-visible') &&
+  ytPlayerKt.includes('hide(WindowInsetsCompat.Type.systemBars())'));
+check('android uploaded viewer fullscreen + mute, same player position kept',
+  expandableKt.includes('setFullscreen(!fullscreen)') &&
+  expandableKt.includes('SCREEN_ORIENTATION_LANDSCAPE') &&
+  expandableKt.includes('player.volume = if (muted) 0f else 1f'));
+check('website viewer fullscreen button, landscape lock, exit keeps viewer',
+  app.includes('post-media-fullscreen-btn') &&
+  app.includes('root.requestFullscreen()') &&
+  app.includes('screen.orientation?.lock?.("landscape")') &&
+  !app.includes('if(postMediaUI.wasFullscreen){postMediaUI.wasFullscreen=false;if(postMediaUI.viewerOpen)postMediaBack();}') &&
+  style.includes('.post-media-viewer:fullscreen .post-media-stage>video{top:0;height:100%}') &&
+  style.includes('.post-media-viewer.controls-hidden .post-media-progress-wrap'));
+check('website youtube swipe fullscreen button',
+  ytSection.includes('atta-yt-swipe-fullscreen') && ytSection.includes('root.requestFullscreen()'));
+
 console.log('reels viewer source checks passed');
