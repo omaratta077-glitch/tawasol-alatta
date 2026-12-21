@@ -135,7 +135,7 @@ check('app rail stays vertical left raised, FB 32dp icons, seek raised draggable
 const ytPlayerKt = read('android-native/app/src/main/java/com/alatta/nativeapp/AttaFreshYouTubePlayer.kt');
 const ytSection = read('cloudflare-site/public/youtube-section.js');
 check('android youtube bar fits: compact buttons, seek can shrink, fullscreen icon',
-  ytPlayerKt.includes('#seek{flex:1;min-width:0') &&
+  ytPlayerKt.includes('#seek{flex:none;width:100%') &&
   ytPlayerKt.includes('aria-label="ملء الشاشة"') &&
   ytPlayerKt.includes('controls-visible') &&
   ytPlayerKt.includes('hide(WindowInsetsCompat.Type.systemBars())'));
@@ -152,5 +152,15 @@ check('website viewer fullscreen button, landscape lock, exit keeps viewer',
   style.includes('.post-media-viewer.controls-hidden .post-media-progress-wrap'));
 check('website youtube swipe fullscreen button',
   ytSection.includes('atta-yt-swipe-fullscreen') && ytSection.includes('root.requestFullscreen()'));
+
+check('android youtube controls: progress above buttons, dark round seek, time visible, no malformed css',
+  ytPlayerKt.includes('<div id="controls"><input id="seek"') &&
+  ytPlayerKt.includes('#controlsRow{display:flex') &&
+  ytPlayerKt.includes('.seekBtn{position:relative;flex:none;width:34px;height:34px;border:0;border-radius:50%;background:rgba(0,0,0,.55)') &&
+  !ytPlayerKt.includes('right:14px}border-radius') &&
+  ytPlayerKt.includes('currentlyLandscape'));
+check('website viewer dark seek buttons and always-visible time',
+  style.includes('.post-media-seek-btn{position:relative;flex:none;width:34px;height:34px;border:0;border-radius:50%;background:rgba(0,0,0,.55)!important') &&
+  style.includes('.post-media-time{flex:none;'));
 
 console.log('reels viewer source checks passed');

@@ -122,35 +122,37 @@ body.stretch #stage{inset:auto;left:0;top:50%;width:100%;height:56.25vw;transfor
 /* بطلب عمر 2026-12-18: شريط التقديم والتأخير أسفل الفيديو لا فوقه:
    عند ظهور التحكم يُحجز 56px تحت منطقة الفيديو للشريط وحده، فلا
    يغطي الشريط أسفل الصورة، ومنطقة اللمس تنتهي فوق الشريط. */
-body.controls:not(.stretch) #stage{bottom:56px}
-body.controls #tap{bottom:56px}
-#controls{display:none;position:absolute;left:8px;right:8px;bottom:6px;height:44px;box-sizing:border-box;z-index:4;direction:ltr;align-items:center;gap:2px;padding:5px 4px;transition:opacity .25s,transform .25s}
+body.controls:not(.stretch) #stage{bottom:74px}
+body.controls #tap{bottom:74px}
+#controls{display:none;position:absolute;left:8px;right:8px;bottom:6px;box-sizing:border-box;z-index:4;direction:ltr;flex-direction:column;gap:2px;padding:6px 10px 7px;border-radius:12px;background:rgba(0,0,0,.45);color:#fff;font:12px system-ui,sans-serif;transition:opacity .25s,transform .25s}
+#controlsRow{display:flex;align-items:center;gap:4px}
 /* ملء شاشة مثل يوتيوب: التحكم فوق الفيديو يظهر بالضغط ويختفي
    تلقائيًا أثناء التشغيل، وفي الأفقي لا يُحجز شريط أسفل الفيديو. */
 body.controls:not(.controls-visible) #controls{opacity:0;pointer-events:none;transform:translateY(8px)}
 body.landscape.controls #stage{bottom:0}
 body.landscape #tap{bottom:0}
-body.landscape #controls{bottom:10px;left:14px;right:14px}border-radius:12px;background:rgba(0,0,0,.45);color:#fff;font:12px system-ui,sans-serif}
+body.landscape #controls{bottom:10px;left:14px;right:14px}
 /* زرا تقديم/تأخير 10 ثوانٍ واضحان حول شريط التقدم (طلب عمر): سهم
    دائري ورقم 10 في المنتصف، بنفس شكل الموقع والفيديو المرفوع. */
-.seekBtn{position:relative;flex:none;width:30px;height:30px;border:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;padding:0;display:flex;align-items:center;justify-content:center}
+.seekBtn{position:relative;flex:none;width:34px;height:34px;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .seekBtn svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .seekBtn span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:8.5px;font-weight:700;line-height:1;padding-top:2px}
 /* شريط التحكم السفلي يظهر في شاشة السحب طوليًا وأفقيًا معًا حتى
    يبقى زر التدوير ظاهرًا في العرض للرجوع للطولي؛ لا يظهر في
    المصغّر/PiP/منشورات الموجز. */
 body.controls #controls{display:flex}
-#playBtn{flex:none;width:30px;height:30px;border:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:12px;line-height:1}
-#rotateBtn{flex:none;width:30px;height:30px;border:0;border-radius:50%;background:rgba(24,119,242,.85);color:#fff;display:flex;align-items:center;justify-content:center;padding:0}
+#playBtn{flex:none;width:34px;height:34px;border:0;border-radius:50%;background:rgba(0,0,0,.55);cursor:pointer;color:#fff;font-size:12px;line-height:1}
+#rotateBtn{flex:none;width:34px;height:34px;cursor:pointer;border:0;border-radius:50%;background:rgba(24,119,242,.85);color:#fff;display:flex;align-items:center;justify-content:center;padding:0}
 #rotateBtn svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#muteBtn{flex:none;width:30px;height:30px;border:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:14px;line-height:1;padding:0}
-#pipBtn{flex:none;width:30px;height:30px;border:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;display:flex;align-items:center;justify-content:center;padding:0}
+#muteBtn{flex:none;width:34px;height:34px;border:0;border-radius:50%;background:rgba(0,0,0,.55);cursor:pointer;color:#fff;font-size:14px;line-height:1;padding:0}
+#pipBtn{flex:none;width:34px;height:34px;border:0;border-radius:50%;background:rgba(0,0,0,.55);cursor:pointer;color:#fff;display:flex;align-items:center;justify-content:center;padding:0}
 #pipBtn svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #pipBtn svg rect:last-child{fill:#fff;stroke:none}
-#seek{flex:1;min-width:0;accent-color:#f03}
-#time{flex:none;font-size:10.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#seek{flex:none;width:100%;min-width:0;height:18px;margin:0;accent-color:#f03;cursor:pointer}
+#controlsSpacer{flex:1;min-width:4px}
+#time{flex:none;font-size:12px;font-weight:600;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.8);font-variant-numeric:tabular-nums;white-space:nowrap;padding:0 4px}
 </style></head><body><div id="stage"><div id="player"></div></div><div id="tap"></div>
-<div id="controls"><button id="playBtn" type="button" aria-label="تشغيل أو إيقاف">▶</button><button id="backBtn" class="seekBtn" type="button" aria-label="تأخير 10 ثوانٍ" title="تأخير 10 ثوانٍ"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg><span>10</span></button><input id="seek" type="range" min="0" max="0" step="0.1" value="0" aria-label="تقديم الفيديو"><button id="fwdBtn" class="seekBtn" type="button" aria-label="تقديم 10 ثوانٍ" title="تقديم 10 ثوانٍ"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span>10</span></button><span id="time">0:00 / 0:00</span><button id="muteBtn" type="button" aria-label="كتم الصوت أو تشغيله" title="الصوت">🔊</button><button id="pipBtn" type="button" aria-label="تشغيل في نافذة عائمة" title="تشغيل في نافذة عائمة"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="12" width="7" height="5"/></svg></button><button id="rotateBtn" type="button" aria-label="ملء الشاشة" title="ملء الشاشة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/></svg></button></div>
+<div id="controls"><input id="seek" type="range" min="0" max="0" step="0.1" value="0" aria-label="تقديم الفيديو"><div id="controlsRow"><button id="playBtn" type="button" aria-label="تشغيل أو إيقاف">▶</button><button id="backBtn" class="seekBtn" type="button" aria-label="تأخير 10 ثوانٍ" title="تأخير 10 ثوانٍ"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg><span>10</span></button><button id="fwdBtn" class="seekBtn" type="button" aria-label="تقديم 10 ثوانٍ" title="تقديم 10 ثوانٍ"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span>10</span></button><span id="time">0:00 / 0:00</span><span id="controlsSpacer"></span><button id="muteBtn" type="button" aria-label="كتم الصوت أو تشغيله" title="الصوت">🔊</button><button id="pipBtn" type="button" aria-label="تشغيل في نافذة عائمة" title="تشغيل في نافذة عائمة"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="12" width="7" height="5"/></svg></button><button id="rotateBtn" type="button" aria-label="ملء الشاشة" title="ملء الشاشة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/></svg></button></div></div>
 <script>
 'use strict';
 (function(){
@@ -555,7 +557,24 @@ internal fun AttaFreshYouTubePlayer(
         }) { event ->
             when {
                 event == "FRAME_LOADED" -> { ready = true; error = ""; autoRetrying = false }
-                event == "ROTATE" -> rotateRequested?.invoke()
+                event == "ROTATE" -> {
+                    val handler = rotateRequested
+                    if (handler != null) handler()
+                    else context.mediaActivity()?.let { activity ->
+                        // احتياطي: لو لم يمرّر المضيف معالج تدوير، دوّر
+                        // النشاط مباشرة وأخفِ أشرطة النظام في الأفقي.
+                        val landscape = activity.resources.configuration.orientation ==
+                            android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                        activity.requestedOrientation = attaRotateTargetOrientation(landscape)
+                        val controller = WindowCompat.getInsetsController(
+                            activity.window, activity.window.decorView)
+                        if (!landscape) {
+                            controller.systemBarsBehavior =
+                                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                            controller.hide(WindowInsetsCompat.Type.systemBars())
+                        } else controller.show(WindowInsetsCompat.Type.systemBars())
+                    }
+                }
                 event == "PIP" -> context.mediaActivity()?.let {
                     BackgroundVideo.enterPip(it, force = true)
                 }
@@ -817,9 +836,23 @@ internal fun AttaYouTubeSwipeStage(
         }
     }
     fun toggleOrientation() {
-        val target = attaRotateTargetOrientation(isLandscapeNow)
+        // اعتمد على الاتجاه المفروض الحالي لا على إعدادات الشاشة التي
+        // قد تتأخر لحظة بعد الضغط، حتى لا تعيد الضغطة الثانية نفس
+        // الاتجاه. أخفِ/أظهر أشرطة النظام فورًا مع الضغطة نفسها.
+        val currentlyLandscape = forcedOrientation ==
+            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE || isLandscapeNow
+        val target = attaRotateTargetOrientation(currentlyLandscape)
         forcedOrientation = target
-        context.mediaActivity()?.requestedOrientation = target
+        context.mediaActivity()?.let { activity ->
+            activity.requestedOrientation = target
+            val controller = WindowCompat.getInsetsController(
+                activity.window, activity.window.decorView)
+            if (target == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE) {
+                controller.systemBarsBehavior =
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                controller.hide(WindowInsetsCompat.Type.systemBars())
+            } else controller.show(WindowInsetsCompat.Type.systemBars())
+        }
     }
     LaunchedEffect(swipeActive, pipMode) {
         if (!swipeActive || pipMode) restoreOrientation()

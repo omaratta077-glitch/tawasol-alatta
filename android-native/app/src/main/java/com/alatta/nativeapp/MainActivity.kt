@@ -5847,9 +5847,23 @@ internal fun MushafPostActions(text: String, onRead: ((IntRange) -> Unit)? = nul
                             stretchToFill = false, // طبيعي بلا تمديد (طلب عمر)
                             showControls = !youtubePipMode,
                             onRotateRequest = {
-                                val target = attaRotateTargetOrientation(landscapePost)
+                                val target = attaRotateTargetOrientation(
+                                    postForcedOrientation ==
+                                        ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE || landscapePost)
                                 postForcedOrientation = target
-                                postContext.mediaActivity()?.requestedOrientation = target
+                                postContext.mediaActivity()?.let { activity ->
+                                    activity.requestedOrientation = target
+                                    val controller = WindowCompat.getInsetsController(
+                                        activity.window, activity.window.decorView)
+                                    if (target == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE) {
+                                        controller.systemBarsBehavior =
+                                            androidx.core.view.WindowInsetsControllerCompat
+                                                .BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                                        controller.hide(
+                                            androidx.core.view.WindowInsetsCompat.Type.systemBars())
+                                    } else controller.show(
+                                        androidx.core.view.WindowInsetsCompat.Type.systemBars())
+                                }
                             })
                     }
                 }
