@@ -95,9 +95,9 @@ internal fun AttaExpandableVideo(url: String, posterUrl: String? = null, onOpen:
     // feed card. Match the card to the real frame (clamped to reel/feed
     // bounds) so the entry looks like the fullscreen viewer it opens.
     val frameAspect = preview?.takeIf { it.height > 0 }
-        ?.let { (it.width.toFloat() / it.height).coerceIn(9f / 16f, 16f / 9f) }
-        ?: posterAspect.takeIf { it > 0f }?.coerceIn(9f / 16f, 16f / 9f)
-        ?: (16f / 9f)
+        ?.let { (it.width.toFloat() / it.height).coerceIn(9f / 16f, 1.45f) }
+        ?: posterAspect.takeIf { it > 0f }?.coerceIn(9f / 16f, 1.45f)
+        ?: 1.45f
     // تشغيل تلقائي داخلي مثل فيسبوك: الأكثر ظهورًا يشتغل وحده صامتًا
     // داخل البطاقة نفسها، والنقر يوقف/يشغّل، وزر التوسعة يفتح العارض.
     val feedKey = remember(url) { "uploaded:" + url + ":" + java.util.UUID.randomUUID() }
