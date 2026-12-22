@@ -23,7 +23,7 @@ if not aapt:
     raise SystemExit("Android aapt is required to verify the merged APK")
 permissions = subprocess.check_output([aapt, "dump", "permissions", str(args.apk)], text=True)
 install_permission = "android.permission.REQUEST_INSTALL_PACKAGES" in permissions
-assert install_permission == (args.channel == "direct"), "Incorrect installer permission for this distribution"
+assert not install_permission, "REQUEST_INSTALL_PACKAGES must not be present in any distribution (Play Protect)"
 for permission in ("SCHEDULE_EXACT_ALARM", "RECEIVE_BOOT_COMPLETED", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK", "WAKE_LOCK"):
     assert "android.permission." + permission in permissions, "Missing local Adhan permission: " + permission
 assert "android.permission.USE_EXACT_ALARM" not in permissions, "Adhan must use user-approved exact alarm access"

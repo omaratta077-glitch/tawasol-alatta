@@ -22,7 +22,7 @@ MANIFEST = '''E: manifest
       A: android:foregroundServiceType=(type 0x11)0x2
 '''
 PERMISSIONS = "\n".join("uses-permission: name='android.permission." + name + "'" for name in (
-    "REQUEST_INSTALL_PACKAGES", "SCHEDULE_EXACT_ALARM", "RECEIVE_BOOT_COMPLETED",
+    "SCHEDULE_EXACT_ALARM", "RECEIVE_BOOT_COMPLETED",
     "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK", "WAKE_LOCK"))
 
 
