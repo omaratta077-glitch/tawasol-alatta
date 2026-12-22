@@ -4,9 +4,7 @@ import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Environment
-import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -34,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -173,27 +170,12 @@ private fun beginDownload(context: Context, update: AvailableAppUpdate): Long {
 }
 
 private fun openInstaller(context: Context, update: AvailableAppUpdate): Boolean {
-    val destination = apkFile(context, update.version)
-    if (destination == null || !destination.isFile || destination.length() < 1024L) {
-        throw IllegalStateException("لم يكتمل تنزيل ملف التحديث")
-    }
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-        !context.packageManager.canRequestPackageInstalls()
-    ) {
-        context.startActivity(
-            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                Uri.parse("package:${context.packageName}"))
-        )
-        return false
-    }
-    val uri = FileProvider.getUriForFile(
-        context, "${context.packageName}.updatefileprovider", destination
+    // No REQUEST_INSTALL_PACKAGES: Play Protect flags self-installing apps.
+    // Open the official APK in the browser; the user downloads and installs manually.
+    context.startActivity(
+        Intent(Intent.ACTION_VIEW, Uri.parse(update.apkUrl))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     )
-    val install = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(uri, "application/vnd.android.package-archive")
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    context.startActivity(install) // Android requires user confirmation; never silent-install.
     return true
 }
 
@@ -300,10 +282,10 @@ internal fun AppUpdatePrompt(manualCheckRequest: Int = 0) {
             else -> 0
         }
         val primaryLabel = when (stage) {
-            UpdateStage.OFFER -> "تحديث الآن"
+            UpdateStage.OFFER -> "تنزيل التحديث"
             UpdateStage.DOWNLOADING -> "جارٍ التنزيل"
-            UpdateStage.READY -> "تثبيت الآن"
-            UpdateStage.PERMISSION -> "متابعة التثبيت"
+            UpdateStage.READY -> "تنزيل التحديث"
+            UpdateStage.PERMISSION -> "تنزيل التحديث"
             UpdateStage.FAILED -> "إعادة المحاولة"
         }
 
@@ -356,10 +338,10 @@ internal fun AppUpdatePrompt(manualCheckRequest: Int = 0) {
                         }
                         Spacer(Modifier.height(24.dp))
                         val message = when (stage) {
-                            UpdateStage.OFFER -> "يتوفر إصدار أحدث. التحديث اختياري؛ اضغط تحديث الآن لتنزيله، أو لاحقًا للاستمرار في استخدام التطبيق. سيطلب أندرويد موافقتك قبل التثبيت."
+                            UpdateStage.OFFER -> "يتوفر إصدار أحدث. اضغط تنزيل التحديث لفتح ملف APK الرسمي في المتصفح، ثم ثبّته يدويًا. التحديث اختياري."
                             UpdateStage.DOWNLOADING -> "جارٍ تنزيل التحديث${progress?.let { " — $it%" } ?: "..."}"
-                            UpdateStage.READY -> "اكتمل التنزيل. اضغط تثبيت لفتح نافذة أندرويد الرسمية."
-                            UpdateStage.PERMISSION -> "اسمح للتطبيق بتثبيت التحديث من إعدادات أندرويد، ثم اضغط متابعة التثبيت."
+                            UpdateStage.READY -> "اضغط تنزيل التحديث لفتح ملف APK الرسمي في المتصفح، ثم ثبّته يدويًا."
+                            UpdateStage.PERMISSION -> "اضغط تنزيل التحديث لفتح ملف APK الرسمي في المتصفح، ثم ثبّته يدويًا."
                             UpdateStage.FAILED -> error.ifBlank { "تعذر تنزيل التحديث، حاول مرة أخرى." }
                         }
                         Text(
@@ -407,18 +389,10 @@ internal fun AppUpdatePrompt(manualCheckRequest: Int = 0) {
                                     when (stage) {
                                         UpdateStage.OFFER, UpdateStage.FAILED -> {
                                             try {
-                                                val id = beginDownload(context, release)
-                                                prefs.edit()
-                                                    .putLong(SAVED_DOWNLOAD_ID, id)
-                                                    .putString(SAVED_DOWNLOAD_VERSION, release.version)
-                                                    .apply()
-                                                error = ""
-                                                percent = null
-                                                stage = UpdateStage.DOWNLOADING
-                                                downloadId = id
+                                                if (openInstaller(context, release)) update = null
                                             } catch (t: Exception) {
                                                 stage = UpdateStage.FAILED
-                                                error = "تعذر بدء التنزيل: ${t.message ?: "خطأ غير معروف"}"
+                                                error = "تعذر فتح رابط التحديث: ${t.message ?: "خطأ غير معروف"}"
                                             }
                                         }
                                         UpdateStage.READY, UpdateStage.PERMISSION -> {
@@ -430,7 +404,7 @@ internal fun AppUpdatePrompt(manualCheckRequest: Int = 0) {
                                                 }
                                             } catch (t: Exception) {
                                                 stage = UpdateStage.FAILED
-                                                error = "تعذر فتح مثبت أندرويد: ${t.message ?: "خطأ غير معروف"}"
+                                                error = "تعذر فتح رابط التحديث: ${t.message ?: "خطأ غير معروف"}"
                                             }
                                         }
                                         UpdateStage.DOWNLOADING -> Unit
