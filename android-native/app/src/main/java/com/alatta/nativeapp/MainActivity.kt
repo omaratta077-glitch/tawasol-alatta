@@ -1085,7 +1085,7 @@ internal fun YoutubePostMedia(videoId: String, playing: Boolean, onPlay: () -> U
     var userPaused by remember(videoId) { mutableStateOf(false) }
     LaunchedEffect(feedActive) { if (!feedActive) userPaused = false }
     val inline = feedActive && !userPaused && !playing && !FeedVideoCoordinator.viewerOpen
-    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).aspectRatio(16f / 9f)
+    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).aspectRatio(1.45f)
         .clip(RoundedCornerShape(14.dp)).background(Color.Black)
         .border(.7.dp, Border.copy(alpha = .7f), RoundedCornerShape(14.dp))
         .feedVideoVisibility(feedKey),

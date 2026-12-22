@@ -61,7 +61,7 @@ internal fun SocialVideoPostEmbed(link: SocialVideoLink, modifier: Modifier = Mo
     portrait: Boolean = false, onSwipe: ((Float, Float) -> Unit)? = null) {
     var opened by remember(link.url) { mutableStateOf(false) }
     val context = LocalContext.current
-    val aspectModifier = if (portrait) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(330.dp)
+    val aspectModifier = if (portrait) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(380.dp)
     Box(modifier.then(aspectModifier).background(Color(0xFF090B0B), RoundedCornerShape(16.dp))
         .border(1.dp, PremiumGold, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
         if (opened) {
