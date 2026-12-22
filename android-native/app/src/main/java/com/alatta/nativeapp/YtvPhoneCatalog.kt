@@ -132,36 +132,67 @@ internal object YtvPhoneCatalog {
                 if (target.isEmpty() || target.size > 40 ||
                     target.map { names(it.name) }.distinct().size != target.size)
                     return@withLock false
-                val root = fetch(context, token, YacineCatalogProbe.Kind.CATEGORIES)
-                    ?: return@withLock false
-                if (root.state != YacineCatalogProbe.State.LIST) return@withLock false
-                val source = root.sourceBase
-                val found = CatalogSectionResolver.discover(root) { category ->
-                    fetch(context, token, YacineCatalogProbe.Kind.CATEGORIES, category, source)
-                        ?: YacineCatalogProbe.Result(YacineCatalogProbe.State.NETWORK_ERROR, "",
-                            "Unable to load nested category")
-                }.section ?: return@withLock false
-                val channels = fetch(context, token, YacineCatalogProbe.Kind.CHANNELS,
-                    found.id, source) ?: return@withLock false
-                if (channels.state != YacineCatalogProbe.State.LIST) return@withLock false
-                val byName = channels.entries.groupBy { names(it.name) }
-                val mapping = target.map { channel ->
-                    val matches = byName[names(channel.name)].orEmpty()
-                    if (matches.size != 1) return@withLock false
-                    channel to matches.single().id
+                YacineCatalogProbe.refreshSourceConfiguration()
+                val previous = prefs.getString("activeBase:$owner", null)
+                val candidates = YacineCatalogProbe.candidates()
+                for (source in candidates) {
+                    val root = fetch(context, token, YacineCatalogProbe.Kind.CATEGORIES, selectedSource = source)
+                        ?: continue
+                    if (root.state != YacineCatalogProbe.State.LIST) continue
+                    val found = CatalogSectionResolver.discover(root) { category ->
+                        fetch(context, token, YacineCatalogProbe.Kind.CATEGORIES, category, source)
+                            ?: YacineCatalogProbe.Result(YacineCatalogProbe.State.NETWORK_ERROR, "",
+                                "Unable to load nested category")
+                    }.section ?: continue
+                    val channels = fetch(context, token, YacineCatalogProbe.Kind.CHANNELS,
+                        found.id, source) ?: continue
+                    if (channels.state != YacineCatalogProbe.State.LIST) continue
+                    val byName = channels.entries.groupBy { names(it.name) }
+                    val mapping = target.mapNotNull { channel ->
+                        val matches = byName[names(channel.name)].orEmpty()
+                        if (matches.size != 1) return@mapNotNull null
+                        channel to matches.single().id
+                    }
+                    if (mapping.size != target.size || mapping.map { it.second }.distinct().size != mapping.size)
+                        continue
+                    val changes = mapping.mapNotNull { (channel, id) ->
+                        val old = prefs.getString("entry:$owner:${channel.id}", null)
+                            ?.let { runCatching { JSONObject(it).optString("streamId") }.getOrNull() }
+                        if (old.isNullOrBlank() || old == id) null else "${channel.name}  $old ← $id"
+                    }
+                    val notice = buildList {
+                        if (previous != null && previous != source)
+                            add("تم تغيير رابط جلب القنوات\n${previous}categories\nإلى ${source}categories")
+                        if (changes.isNotEmpty()) add("تغيّرت أرقام القنوات\n" + changes.joinToString("\n"))
+                    }.joinToString("\n")
+                    val edit = prefs.edit()
+                    mapping.forEach { (channel, id) ->
+                        edit.putString("entry:" + owner + ":" + channel.id,
+                            JSONObject().put("name", names(channel.name))
+                                .put("category", names(channel.category))
+                                .put("publishedId", channel.streamUrl)
+                                .put("streamId", id).toString())
+                    }
+                    edit.putLong("success:" + owner, now)
+                    edit.putString("activeBase:$owner", source)
+                    if (notice.isNotEmpty()) {
+                        val unread = pendingNotice(context, owner)?.second
+                        edit.putString("notice:$owner", listOfNotNull(notice, unread).joinToString("\n\n").take(8000))
+                        edit.putLong("noticeTime:$owner", now)
+                    }
+                    return@withLock edit.commit()
                 }
-                if (mapping.map { it.second }.distinct().size != mapping.size)
-                    return@withLock false
-                val edit = prefs.edit()
-                mapping.forEach { (channel, id) ->
-                    edit.putString("entry:" + owner + ":" + channel.id,
-                        JSONObject().put("name", names(channel.name))
-                            .put("category", names(channel.category))
-                            .put("publishedId", channel.streamUrl)
-                            .put("streamId", id).toString())
-                }
-                edit.putLong("success:" + owner, now)
-                edit.commit()
+                false
             }
         }
+    internal fun pendingNotice(context: Context, owner: String): Pair<Long,String>? {
+        val prefs = store(context)
+        val time = prefs.getLong("noticeTime:$owner", 0L)
+        if (time <= prefs.getLong("seen:$owner", 0L)) return null
+        return time to (prefs.getString("notice:$owner", null) ?: return null)
+    }
+
+    internal fun markRead(context: Context, owner: String, time: Long) {
+        store(context).edit().putLong("seen:$owner", time).apply()
+    }
 }

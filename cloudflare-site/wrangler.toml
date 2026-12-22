@@ -23,6 +23,7 @@ crons = ["*/5 * * * *"]
 command = "node ../scripts/build_web_assets.mjs"
 
 [assets]
+run_worker_first = ["/catalog-source-config.json"]
 directory = "./public"
 binding = "ASSETS"
 

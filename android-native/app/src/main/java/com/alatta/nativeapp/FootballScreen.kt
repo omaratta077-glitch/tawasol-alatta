@@ -52,6 +52,29 @@ internal fun FootballScreen(query: String, modifier: Modifier = Modifier,
     isAdmin: Boolean = false, token: String = "", owner: String = "", onManage: () -> Unit = {}, callInProgress: Boolean = false,
     onBeforePlayback: () -> Unit, onYoutube: (String) -> Unit) {
     val context = LocalContext.current
+    if (isAdmin && owner.isNotBlank() && token.isNotBlank()) {
+        var alert by remember(owner, token) { mutableStateOf<Pair<Long,String>?>(null) }
+        LaunchedEffect(owner, token) {
+            while (true) {
+                alert = YtvPhoneCatalog.pendingNotice(context, owner)
+                kotlinx.coroutines.delay(5000L)
+            }
+        }
+        alert?.let { (stamp, details) ->
+            val acknowledge = {
+                YtvPhoneCatalog.markRead(context, owner, stamp)
+                alert = null
+            }
+            AlertDialog(onDismissRequest = acknowledge,
+                title = { Text("تم تحديث قنوات العطا ميديا") },
+                text = { LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                    item { androidx.compose.foundation.text.selection.SelectionContainer {
+                        Text(details)
+                    } }
+                } },
+                confirmButton = { TextButton(onClick = acknowledge) { Text("تم الاطلاع") } })
+        }
+    }
     val playbackScope = rememberCoroutineScope()
     var openingChannel by remember { mutableStateOf(false) }
     val preferences = remember { context.getSharedPreferences("alatta_football", Context.MODE_PRIVATE) }

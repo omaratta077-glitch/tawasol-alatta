@@ -1,3 +1,4 @@
+import {updateSources} from "./catalog-watch.mjs";
 import { DurableObject } from "cloudflare:workers";
 // Phase 1 security: profile/post media must never break out of an HTML src attribute.
 // Accept only empty, internal /media/ paths, raster data URLs, or plain https URLs.
@@ -1911,6 +1912,14 @@ export class SignalingRoom extends DurableObject {
     }
     const moderators=await this.ctx.storage.get("admin-moderators:v2")||[];
     return name && moderators.includes(name)?"moderator":"user";
+  }
+
+  async refreshCatalogSources(){
+    if(!this.env.YTV_SOURCE_MANIFEST || await this.resetActive())return false;
+    return this.trackOperation(()=>updateSources(this.ctx.storage,this.env.YTV_SOURCE_MANIFEST));
+  }
+  async publishedCatalogSources(){
+    return (await this.ctx.storage.get("ytv:source-config")) || null;
   }
 
   async requireAdmin(token, allowModerator=false){
@@ -6453,6 +6462,9 @@ export default {
       await env.SIGNALING.get(roomId).publishDueScheduledPosts();
       if(env.FEED_DB)await env.SIGNALING.get(roomId).syncFeedIndex();
     })().catch(err=>console.error("Scheduled posts publish failed",err)));
+    if(env.YTV_SOURCE_MANIFEST)ctx.waitUntil(
+      env.SIGNALING.get(env.SIGNALING.idFromName("global-room")).refreshCatalogSources()
+        .catch(()=>console.error("Catalog source manifest unavailable or invalid")));
     if(env.CLOUD_CATALOG_AUTO_ENABLED!=='yes')return;
     if(typeof env.PROBE_KEY!=='string'||env.PROBE_KEY.length<24)return;
     const id=env.CATALOG_REFRESH.idFromName('catalog-refresh');
@@ -6464,6 +6476,15 @@ export default {
   },
   async fetch(request,env){
     const url=new URL(request.url);
+    if(url.pathname==="/catalog-source-config.json" && request.method==="GET"){
+      if(env.YTV_SOURCE_MANIFEST){
+        try{
+          const config=await env.SIGNALING.get(env.SIGNALING.idFromName("global-room")).publishedCatalogSources();
+          if(config)return Response.json(config,{headers:{"Cache-Control":"no-store"}});
+        }catch{ /* use bundled config */ }
+      }
+      return env.ASSETS.fetch(request);
+    }
 
     if(url.pathname==="/api/internal/catalog-update"){
       const id=env.CATALOG_REFRESH.idFromName("catalog-refresh");
