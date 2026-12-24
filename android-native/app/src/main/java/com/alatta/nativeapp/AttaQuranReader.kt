@@ -655,7 +655,7 @@ private class MushafPageView(
         panX = panX.coerceIn(-maxOf(0f, (drawnWidth - width) / 2f), maxOf(0f, (drawnWidth - width) / 2f))
         panY = panY.coerceIn(-maxOf(0f, (drawnHeight - height) / 2f), maxOf(0f, (drawnHeight - height) / 2f))
         val left = width / 2f - drawnWidth / 2f + panX
-        val top = height / 2f - drawnHeight / 2f + panY
+        val top = height / 2f - drawnHeight / 2f + panY - 12f * resources.displayMetrics.density // رفع السورة قليلًا بطلب عمر
         val target = RectF(left, top, left + drawnWidth, top + drawnHeight)
         drawing.renderToCanvas(canvas, target)
         pageCoordinates = RectF(viewport)

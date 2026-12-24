@@ -65,8 +65,8 @@ async function seedPost(author,fields={}){
 
 // ---- health ----
 const health=await worker.default.fetch(new Request('https://unit.example/health'),{},{});
-check('health is V14.07-Sizes AL-ATTA',
-  (await health.json()).version==='V14.07-Sizes');
+check('health is V14.08-Refresh AL-ATTA',
+  (await health.json()).version==='V14.08-Refresh');
 
 // ---- 1) advanced search ----
 const photoPost=await seedPost('bob',{text:'قطة لطيفة',image:'https://example.com/cat.png'});

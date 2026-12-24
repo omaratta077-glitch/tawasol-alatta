@@ -74,7 +74,7 @@ internal object YacineCatalogProbe {
                 client.newCall(request).execute().use { response ->
                     if (!response.isSuccessful || response.body == null) return@use
                     // Read at most 8 KiB + one byte, including invalid responses.
-                    val bytes = response.body!!.source().let { source ->
+                    val bytes = (response.body?.source() ?: return@use).let { source ->
                         source.request(8193L)
                         if (source.buffer.size > 8192L) return@use
                         source.buffer.readByteArray()

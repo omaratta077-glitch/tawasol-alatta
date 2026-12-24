@@ -251,7 +251,7 @@ check('Edit rate limit eventually 429',sawRateLimit);
 
 // /health
 const health=await worker.default.fetch(new Request('https://unit.example/health'),{});
-check('Health version V14.07-Sizes',(await health.json()).version==='V14.07-Sizes');
+check('Health version V14.08-Refresh',(await health.json()).version==='V14.08-Refresh');
 
 // scheduled() في export default: ينشر المستحق حتى وبوابة الكتالوج مغلقة،
 // ومن دون أي endpoint داخلي (RPC مباشر على الـ Durable Object).

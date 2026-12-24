@@ -27,7 +27,7 @@ $('webPasswordForm').onsubmit=async e=>{
 };
 
 let quranFrame=null;
-function openQuran(){if(quranFrame)return;quranFrame=document.createElement('iframe');quranFrame.title='المصحف الشريف';quranFrame.className='native-reader-frame';quranFrame.src=base+'quran.html';quranFrame.onload=()=>{try{let d=quranFrame.contentDocument;let s=d.createElement('style');s.textContent=':root{--atta-black:#ffffff!important;--atta-panel:#F0F2F5!important;--atta-gold:#1877F2!important;--atta-gold-soft:#1877F2!important}.toolbar{border-bottom-color:#E4E6EB!important;box-shadow:0 1px 4px #0001!important}.foot{border-top-color:#E4E6EB!important}.sheet{color:#050505!important;box-shadow:0 16px 42px #0003!important}.sheet-header{border-bottom-color:#E4E6EB!important}.search-box{background:#F0F2F5!important;color:#050505!important}#audioBar{background:#ffffff!important;color:#050505!important;box-shadow:0 8px 25px #0003!important}#audioBar button{background:#1877F2!important;color:#fff!important}';d.head.append(s);}catch(e){}};$('quranMount').append(quranFrame);}
+function openQuran(){if(quranFrame)return;quranFrame=document.createElement('iframe');quranFrame.title='المصحف الشريف';quranFrame.className='native-reader-frame';quranFrame.src=base+'quran.html';quranFrame.onload=()=>{try{let d=quranFrame.contentDocument;let s=d.createElement('style');s.textContent=':root{--atta-black:#ffffff!important;--atta-panel:#F0F2F5!important;--atta-gold:#1877F2!important;--atta-gold-soft:#1877F2!important}.toolbar{border-bottom-color:#E4E6EB!important;box-shadow:0 1px 4px #0001!important}.foot{border-top-color:#E4E6EB!important}.sheet{color:#050505!important;box-shadow:0 16px 42px #0003!important}.sheet-header{border-bottom-color:#E4E6EB!important}.search-box{background:#F0F2F5!important;color:#050505!important}#audioBar{background:#ffffff!important;color:#050505!important;box-shadow:0 8px 25px #0003!important}#audioBar button{background:#1877F2!important;color:#fff!important}.sheet{transform:translateY(-12px)!important}';d.head.append(s);}catch(e){}};$('quranMount').append(quranFrame);}
 $('shareQuranBtn').onclick=()=>{
  let page=1;try{page=Number(localStorage.getItem('atta-quran-last-page-v1'))||1;}catch{}
  $('quranFrom').value=page;$('quranTo').value=page;$('quranPart').value='';$('quranShareForm').classList.remove('hidden');$('quranShareForm').scrollIntoView({block:'center',behavior:'smooth'});
@@ -59,18 +59,10 @@ $('prepareQuranPost').onclick=async()=>{
 };
 
 const hadith={book:null,page:0,matches:null,serial:0,querySerial:0,books:[]};
-/* حجم خط الحديث: أ+/أ− ويُحفظ في المتصفح (نفس فكرة تكبير خط الأذكار، بلا عداد). */
-const hadithFontKey='atta-web-hadith-font-size';
-let hadithFontSize=24;try{hadithFontSize=Math.min(38,Math.max(18,Number(localStorage.getItem(hadithFontKey))||24));}catch{}
-function applyHadithFontSize(){const page=$('hadithPage');if(page)page.style.setProperty('--hadith-font-size',hadithFontSize+'px');const label=$('hadithFontSize');if(label)label.textContent=hadithFontSize;const minus=$('hadithFontMinus'),plus=$('hadithFontPlus');if(minus)minus.disabled=hadithFontSize<=18;if(plus)plus.disabled=hadithFontSize>=38;}
-function changeHadithFontSize(delta){hadithFontSize=Math.min(38,Math.max(18,hadithFontSize+delta));try{localStorage.setItem(hadithFontKey,String(hadithFontSize));}catch{}applyHadithFontSize();}
-if($('hadithFontMinus'))$('hadithFontMinus').onclick=()=>changeHadithFontSize(-2);
-if($('hadithFontPlus'))$('hadithFontPlus').onclick=()=>changeHadithFontSize(2);
-applyHadithFontSize();
 async function openHadith(){
  if(hadith.books.length)return;loading('hadithBooks');
  try{const data=await json(base+'hadith/books.json');hadith.books=data.books;
-  $('hadithBooks').innerHTML=data.books.map(b=>`<button class="native-button hadith-book-btn" data-hadith-book="${esc(b.id)}">${icon('book-text')}<span>${esc(b.title)}<br><small>${b.count} حديث</small></span></button>`).join('');
+  $('hadithBooks').innerHTML=data.books.map(b=>`<button class="native-button" data-hadith-book="${esc(b.id)}">${icon('book-text')}<span>${esc(b.title)}<br><small>${b.count} حديث</small></span></button>`).join('');
   $('hadithBooks').querySelectorAll('button').forEach(b=>b.onclick=()=>{hadith.querySerial++;hadith.book=data.books.find(x=>x.id===b.dataset.hadithBook);hadith.page=0;hadith.matches=null;$('hadithSearch').value='';$('hadithControls').classList.remove('hidden');$('hadithBookTitle').textContent=hadith.book.title;loadHadith();});
  }catch(e){error('hadithBooks',e,openHadith);}
 }
@@ -84,8 +76,7 @@ async function loadHadith(){
   if(hadith.matches){const selection=hadith.matches.slice(hadith.page*size,(hadith.page+1)*size),pages=[...new Set(selection.map(r=>r.page))];const chunks=await Promise.all(pages.map(p=>hadithPage(p)));const numbers=new Set(selection.map(x=>x.number));rows=chunks.flat().filter(r=>numbers.has(r.number));}
   else rows=await hadithPage(hadith.page);
   if(serial!==hadith.serial)return;
-  const hadithSource=[hadith.book.author,hadith.book.edition].filter(Boolean).join(' • ');
-  $('hadithResults').innerHTML=rows.length?rows.map(r=>`<article class="native-card hadith-card"><div class="hadith-card-head"><span class="hadith-card-line" aria-hidden="true"></span><h3 class="hadith-card-title"><span class="hadith-number-badge">${r.number}</span><span>${esc(hadith.book.title)}</span></h3><span class="hadith-card-line" aria-hidden="true"></span></div><small class="hadith-section">الباب ${r.section}</small><p class="native-reading hadith-text">${esc(r.body)}</p>${hadithSource?`<p class="hadith-source">المصدر: ${esc(hadithSource)}</p>`:''}<button class="native-button hadith-share-btn" data-share-hadith="${r.number}">${icon('share')}مشاركة كمنشور</button></article>`).join(''):'<div class="native-card hadith-card hadith-empty">لا توجد أحاديث مطابقة للبحث.</div>';
+  $('hadithResults').innerHTML=rows.length?rows.map(r=>`<article class="native-card"><h3>${esc(hadith.book.title)} • ${r.number}</h3><small>الباب ${r.section}</small><p class="native-reading">${esc(r.body)}</p><button class="native-button" data-share-hadith="${r.number}">${icon('share')}مشاركة كمنشور</button></article>`).join(''):'<div class="native-card">لا توجد أحاديث مطابقة للبحث.</div>';
   $('hadithResults').querySelectorAll('[data-share-hadith]').forEach(b=>b.onclick=()=>{const row=rows.find(r=>r.number===Number(b.dataset.shareHadith));bridge.preparePost(row.body+'\n\n'+hadith.book.title+' • الحديث '+row.number+' • الباب '+row.section+'\n'+hadith.book.edition);});
   $('hadithPageNumber').textContent=(hadith.page+1)+' / '+(last+1)+' • '+total+' حديث';$('hadithPrev').disabled=hadith.page===0;$('hadithNext').disabled=hadith.page>=last;
  }catch(e){if(serial===hadith.serial)error('hadithResults',e,loadHadith);}
@@ -105,14 +96,14 @@ function readCount(entry){try{return Math.min(entry.target,Math.max(0,Number(loc
 function renderAzkar(){
  if(!dhikrGroup)return;const q=normalize($('azkarSearch').value);
  const entries=dhikrGroup.entries.filter(d=>normalize(d.title+' '+d.text).includes(q));
- $('azkarResults').innerHTML=`<h3>${esc(dhikrGroup.title)}</h3>`+entries.map(d=>`<article class="native-card"><h3><span class="azkar-number">${dhikrGroup.entries.indexOf(d)+1}</span> ${esc(d.title)}</h3><p class="native-reading">${esc(d.text)}</p><p class="native-muted">${esc(d.source)}</p>${d.note?`<p class="native-muted">${esc(d.note)}</p>`:''}<div class="native-toolbar"><button class="native-button native-count" data-dhikr-count="${esc(d.id)}">${readCount(d)} / ${d.target}</button><button class="native-button" data-dhikr-reset="${esc(d.id)}">إعادة</button><button class="native-button" data-dhikr-share="${esc(d.id)}">${icon('share')}مشاركة</button></div></article>`).join('');
+ $('azkarResults').innerHTML=`<h3>${esc(dhikrGroup.title)}</h3>`+entries.map(d=>`<article class="native-card"><h3>${esc(d.title)}</h3><p class="native-reading">${esc(d.text)}</p><p class="native-muted">${esc(d.source)}</p>${d.note?`<p class="native-muted">${esc(d.note)}</p>`:''}<div class="native-toolbar"><button class="native-button native-count" data-dhikr-count="${esc(d.id)}">${readCount(d)} / ${d.target}</button><button class="native-button" data-dhikr-reset="${esc(d.id)}">إعادة</button><button class="native-button" data-dhikr-share="${esc(d.id)}">${icon('share')}مشاركة</button></div></article>`).join('');
  $('azkarResults').querySelectorAll('[data-dhikr-count]').forEach(b=>b.onclick=()=>{const d=entries.find(d=>d.id===b.dataset.dhikrCount),n=Math.min(d.target,readCount(d)+1);try{localStorage.setItem(countKey(d),n);}catch{}b.textContent=n+' / '+d.target;});
  $('azkarResults').querySelectorAll('[data-dhikr-reset]').forEach(b=>b.onclick=()=>{const d=entries.find(d=>d.id===b.dataset.dhikrReset);try{localStorage.removeItem(countKey(d));}catch{}renderAzkar();});
  $('azkarResults').querySelectorAll('[data-dhikr-share]').forEach(b=>b.onclick=()=>{const d=entries.find(d=>d.id===b.dataset.dhikrShare);bridge.preparePost(d.title+'\n\n'+d.text+'\n\n'+d.source+(d.note?'\n'+d.note:''));});
 }
 async function openAzkar(){
  if(dhikrGroups.length){renderAzkar();return;}loading('azkarGroups');
- try{dhikrGroups=await json('/knowledge/azkar.json?v=3');$('azkarGroups').innerHTML=dhikrGroups.map(g=>`<button class="native-button" data-dhikr-group="${esc(g.id)}">${icon('hand-heart')}<span>${esc(g.title)}<br><small>${g.entries.length} ذكر</small></span></button>`).join('');$('azkarGroups').querySelectorAll('button').forEach(b=>b.onclick=()=>{dhikrGroup=dhikrGroups.find(g=>g.id===b.dataset.dhikrGroup);$('azkarSearch').value='';renderAzkar();});dhikrGroup=dhikrGroups[0];renderAzkar();}
+ try{dhikrGroups=await json('/knowledge/azkar.json');$('azkarGroups').innerHTML=dhikrGroups.map(g=>`<button class="native-button" data-dhikr-group="${esc(g.id)}">${icon('hand-heart')}<span>${esc(g.title)}<br><small>${g.entries.length} ذكر</small></span></button>`).join('');$('azkarGroups').querySelectorAll('button').forEach(b=>b.onclick=()=>{dhikrGroup=dhikrGroups.find(g=>g.id===b.dataset.dhikrGroup);$('azkarSearch').value='';renderAzkar();});dhikrGroup=dhikrGroups[0];renderAzkar();}
  catch(e){error('azkarGroups',e,openAzkar);}
 }
 $('azkarSearch').oninput=renderAzkar;
